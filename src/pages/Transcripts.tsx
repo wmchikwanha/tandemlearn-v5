@@ -1,0 +1,288 @@
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+import { ArrowLeft, MessageSquare, Download, Trash2, BookOpen } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+
+interface SavedTranscript {
+  id: string;
+  title: string;
+  session_name: string;
+  transcript_text: string;
+  saved_by: string;
+  saved_at: string;
+  language: string;
+}
+
+interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+const Transcripts = () => {
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [transcripts, setTranscripts] = useState<SavedTranscript[]>([]);
+  const [selectedTranscript, setSelectedTranscript] = useState<SavedTranscript | null>(null);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [userInput, setUserInput] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [isChatOpen, setIsChatOpen] = useState(false);
+
+  useEffect(() => {
+    loadTranscripts();
+  }, []);
+
+  const loadTranscripts = async () => {
+    const { data, error } = await supabase
+      .from('saved_transcripts')
+      .select('*')
+      .order('saved_at', { ascending: false });
+
+    if (error) {
+      console.error("Error loading transcripts:", error);
+      toast({
+        title: "Error",
+        description: "Failed to load saved transcripts",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setTranscripts(data || []);
+  };
+
+  const deleteTranscript = async (id: string) => {
+    const { error } = await supabase
+      .from('saved_transcripts')
+      .delete()
+      .eq('id', id);
+
+    if (error) {
+      toast({
+        title: "Error",
+        description: "Failed to delete transcript",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    toast({
+      title: "Deleted",
+      description: "Transcript removed successfully",
+    });
+    loadTranscripts();
+  };
+
+  const downloadTranscript = (transcript: SavedTranscript) => {
+    const content = `${transcript.title}\nSaved: ${new Date(transcript.saved_at).toLocaleString()}\n\n${transcript.transcript_text}`;
+    const blob = new Blob([content], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${transcript.title.replace(/\s+/g, '-')}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const openAIChat = (transcript: SavedTranscript) => {
+    setSelectedTranscript(transcript);
+    setChatMessages([
+      {
+        role: "assistant",
+        content: `Hi! I'm here to help you understand your lesson: "${transcript.title}". You can ask me to:\n\n• Summarize the lesson\n• Explain difficult concepts\n• Create practice questions\n• Clarify anything you didn't understand\n\nWhat would you like to know?`
+      }
+    ]);
+    setIsChatOpen(true);
+  };
+
+  const sendMessage = async () => {
+    if (!userInput.trim() || !selectedTranscript) return;
+
+    const userMessage: ChatMessage = { role: "user", content: userInput };
+    setChatMessages(prev => [...prev, userMessage]);
+    setUserInput("");
+    setIsLoading(true);
+
+    try {
+      const conversationHistory = chatMessages.map(msg => ({
+        role: msg.role,
+        content: msg.content
+      }));
+
+      const { data, error } = await supabase.functions.invoke('chat-with-transcript', {
+        body: {
+          transcript: selectedTranscript.transcript_text,
+          question: userInput,
+          conversationHistory
+        }
+      });
+
+      if (error) throw error;
+
+      if (data?.error) {
+        throw new Error(data.error);
+      }
+
+      const assistantMessage: ChatMessage = {
+        role: "assistant",
+        content: data.response
+      };
+      setChatMessages(prev => [...prev, assistantMessage]);
+    } catch (error: any) {
+      console.error('Error:', error);
+      toast({
+        title: "Error",
+        description: error.message || "Failed to get AI response",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background p-4 md:p-8">
+      <div className="max-w-6xl mx-auto space-y-6">
+        <div className="flex items-center justify-between">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate("/")}
+            className="gap-2"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back
+          </Button>
+        </div>
+
+        <Card className="p-8 space-y-6 shadow-lg border-2">
+          <div className="space-y-2">
+            <div className="flex items-center gap-3">
+              <BookOpen className="h-8 w-8 text-primary" />
+              <h1 className="text-3xl font-bold text-foreground">My Transcripts</h1>
+            </div>
+            <p className="text-muted-foreground">
+              Review past lessons and chat with AI to deepen your understanding
+            </p>
+          </div>
+
+          {transcripts.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground">
+              <BookOpen className="h-16 w-16 mx-auto mb-4 opacity-50" />
+              <p>No saved transcripts yet</p>
+              <p className="text-sm">Save a transcript from Teacher or Student mode to get started</p>
+            </div>
+          ) : (
+            <div className="grid gap-4">
+              {transcripts.map((transcript) => (
+                <Card key={transcript.id} className="p-6 hover:shadow-md transition-shadow">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex-1 min-w-0">
+                      <h3 className="text-lg font-semibold text-foreground mb-1">
+                        {transcript.title}
+                      </h3>
+                      <p className="text-sm text-muted-foreground mb-2">
+                        Saved by {transcript.saved_by} • {new Date(transcript.saved_at).toLocaleDateString()} at {new Date(transcript.saved_at).toLocaleTimeString()}
+                      </p>
+                      <p className="text-sm text-muted-foreground line-clamp-2">
+                        {transcript.transcript_text.substring(0, 200)}...
+                      </p>
+                    </div>
+                    <div className="flex gap-2 flex-shrink-0">
+                      <Button
+                        onClick={() => openAIChat(transcript)}
+                        variant="default"
+                        size="sm"
+                        className="gap-2"
+                      >
+                        <MessageSquare className="h-4 w-4" />
+                        Ask AI
+                      </Button>
+                      <Button
+                        onClick={() => downloadTranscript(transcript)}
+                        variant="outline"
+                        size="sm"
+                      >
+                        <Download className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        onClick={() => deleteTranscript(transcript.id)}
+                        variant="outline"
+                        size="sm"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
+
+      {/* AI Chat Dialog */}
+      <Dialog open={isChatOpen} onOpenChange={setIsChatOpen}>
+        <DialogContent className="max-w-3xl h-[600px] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <MessageSquare className="h-5 w-5" />
+              AI Learning Assistant: {selectedTranscript?.title}
+            </DialogTitle>
+          </DialogHeader>
+          
+          <ScrollArea className="flex-1 pr-4">
+            <div className="space-y-4">
+              {chatMessages.map((message, index) => (
+                <div
+                  key={index}
+                  className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                >
+                  <div
+                    className={`max-w-[80%] rounded-lg p-4 ${
+                      message.role === 'user'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-muted'
+                    }`}
+                  >
+                    <p className="whitespace-pre-wrap">{message.content}</p>
+                  </div>
+                </div>
+              ))}
+              {isLoading && (
+                <div className="flex justify-start">
+                  <div className="bg-muted rounded-lg p-4">
+                    <p className="text-muted-foreground">AI is thinking...</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </ScrollArea>
+
+          <div className="flex gap-2 pt-4 border-t">
+            <Input
+              value={userInput}
+              onChange={(e) => setUserInput(e.target.value)}
+              onKeyPress={(e) => e.key === 'Enter' && !isLoading && sendMessage()}
+              placeholder="Ask a question about the lesson..."
+              disabled={isLoading}
+            />
+            <Button onClick={sendMessage} disabled={isLoading || !userInput.trim()}>
+              Send
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+export default Transcripts;

@@ -41,6 +41,36 @@ export type Database = {
         }
         Relationships: []
       }
+      saved_transcripts: {
+        Row: {
+          id: string
+          language: string | null
+          saved_at: string | null
+          saved_by: string
+          session_name: string
+          title: string
+          transcript_text: string
+        }
+        Insert: {
+          id?: string
+          language?: string | null
+          saved_at?: string | null
+          saved_by: string
+          session_name: string
+          title: string
+          transcript_text: string
+        }
+        Update: {
+          id?: string
+          language?: string | null
+          saved_at?: string | null
+          saved_by?: string
+          session_name?: string
+          title?: string
+          transcript_text?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
