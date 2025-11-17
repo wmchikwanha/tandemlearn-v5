@@ -13,6 +13,7 @@ const Teacher = () => {
   const [transcript, setTranscript] = useState("");
   const [sessionId, setSessionId] = useState<string | null>(null);
   const recognitionRef = useRef<any>(null);
+  const transcriptRef = useRef<string>("");
 
   useEffect(() => {
     initializeSession();
@@ -42,7 +43,9 @@ const Teacher = () => {
 
     if (data) {
       setSessionId(data.id);
-      setTranscript(data.transcription_text || "");
+      const text = data.transcription_text || "";
+      setTranscript(text);
+      transcriptRef.current = text;
     }
   };
 
@@ -77,7 +80,8 @@ const Teacher = () => {
       }
 
       if (finalTranscript) {
-        const newTranscript = transcript + finalTranscript;
+        const newTranscript = transcriptRef.current + finalTranscript;
+        transcriptRef.current = newTranscript;
         setTranscript(newTranscript);
         await updateTranscript(newTranscript);
       }
@@ -146,6 +150,7 @@ const Teacher = () => {
 
   const clearTranscript = async () => {
     setTranscript("");
+    transcriptRef.current = "";
     await updateTranscript("");
     toast({
       title: "Transcript Cleared",
