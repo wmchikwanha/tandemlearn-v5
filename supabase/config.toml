@@ -1,1 +1,7 @@
 project_id = "gtzepzumvqhobbembplf"
+
+[functions]
+enabled = true
+
+[functions.chat-with-transcript]
+verify_jwt = false

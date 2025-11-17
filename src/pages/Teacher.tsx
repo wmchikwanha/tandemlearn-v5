@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { Mic, MicOff, ArrowLeft } from "lucide-react";
+import { Mic, MicOff, ArrowLeft, Save, BookOpen } from "lucide-react";
 
 const Teacher = () => {
   const navigate = useNavigate();
@@ -153,6 +153,44 @@ const Teacher = () => {
     });
   };
 
+  const saveTranscriptToLibrary = async () => {
+    if (!transcript) {
+      toast({
+        title: "No Content",
+        description: "There's no transcript to save yet",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const title = prompt("Enter a title for this transcript:");
+    if (!title) return;
+
+    const { error } = await supabase
+      .from('saved_transcripts')
+      .insert({
+        title,
+        session_name: 'live_class',
+        transcript_text: transcript,
+        saved_by: 'teacher',
+        language: 'en'
+      });
+
+    if (error) {
+      toast({
+        title: "Error",
+        description: "Failed to save transcript",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    toast({
+      title: "Saved!",
+      description: "Transcript saved to library",
+    });
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background p-4 md:p-8">
       <div className="max-w-6xl mx-auto space-y-6">
@@ -222,11 +260,30 @@ const Teacher = () => {
             </div>
 
             <Button
+              onClick={saveTranscriptToLibrary}
+              variant="outline"
+              disabled={!transcript}
+              className="gap-2"
+            >
+              <Save className="h-4 w-4" />
+              Save to Library
+            </Button>
+
+            <Button
               onClick={clearTranscript}
               variant="outline"
               disabled={!transcript}
             >
               Clear Transcript
+            </Button>
+
+            <Button
+              onClick={() => navigate("/transcripts")}
+              variant="outline"
+              className="gap-2"
+            >
+              <BookOpen className="h-4 w-4" />
+              My Transcripts
             </Button>
           </div>
 

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Download, Wifi, WifiOff } from "lucide-react";
+import { ArrowLeft, Download, Wifi, WifiOff, Save, BookOpen } from "lucide-react";
 
 const Student = () => {
   const navigate = useNavigate();
@@ -100,6 +100,44 @@ const Student = () => {
     });
   };
 
+  const saveTranscriptToLibrary = async () => {
+    if (!transcript) {
+      toast({
+        title: "No Content",
+        description: "There's no transcript to save yet",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const title = prompt("Enter a title for this transcript:");
+    if (!title) return;
+
+    const { error } = await supabase
+      .from('saved_transcripts')
+      .insert({
+        title,
+        session_name: 'live_class',
+        transcript_text: transcript,
+        saved_by: 'student',
+        language: 'en'
+      });
+
+    if (error) {
+      toast({
+        title: "Error",
+        description: "Failed to save transcript",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    toast({
+      title: "Saved!",
+      description: "Transcript saved to library. Visit My Transcripts to chat with AI about it!",
+    });
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background p-4 md:p-8">
       <div className="max-w-6xl mx-auto space-y-6">
@@ -175,15 +213,34 @@ const Student = () => {
                   "Status: Offline (Saving Locally)"
                 )}
               </div>
-              <Button
-                onClick={saveTranscript}
-                variant="outline"
-                className="gap-2"
-                disabled={!transcript}
-              >
-                <Download className="h-4 w-4" />
-                Save Transcript
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  onClick={saveTranscriptToLibrary}
+                  variant="default"
+                  className="gap-2"
+                  disabled={!transcript}
+                >
+                  <Save className="h-4 w-4" />
+                  Save to Library
+                </Button>
+                <Button
+                  onClick={saveTranscript}
+                  variant="outline"
+                  className="gap-2"
+                  disabled={!transcript}
+                >
+                  <Download className="h-4 w-4" />
+                  Export TXT
+                </Button>
+                <Button
+                  onClick={() => navigate("/transcripts")}
+                  variant="outline"
+                  className="gap-2"
+                >
+                  <BookOpen className="h-4 w-4" />
+                  My Transcripts
+                </Button>
+              </div>
             </div>
           </div>
         </Card>
