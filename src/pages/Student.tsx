@@ -2,9 +2,13 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Download, Wifi, WifiOff, Save, BookOpen } from "lucide-react";
+import { ArrowLeft, Download, Wifi, WifiOff, Save, BookOpen, Eye } from "lucide-react";
+import { SignLanguagePanel } from "@/components/SignLanguagePanel";
+import { detectSignKeyword } from "@/utils/signLanguageDetector";
 
 const Student = () => {
   const navigate = useNavigate();
@@ -12,6 +16,8 @@ const Student = () => {
   const [transcript, setTranscript] = useState("");
   const [isConnected, setIsConnected] = useState(true);
   const [isLive, setIsLive] = useState(false);
+  const [showSignLanguage, setShowSignLanguage] = useState(true);
+  const [currentSign, setCurrentSign] = useState<string | null>(null);
   const transcriptEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -22,7 +28,15 @@ const Student = () => {
   useEffect(() => {
     // Auto-scroll to bottom when transcript updates
     transcriptEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [transcript]);
+    
+    // Detect sign language keywords
+    if (transcript && showSignLanguage) {
+      const detectedSign = detectSignKeyword(transcript);
+      if (detectedSign) {
+        setCurrentSign(detectedSign);
+      }
+    }
+  }, [transcript, showSignLanguage]);
 
   const loadInitialTranscript = async () => {
     const { data, error } = await supabase
@@ -142,7 +156,7 @@ const Student = () => {
     <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background p-4 md:p-8">
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <Button
             variant="ghost"
             size="sm"
@@ -152,7 +166,19 @@ const Student = () => {
             <ArrowLeft className="h-4 w-4" />
             Back
           </Button>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 flex-wrap">
+            {/* Sign Language Toggle */}
+            <div className="flex items-center gap-2">
+              <Switch
+                id="sign-language-mode"
+                checked={showSignLanguage}
+                onCheckedChange={setShowSignLanguage}
+              />
+              <Label htmlFor="sign-language-mode" className="flex items-center gap-2 cursor-pointer">
+                <Eye className="h-4 w-4" />
+                <span className="text-sm font-medium">Sign Language</span>
+              </Label>
+            </div>
             <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full border ${
               isConnected 
                 ? 'bg-secondary/10 border-secondary' 
@@ -179,17 +205,19 @@ const Student = () => {
           </div>
         </div>
 
-        <Card className="p-8 space-y-6 shadow-lg border-2">
-          <div className="space-y-2">
+        <Card className="p-4 lg:p-8 shadow-lg border-2 overflow-hidden">
+          <div className="space-y-2 mb-6">
             <h1 className="text-3xl font-bold text-foreground">Student Mode</h1>
             <p className="text-muted-foreground">
               Receiving live transcription from your teacher
             </p>
           </div>
 
-          {/* Live Transcription Display */}
-          <div className="space-y-4">
-            <div className="min-h-[500px] max-h-[600px] p-6 bg-card border-2 rounded-lg shadow-inner overflow-y-auto">
+          {/* Live Transcription Display with Sign Language Panel */}
+          <div className="flex flex-col lg:flex-row gap-4 lg:gap-0">
+            {/* Transcript Section */}
+            <div className={`space-y-4 ${showSignLanguage ? 'lg:w-[60%] lg:pr-4' : 'w-full'}`}>
+              <div className="min-h-[400px] lg:min-h-[500px] max-h-[500px] lg:max-h-[600px] p-6 bg-card border-2 rounded-lg shadow-inner overflow-y-auto">
               <p className="text-lg leading-relaxed whitespace-pre-wrap">
                 {transcript || (
                   <span className="text-muted-foreground italic">
@@ -197,11 +225,11 @@ const Student = () => {
                   </span>
                 )}
               </p>
-              <div ref={transcriptEndRef} />
-            </div>
+                <div ref={transcriptEndRef} />
+              </div>
 
-            {/* Footer Controls */}
-            <div className="flex items-center justify-between pt-4 border-t">
+              {/* Footer Controls */}
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-4 border-t">
               <div className="text-sm text-muted-foreground">
                 {isConnected ? (
                   isLive ? (
@@ -211,9 +239,9 @@ const Student = () => {
                   )
                 ) : (
                   "Status: Offline (Saving Locally)"
-                )}
-              </div>
-              <div className="flex gap-2">
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
                 <Button
                   onClick={saveTranscriptToLibrary}
                   variant="default"
@@ -240,8 +268,12 @@ const Student = () => {
                   <BookOpen className="h-4 w-4" />
                   My Transcripts
                 </Button>
+                </div>
               </div>
             </div>
+
+            {/* Sign Language Panel */}
+            <SignLanguagePanel currentSign={currentSign} isVisible={showSignLanguage} />
           </div>
         </Card>
       </div>
