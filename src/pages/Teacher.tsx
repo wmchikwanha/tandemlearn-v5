@@ -4,16 +4,19 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { Mic, MicOff, ArrowLeft, Save, BookOpen } from "lucide-react";
+import { Mic, MicOff, ArrowLeft, Save, BookOpen, Pause, Play } from "lucide-react";
 
 const Teacher = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [isRecording, setIsRecording] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [sessionId, setSessionId] = useState<string | null>(null);
   const recognitionRef = useRef<any>(null);
   const transcriptRef = useRef<string>("");
+  const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const lastSpeechTimeRef = useRef<number>(Date.now());
 
   useEffect(() => {
     initializeSession();
@@ -26,6 +29,13 @@ const Teacher = () => {
         variant: "destructive",
       });
     }
+    
+    // Cleanup on unmount
+    return () => {
+      if (silenceTimerRef.current) {
+        clearTimeout(silenceTimerRef.current);
+      }
+    };
   }, []);
 
   const initializeSession = async () => {
@@ -49,6 +59,24 @@ const Teacher = () => {
     }
   };
 
+  const startSilenceTimer = () => {
+    // Clear any existing timer
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+    }
+    
+    // Set 15-second auto-pause timer
+    silenceTimerRef.current = setTimeout(() => {
+      if (isRecording && !isPaused) {
+        pauseRecording();
+        toast({
+          title: "Auto-Paused",
+          description: "Broadcasting paused due to 15 seconds of silence. Click Resume to continue.",
+        });
+      }
+    }, 15000);
+  };
+
   const startRecording = async () => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     const recognition = new SpeechRecognition();
@@ -59,6 +87,9 @@ const Teacher = () => {
 
     recognition.onstart = () => {
       setIsRecording(true);
+      setIsPaused(false);
+      lastSpeechTimeRef.current = Date.now();
+      startSilenceTimer();
       updateSessionStatus(true);
       toast({
         title: "Broadcasting Started",
@@ -70,17 +101,27 @@ const Teacher = () => {
       let interimTranscript = '';
       let finalTranscript = '';
 
+      // Reset silence timer on any speech
+      lastSpeechTimeRef.current = Date.now();
+      startSilenceTimer();
+
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const transcriptPiece = event.results[i][0].transcript;
         if (event.results[i].isFinal) {
-          finalTranscript += transcriptPiece + ' ';
+          finalTranscript += transcriptPiece;
         } else {
           interimTranscript += transcriptPiece;
         }
       }
 
       if (finalTranscript) {
-        const newTranscript = transcriptRef.current + finalTranscript;
+        // Add auto-punctuation: if there's a pause and no ending punctuation, add a period
+        let punctuatedTranscript = finalTranscript.trim();
+        if (punctuatedTranscript && !/[.!?]$/.test(punctuatedTranscript)) {
+          punctuatedTranscript += '.';
+        }
+        
+        const newTranscript = transcriptRef.current + ' ' + punctuatedTranscript;
         transcriptRef.current = newTranscript;
         setTranscript(newTranscript);
         await updateTranscript(newTranscript);
@@ -89,16 +130,19 @@ const Teacher = () => {
 
     recognition.onerror = (event: any) => {
       console.error('Speech recognition error:', event.error);
-      toast({
-        title: "Recognition Error",
-        description: "There was an issue with speech recognition. Please try again.",
-        variant: "destructive",
-      });
+      if (event.error !== 'aborted') {
+        toast({
+          title: "Recognition Error",
+          description: "There was an issue with speech recognition. Please try again.",
+          variant: "destructive",
+        });
+      }
       setIsRecording(false);
+      setIsPaused(false);
     };
 
     recognition.onend = () => {
-      if (isRecording) {
+      if (isRecording && !isPaused) {
         recognition.start();
       }
     };
@@ -107,14 +151,45 @@ const Teacher = () => {
     recognition.start();
   };
 
+  const pauseRecording = () => {
+    if (recognitionRef.current && isRecording) {
+      recognitionRef.current.stop();
+      setIsPaused(true);
+      if (silenceTimerRef.current) {
+        clearTimeout(silenceTimerRef.current);
+      }
+      toast({
+        title: "Broadcasting Paused",
+        description: "Click Resume to continue broadcasting",
+      });
+    }
+  };
+
+  const resumeRecording = () => {
+    if (recognitionRef.current && isPaused) {
+      setIsPaused(false);
+      lastSpeechTimeRef.current = Date.now();
+      startSilenceTimer();
+      recognitionRef.current.start();
+      toast({
+        title: "Broadcasting Resumed",
+        description: "Students can now see your live transcription",
+      });
+    }
+  };
+
   const stopRecording = () => {
     if (recognitionRef.current) {
       recognitionRef.current.stop();
       setIsRecording(false);
+      setIsPaused(false);
+      if (silenceTimerRef.current) {
+        clearTimeout(silenceTimerRef.current);
+      }
       updateSessionStatus(false);
       toast({
         title: "Broadcasting Stopped",
-        description: "Live transcription has been paused",
+        description: "Live transcription has been stopped",
       });
     }
   };
@@ -230,24 +305,48 @@ const Teacher = () => {
 
           {/* Controls */}
           <div className="flex flex-wrap gap-4">
-            <Button
-              onClick={isRecording ? stopRecording : startRecording}
-              size="lg"
-              variant={isRecording ? "destructive" : "default"}
-              className="gap-2 text-lg px-8"
-            >
-              {isRecording ? (
-                <>
+            {!isRecording ? (
+              <Button
+                onClick={startRecording}
+                size="lg"
+                className="gap-2 text-lg px-8"
+              >
+                <Mic className="h-5 w-5" />
+                Start Broadcasting
+              </Button>
+            ) : (
+              <>
+                {isPaused ? (
+                  <Button
+                    onClick={resumeRecording}
+                    size="lg"
+                    className="gap-2 text-lg px-8"
+                  >
+                    <Play className="h-5 w-5" />
+                    Resume Broadcasting
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={pauseRecording}
+                    size="lg"
+                    variant="secondary"
+                    className="gap-2 text-lg px-8"
+                  >
+                    <Pause className="h-5 w-5" />
+                    Pause
+                  </Button>
+                )}
+                <Button
+                  onClick={stopRecording}
+                  size="lg"
+                  variant="destructive"
+                  className="gap-2 text-lg px-8"
+                >
                   <MicOff className="h-5 w-5" />
                   Stop Broadcasting
-                </>
-              ) : (
-                <>
-                  <Mic className="h-5 w-5" />
-                  Start Broadcasting
-                </>
-              )}
-            </Button>
+                </Button>
+              </>
+            )}
 
             <div className="flex items-center gap-2 px-4 py-2 bg-muted rounded-lg">
               <div className="flex items-center gap-2">
