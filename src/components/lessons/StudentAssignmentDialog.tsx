@@ -30,6 +30,7 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
   const [pendingOperations, setPendingOperations] = useState<Set<string>>(new Set());
   const [operationInProgress, setOperationInProgress] = useState(false);
   const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
+  const [selectedAssignedIds, setSelectedAssignedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (open) {
@@ -155,6 +156,7 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
   });
 
   const unassignedStudents = filteredStudents.filter(s => !assignedStudentIds.has(s.id));
+  const assignedStudents = filteredStudents.filter(s => assignedStudentIds.has(s.id));
 
   const handleSelectAll = () => {
     const allUnassignedIds = new Set(unassignedStudents.map(s => s.id));
@@ -173,6 +175,25 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
       newSelected.add(studentId);
     }
     setSelectedStudentIds(newSelected);
+  };
+
+  const handleSelectAllAssigned = () => {
+    const allAssignedIds = new Set(assignedStudents.map(s => s.id));
+    setSelectedAssignedIds(allAssignedIds);
+  };
+
+  const handleDeselectAllAssigned = () => {
+    setSelectedAssignedIds(new Set());
+  };
+
+  const handleToggleSelectAssigned = (studentId: string) => {
+    const newSelected = new Set(selectedAssignedIds);
+    if (newSelected.has(studentId)) {
+      newSelected.delete(studentId);
+    } else {
+      newSelected.add(studentId);
+    }
+    setSelectedAssignedIds(newSelected);
   };
 
   const handleBulkAssign = async () => {
@@ -213,6 +234,43 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
     }
   };
 
+  const handleBulkRemove = async () => {
+    if (selectedAssignedIds.size === 0) return;
+
+    setOperationInProgress(true);
+    const studentsToRemove = Array.from(selectedAssignedIds);
+    
+    try {
+      // Bulk delete assignments
+      const { error } = await supabase
+        .from('lesson_assignments')
+        .delete()
+        .eq('lesson_id', lessonId)
+        .in('student_id', studentsToRemove);
+
+      if (error) throw error;
+
+      // Update assigned state
+      const newAssignedIds = new Set(assignedStudentIds);
+      studentsToRemove.forEach(id => newAssignedIds.delete(id));
+      setAssignedStudentIds(newAssignedIds);
+      setSelectedAssignedIds(new Set());
+
+      toast({
+        title: "Students removed",
+        description: `Successfully removed ${studentsToRemove.length} student(s) from this lesson.`,
+      });
+    } catch (error: any) {
+      toast({
+        title: "Error removing students",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setOperationInProgress(false);
+    }
+  };
+
   const handleDialogClose = (newOpen: boolean) => {
     if (!newOpen && operationInProgress) {
       toast({
@@ -223,6 +281,7 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
       return;
     }
     setSelectedStudentIds(new Set());
+    setSelectedAssignedIds(new Set());
     onOpenChange(newOpen);
   };
 
@@ -253,35 +312,68 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
             </Badge>
           </div>
           
-          {unassignedStudents.length > 0 && (
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex gap-2">
+          <div className="space-y-2">
+            {unassignedStudents.length > 0 && (
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleSelectAll}
+                    disabled={operationInProgress}
+                  >
+                    Select All Unassigned ({unassignedStudents.length})
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleDeselectAll}
+                    disabled={operationInProgress || selectedStudentIds.size === 0}
+                  >
+                    Deselect
+                  </Button>
+                </div>
                 <Button
-                  variant="outline"
                   size="sm"
-                  onClick={handleSelectAll}
-                  disabled={operationInProgress}
-                >
-                  Select All ({unassignedStudents.length})
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleDeselectAll}
+                  onClick={handleBulkAssign}
                   disabled={operationInProgress || selectedStudentIds.size === 0}
                 >
-                  Deselect All
+                  Assign Selected ({selectedStudentIds.size})
                 </Button>
               </div>
-              <Button
-                size="sm"
-                onClick={handleBulkAssign}
-                disabled={operationInProgress || selectedStudentIds.size === 0}
-              >
-                Assign Selected ({selectedStudentIds.size})
-              </Button>
-            </div>
-          )}
+            )}
+            
+            {assignedStudents.length > 0 && (
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleSelectAllAssigned}
+                    disabled={operationInProgress}
+                  >
+                    Select All Assigned ({assignedStudents.length})
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleDeselectAllAssigned}
+                    disabled={operationInProgress || selectedAssignedIds.size === 0}
+                  >
+                    Deselect
+                  </Button>
+                </div>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={handleBulkRemove}
+                  disabled={operationInProgress || selectedAssignedIds.size === 0}
+                >
+                  Remove Selected ({selectedAssignedIds.size})
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto">
@@ -300,7 +392,8 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
               {filteredStudents.map((student) => {
                 const isAssigned = assignedStudentIds.has(student.id);
                 const isPending = pendingOperations.has(student.id);
-                const isSelected = selectedStudentIds.has(student.id);
+                const isSelectedUnassigned = selectedStudentIds.has(student.id);
+                const isSelectedAssigned = selectedAssignedIds.has(student.id);
 
                 return (
                   <div
@@ -310,13 +403,13 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
                     <div className="flex items-center gap-3 flex-1">
                       {isAssigned ? (
                         <Checkbox
-                          checked={true}
-                          onCheckedChange={(checked) => toggleStudent(student.id, checked as boolean)}
+                          checked={isSelectedAssigned}
+                          onCheckedChange={() => handleToggleSelectAssigned(student.id)}
                           disabled={isPending || operationInProgress}
                         />
                       ) : (
                         <Checkbox
-                          checked={isSelected}
+                          checked={isSelectedUnassigned}
                           onCheckedChange={() => handleToggleSelect(student.id)}
                           disabled={isPending || operationInProgress}
                         />
@@ -332,19 +425,29 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
                           Updating...
                         </Badge>
                       ) : isAssigned ? (
-                        <Badge variant="default" className="text-xs flex items-center gap-1">
-                          <UserCheck className="h-3 w-3" />
-                          Assigned
-                        </Badge>
-                      ) : isSelected ? (
-                        <Badge variant="secondary" className="text-xs">
-                          Selected
-                        </Badge>
+                        <>
+                          {isSelectedAssigned && (
+                            <Badge variant="outline" className="text-xs">
+                              Selected
+                            </Badge>
+                          )}
+                          <Badge variant="default" className="text-xs flex items-center gap-1">
+                            <UserCheck className="h-3 w-3" />
+                            Assigned
+                          </Badge>
+                        </>
                       ) : (
-                        <Badge variant="secondary" className="text-xs flex items-center gap-1">
-                          <UserX className="h-3 w-3" />
-                          Not Assigned
-                        </Badge>
+                        <>
+                          {isSelectedUnassigned && (
+                            <Badge variant="outline" className="text-xs">
+                              Selected
+                            </Badge>
+                          )}
+                          <Badge variant="secondary" className="text-xs flex items-center gap-1">
+                            <UserX className="h-3 w-3" />
+                            Not Assigned
+                          </Badge>
+                        </>
                       )}
                     </div>
                   </div>
