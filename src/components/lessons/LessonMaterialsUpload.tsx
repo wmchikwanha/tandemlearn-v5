@@ -44,24 +44,39 @@ export const LessonMaterialsUpload = ({ lessonId, onUploadComplete }: LessonMate
         const fileExt = file.name.split('.').pop();
         const filePath = `${lessonId}/${crypto.randomUUID()}.${fileExt}`;
 
-        const { error: uploadError } = await supabase.storage
+        console.log('Uploading file:', { filePath, fileName: file.name, fileType: file.type, fileSize: file.size });
+
+        const { data: uploadData, error: uploadError } = await supabase.storage
           .from('lesson_materials')
-          .upload(filePath, file);
+          .upload(filePath, file, {
+            cacheControl: '3600',
+            upsert: false
+          });
 
-        if (uploadError) throw uploadError;
+        if (uploadError) {
+          console.error('Storage upload error:', uploadError);
+          throw uploadError;
+        }
 
-        const { error: dbError } = await supabase
+        console.log('File uploaded successfully:', uploadData);
+
+        const { data: dbData, error: dbError } = await supabase
           .from('lesson_materials')
           .insert({
             lesson_id: lessonId,
             file_name: file.name,
             file_path: filePath,
-            file_type: file.type,
+            file_type: file.type || 'application/octet-stream',
             file_size: file.size,
             uploaded_by: user.id,
           });
 
-        if (dbError) throw dbError;
+        if (dbError) {
+          console.error('Database insert error:', dbError);
+          throw dbError;
+        }
+
+        console.log('Database record created:', dbData);
       }
 
       toast({
