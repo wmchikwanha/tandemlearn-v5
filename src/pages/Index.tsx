@@ -28,7 +28,7 @@ const Index = () => {
           {/* Teacher Card */}
           <Card 
             className="group p-8 space-y-6 cursor-pointer transition-all duration-300 hover:shadow-xl hover:scale-[1.02] hover:border-primary border-2"
-            onClick={() => navigate("/teacher")}
+            onClick={() => navigate("/auth")}
           >
             <div className="space-y-4">
               <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
@@ -54,7 +54,7 @@ const Index = () => {
           {/* Student Card */}
           <Card 
             className="group p-8 space-y-6 cursor-pointer transition-all duration-300 hover:shadow-xl hover:scale-[1.02] hover:border-secondary border-2"
-            onClick={() => navigate("/student")}
+            onClick={() => navigate("/auth")}
           >
             <div className="space-y-4">
               <div className="h-16 w-16 rounded-2xl bg-secondary/10 flex items-center justify-center group-hover:bg-secondary/20 transition-colors">
