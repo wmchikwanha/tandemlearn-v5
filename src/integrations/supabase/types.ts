@@ -175,6 +175,8 @@ export type Database = {
       session_participants: {
         Row: {
           display_name: string
+          hand_raised: boolean | null
+          hand_raised_at: string | null
           id: string
           is_unmuted: boolean | null
           joined_at: string | null
@@ -184,6 +186,8 @@ export type Database = {
         }
         Insert: {
           display_name: string
+          hand_raised?: boolean | null
+          hand_raised_at?: string | null
           id?: string
           is_unmuted?: boolean | null
           joined_at?: string | null
@@ -193,6 +197,8 @@ export type Database = {
         }
         Update: {
           display_name?: string
+          hand_raised?: boolean | null
+          hand_raised_at?: string | null
           id?: string
           is_unmuted?: boolean | null
           joined_at?: string | null

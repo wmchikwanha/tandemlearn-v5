@@ -2,20 +2,25 @@ import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { Mic, MicOff, Users } from "lucide-react";
+import { Mic, MicOff, Users, Hand, X } from "lucide-react";
 
 interface Participant {
   id: string;
   user_id: string;
   display_name: string;
   is_unmuted: boolean;
+  hand_raised: boolean;
+  hand_raised_at: string | null;
   joined_at: string;
 }
 
 export const SessionParticipantsPanel = () => {
   const [participants, setParticipants] = useState<Participant[]>([]);
+  const [raisedHandCount, setRaisedHandCount] = useState(0);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -28,6 +33,8 @@ export const SessionParticipantsPanel = () => {
       .from('session_participants')
       .select('*')
       .eq('session_name', 'live_class')
+      .order('hand_raised', { ascending: false })
+      .order('hand_raised_at', { ascending: true, nullsFirst: false })
       .order('display_name');
 
     if (error) {
@@ -35,7 +42,9 @@ export const SessionParticipantsPanel = () => {
       return;
     }
 
-    setParticipants(data || []);
+    const participantData = data || [];
+    setParticipants(participantData);
+    setRaisedHandCount(participantData.filter(p => p.hand_raised).length);
   };
 
   const setupRealtimeSubscription = () => {
@@ -49,7 +58,14 @@ export const SessionParticipantsPanel = () => {
           table: 'session_participants',
           filter: 'session_name=eq.live_class'
         },
-        () => {
+        (payload: any) => {
+          // Show toast notification when hand is raised
+          if (payload.eventType === 'UPDATE' && payload.new.hand_raised && !payload.old.hand_raised) {
+            toast({
+              title: "Hand Raised! ✋",
+              description: `${payload.new.display_name} wants to speak`,
+            });
+          }
           loadParticipants();
         }
       )
@@ -61,9 +77,17 @@ export const SessionParticipantsPanel = () => {
   };
 
   const toggleUnmute = async (participant: Participant) => {
+    const updates: any = { is_unmuted: !participant.is_unmuted };
+    
+    // Automatically lower hand when unmuted
+    if (!participant.is_unmuted) {
+      updates.hand_raised = false;
+      updates.hand_raised_at = null;
+    }
+
     const { error } = await supabase
       .from('session_participants')
-      .update({ is_unmuted: !participant.is_unmuted })
+      .update(updates)
       .eq('id', participant.id);
 
     if (error) {
@@ -81,6 +105,30 @@ export const SessionParticipantsPanel = () => {
     });
   };
 
+  const lowerHand = async (participant: Participant) => {
+    const { error } = await supabase
+      .from('session_participants')
+      .update({ 
+        hand_raised: false,
+        hand_raised_at: null 
+      })
+      .eq('id', participant.id);
+
+    if (error) {
+      toast({
+        title: "Error",
+        description: "Failed to lower hand",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    toast({
+      title: "Hand Lowered",
+      description: `${participant.display_name}'s hand has been lowered`,
+    });
+  };
+
   if (participants.length === 0) {
     return (
       <Card className="p-4 bg-muted/30">
@@ -94,18 +142,33 @@ export const SessionParticipantsPanel = () => {
 
   return (
     <Card className="p-4 space-y-3">
-      <div className="flex items-center gap-2 mb-2">
-        <Users className="h-5 w-5 text-primary" />
-        <h3 className="font-semibold">Session Participants ({participants.length})</h3>
+      <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center gap-2">
+          <Users className="h-5 w-5 text-primary" />
+          <h3 className="font-semibold">Session Participants ({participants.length})</h3>
+        </div>
+        {raisedHandCount > 0 && (
+          <Badge variant="secondary" className="gap-1 animate-pulse">
+            <Hand className="h-3 w-3" />
+            {raisedHandCount}
+          </Badge>
+        )}
       </div>
       
-      <div className="space-y-2 max-h-[300px] overflow-y-auto">
+      <div className="space-y-2 max-h-[400px] overflow-y-auto">
         {participants.map((participant) => (
           <div 
             key={participant.id}
-            className="flex items-center justify-between p-2 rounded-lg bg-background border hover:border-primary/50 transition-colors"
+            className={`flex items-center justify-between p-3 rounded-lg border transition-all ${
+              participant.hand_raised 
+                ? 'bg-accent/50 border-accent shadow-md' 
+                : 'bg-background hover:border-primary/50'
+            }`}
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-1">
+              {participant.hand_raised && (
+                <Hand className="h-4 w-4 text-accent-foreground animate-bounce" />
+              )}
               {participant.is_unmuted ? (
                 <Mic className="h-4 w-4 text-secondary" />
               ) : (
@@ -115,11 +178,21 @@ export const SessionParticipantsPanel = () => {
             </div>
             
             <div className="flex items-center gap-2">
+              {participant.hand_raised && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => lowerHand(participant)}
+                  className="h-7 w-7 p-0"
+                >
+                  <X className="h-3 w-3" />
+                </Button>
+              )}
               <Switch
                 checked={participant.is_unmuted}
                 onCheckedChange={() => toggleUnmute(participant)}
               />
-              <Label className="text-xs text-muted-foreground cursor-pointer">
+              <Label className="text-xs text-muted-foreground cursor-pointer min-w-[60px]">
                 {participant.is_unmuted ? 'Unmuted' : 'Muted'}
               </Label>
             </div>
