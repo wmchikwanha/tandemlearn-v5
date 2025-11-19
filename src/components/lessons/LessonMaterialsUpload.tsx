@@ -44,13 +44,15 @@ export const LessonMaterialsUpload = ({ lessonId, onUploadComplete }: LessonMate
         const fileExt = file.name.split('.').pop();
         const filePath = `${lessonId}/${crypto.randomUUID()}.${fileExt}`;
 
-        console.log('Uploading file:', { filePath, fileName: file.name, fileType: file.type, fileSize: file.size });
+        const fileType = file.type || 'application/octet-stream';
+        console.log('Uploading file:', { filePath, fileName: file.name, fileType, fileSize: file.size });
 
         const { data: uploadData, error: uploadError } = await supabase.storage
           .from('lesson_materials')
           .upload(filePath, file, {
             cacheControl: '3600',
-            upsert: false
+            upsert: false,
+            contentType: fileType
           });
 
         if (uploadError) {
@@ -66,7 +68,7 @@ export const LessonMaterialsUpload = ({ lessonId, onUploadComplete }: LessonMate
             lesson_id: lessonId,
             file_name: file.name,
             file_path: filePath,
-            file_type: file.type || 'application/octet-stream',
+            file_type: fileType,
             file_size: file.size,
             uploaded_by: user.id,
           });
