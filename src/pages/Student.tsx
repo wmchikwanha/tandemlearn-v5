@@ -6,7 +6,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Download, Wifi, WifiOff, Save, BookOpen, Eye, Calendar } from "lucide-react";
+import { ArrowLeft, Download, Wifi, WifiOff, Save, BookOpen, Eye, Calendar, Mic, MicOff } from "lucide-react";
 import { SignLanguagePanel } from "@/components/SignLanguagePanel";
 import { detectSignKeyword } from "@/utils/signLanguageDetector";
 
@@ -18,18 +18,22 @@ const Student = () => {
   const [isLive, setIsLive] = useState(false);
   const [showSignLanguage, setShowSignLanguage] = useState(true);
   const [currentSign, setCurrentSign] = useState<string | null>(null);
+  const [isUnmuted, setIsUnmuted] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [studentName, setStudentName] = useState("");
   const transcriptEndRef = useRef<HTMLDivElement>(null);
+  const recognitionRef = useRef<any>(null);
 
   useEffect(() => {
+    initializeStudent();
     loadInitialTranscript();
     setupRealtimeSubscription();
+    setupParticipantSubscription();
   }, []);
 
   useEffect(() => {
-    // Auto-scroll to bottom when transcript updates
     transcriptEndRef.current?.scrollIntoView({ behavior: "smooth" });
     
-    // Detect sign language keywords
     if (transcript && showSignLanguage) {
       const detectedSign = detectSignKeyword(transcript);
       if (detectedSign) {
@@ -37,6 +41,60 @@ const Student = () => {
       }
     }
   }, [transcript, showSignLanguage]);
+
+  const initializeStudent = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('full_name')
+      .eq('id', user.id)
+      .single();
+
+    const displayName = profile?.full_name || user.email?.split('@')[0] || 'Student';
+    setStudentName(displayName);
+
+    // Join session as participant
+    await supabase
+      .from('session_participants')
+      .upsert({
+        session_name: 'live_class',
+        user_id: user.id,
+        display_name: displayName,
+        is_unmuted: false
+      }, {
+        onConflict: 'session_name,user_id'
+      });
+  };
+
+  const setupParticipantSubscription = () => {
+    const channel = supabase
+      .channel('student_participant_status')
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'session_participants',
+          filter: 'session_name=eq.live_class'
+        },
+        async (payload: any) => {
+          const { data: { user } } = await supabase.auth.getUser();
+          if (payload.new.user_id === user?.id) {
+            setIsUnmuted(payload.new.is_unmuted);
+            if (!payload.new.is_unmuted && isRecording) {
+              stopStudentRecording();
+            }
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  };
 
   const loadInitialTranscript = async () => {
     const { data, error } = await supabase
@@ -114,6 +172,81 @@ const Student = () => {
     });
   };
 
+  const startStudentRecording = async () => {
+    if (!('webkitSpeechRecognition' in window)) {
+      toast({
+        title: "Not Supported",
+        description: "Speech recognition is not supported in this browser",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const SpeechRecognition = (window as any).webkitSpeechRecognition;
+    recognitionRef.current = new SpeechRecognition();
+    recognitionRef.current.continuous = true;
+    recognitionRef.current.interimResults = true;
+
+    let finalTranscript = '';
+
+    recognitionRef.current.onresult = (event: any) => {
+      let interimTranscript = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcriptPiece = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          finalTranscript += transcriptPiece + ' ';
+        } else {
+          interimTranscript += transcriptPiece;
+        }
+      }
+
+      if (finalTranscript) {
+        updateTranscriptWithStudent(finalTranscript);
+        finalTranscript = '';
+      }
+    };
+
+    recognitionRef.current.onerror = (event: any) => {
+      console.error('Speech recognition error:', event.error);
+      if (event.error === 'no-speech') {
+        return;
+      }
+      toast({
+        title: "Recognition Error",
+        description: event.error,
+        variant: "destructive",
+      });
+    };
+
+    recognitionRef.current.start();
+    setIsRecording(true);
+  };
+
+  const stopStudentRecording = () => {
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+      recognitionRef.current = null;
+    }
+    setIsRecording(false);
+  };
+
+  const updateTranscriptWithStudent = async (newText: string) => {
+    const speakerLabel = `[${studentName}]: `;
+    const updatedText = transcript + '\n' + speakerLabel + newText;
+
+    const { error } = await supabase
+      .from('live_transcription')
+      .update({
+        transcription_text: updatedText,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('session_name', 'live_class');
+
+    if (error) {
+      console.error("Error updating transcript:", error);
+    }
+  };
+
   const saveTranscriptToLibrary = async () => {
     if (!transcript) {
       toast({
@@ -178,6 +311,28 @@ const Student = () => {
             </Button>
           </div>
           <div className="flex items-center gap-4 flex-wrap">
+            {/* Student Microphone Control */}
+            {isUnmuted && (
+              <Button
+                onClick={isRecording ? stopStudentRecording : startStudentRecording}
+                variant={isRecording ? "destructive" : "default"}
+                size="sm"
+                className="gap-2"
+              >
+                {isRecording ? (
+                  <>
+                    <MicOff className="h-4 w-4" />
+                    Stop Speaking
+                  </>
+                ) : (
+                  <>
+                    <Mic className="h-4 w-4" />
+                    Start Speaking
+                  </>
+                )}
+              </Button>
+            )}
+            
             {/* Sign Language Toggle */}
             <div className="flex items-center gap-2">
               <Switch
