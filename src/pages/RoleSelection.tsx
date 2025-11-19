@@ -92,7 +92,7 @@ const RoleSelection = () => {
     <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background flex items-center justify-center p-4">
       <div className="max-w-4xl w-full space-y-8">
         <div className="text-center space-y-2">
-          <h1 className="text-4xl font-bold">Welcome to Pano Scribe!</h1>
+          <h1 className="text-4xl font-bold">Welcome to TandemLearn!</h1>
           <p className="text-xl text-muted-foreground">
             Please select your role to continue
           </p>
