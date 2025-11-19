@@ -241,6 +241,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_lesson_teacher: {
+        Args: { _lesson_id: string; _user_id: string }
+        Returns: boolean
+      }
     }
     Enums: {
       app_role: "teacher" | "student" | "admin"
