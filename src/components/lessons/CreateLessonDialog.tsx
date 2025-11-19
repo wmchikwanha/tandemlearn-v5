@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
+
+const AUTOSAVE_KEY = "lesson_draft_autosave";
 
 interface Lesson {
   id: string;
@@ -53,12 +55,14 @@ export const CreateLessonDialog = ({ open, onOpenChange, lesson, onSuccess }: Cr
     is_recurring: true,
     is_active: true,
   });
+  const autosaveTimerRef = useRef<NodeJS.Timeout | null>(null);
 
+  // Restore autosaved data when dialog opens (only for new lessons)
   useEffect(() => {
-    // Only reset form when dialog opens, not on every render
     if (!open) return;
     
     if (lesson) {
+      // Editing existing lesson - load lesson data
       setFormData({
         title: lesson.title,
         description: lesson.description || "",
@@ -71,19 +75,60 @@ export const CreateLessonDialog = ({ open, onOpenChange, lesson, onSuccess }: Cr
         is_active: lesson.is_active,
       });
     } else {
-      setFormData({
-        title: "",
-        description: "",
-        day_of_week: "1",
-        start_time: "09:00",
-        end_time: "10:00",
-        session_name: "",
-        language: "en",
-        is_recurring: true,
-        is_active: true,
-      });
+      // Creating new lesson - check for autosaved data
+      const saved = localStorage.getItem(AUTOSAVE_KEY);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          setFormData(parsed);
+          toast({
+            title: "Draft restored",
+            description: "Your previous work has been restored",
+          });
+        } catch (e) {
+          console.error("Failed to restore autosave:", e);
+        }
+      } else {
+        // No autosave, use defaults
+        setFormData({
+          title: "",
+          description: "",
+          day_of_week: "1",
+          start_time: "09:00",
+          end_time: "10:00",
+          session_name: "",
+          language: "en",
+          is_recurring: true,
+          is_active: true,
+        });
+      }
     }
   }, [lesson?.id, open]);
+
+  // Autosave form data as user types (debounced)
+  useEffect(() => {
+    // Don't autosave when editing existing lesson or when dialog is closed
+    if (lesson || !open) return;
+    
+    // Clear existing timer
+    if (autosaveTimerRef.current) {
+      clearTimeout(autosaveTimerRef.current);
+    }
+
+    // Set new timer to save after 1 second of no changes
+    autosaveTimerRef.current = setTimeout(() => {
+      // Only save if there's actual content
+      if (formData.title.trim() || formData.description.trim()) {
+        localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(formData));
+      }
+    }, 1000);
+
+    return () => {
+      if (autosaveTimerRef.current) {
+        clearTimeout(autosaveTimerRef.current);
+      }
+    };
+  }, [formData, lesson, open]);
 
   const generateSessionName = () => {
     const title = formData.title.toLowerCase().replace(/\s+/g, '_');
@@ -139,7 +184,11 @@ export const CreateLessonDialog = ({ open, onOpenChange, lesson, onSuccess }: Cr
         });
       }
 
+      // Clear autosave on successful submission
+      localStorage.removeItem(AUTOSAVE_KEY);
+
       onSuccess();
+      onOpenChange(false);
     } catch (error: any) {
       toast({
         title: lesson ? "Error updating lesson" : "Error creating lesson",
