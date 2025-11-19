@@ -7,6 +7,7 @@ import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import RoleSelection from "./pages/RoleSelection";
 import Teacher from "./pages/Teacher";
+import TeacherLessons from "./pages/teacher/Lessons";
 import Student from "./pages/Student";
 import Transcripts from "./pages/Transcripts";
 import NotFound from "./pages/NotFound";
@@ -24,6 +25,7 @@ const App = () => (
           <Route path="/auth" element={<Auth />} />
           <Route path="/role-selection" element={<RoleSelection />} />
           <Route path="/teacher" element={<Teacher />} />
+          <Route path="/teacher/lessons" element={<TeacherLessons />} />
           <Route path="/student" element={<Student />} />
           <Route path="/transcripts" element={<Transcripts />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
