@@ -6,7 +6,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Download, Wifi, WifiOff, Save, BookOpen, Eye } from "lucide-react";
+import { ArrowLeft, Download, Wifi, WifiOff, Save, BookOpen, Eye, Calendar } from "lucide-react";
 import { SignLanguagePanel } from "@/components/SignLanguagePanel";
 import { detectSignKeyword } from "@/utils/signLanguageDetector";
 
@@ -157,15 +157,26 @@ const Student = () => {
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => navigate("/")}
-            className="gap-2"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate("/")}
+              className="gap-2"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("/student/timetable")}
+              className="gap-2"
+            >
+              <Calendar className="h-4 w-4" />
+              My Timetable
+            </Button>
+          </div>
           <div className="flex items-center gap-4 flex-wrap">
             {/* Sign Language Toggle */}
             <div className="flex items-center gap-2">

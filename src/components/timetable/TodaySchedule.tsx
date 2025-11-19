@@ -1,0 +1,118 @@
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Clock, Calendar } from "lucide-react";
+
+interface Lesson {
+  id: string;
+  title: string;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+}
+
+interface TodayScheduleProps {
+  lessons: Lesson[];
+}
+
+export const TodaySchedule = ({ lessons }: TodayScheduleProps) => {
+  const today = new Date().getDay();
+  const currentTime = new Date().getHours() * 60 + new Date().getMinutes();
+
+  const todayLessons = lessons
+    .filter(lesson => lesson.day_of_week === today)
+    .sort((a, b) => a.start_time.localeCompare(b.start_time));
+
+  const formatTime = (time: string) => {
+    return new Date(`2000-01-01T${time}`).toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true
+    });
+  };
+
+  const getLessonStatus = (lesson: Lesson) => {
+    const [startHour, startMinute] = lesson.start_time.split(':').map(Number);
+    const startTime = startHour * 60 + startMinute;
+    
+    const [endHour, endMinute] = lesson.end_time.split(':').map(Number);
+    const endTime = endHour * 60 + endMinute;
+
+    if (currentTime < startTime - 5) {
+      return { status: "upcoming", label: "Upcoming", color: "bg-blue-500" };
+    } else if (currentTime >= startTime - 5 && currentTime <= endTime) {
+      return { status: "live", label: "Live Now", color: "bg-green-500 animate-pulse" };
+    } else {
+      return { status: "ended", label: "Ended", color: "bg-gray-500" };
+    }
+  };
+
+  if (todayLessons.length === 0) {
+    return (
+      <Card className="border-2">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Calendar className="h-5 w-5" />
+            Today's Schedule
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="text-center py-8 text-muted-foreground">
+            <Calendar className="h-12 w-12 mx-auto mb-3 opacity-50" />
+            <p className="text-sm">No lessons today</p>
+            <p className="text-xs mt-1">Enjoy your free day!</p>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="border-2 sticky top-4">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Calendar className="h-5 w-5" />
+          Today's Schedule
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {/* Visual Timeline */}
+        <div className="relative space-y-4">
+          {todayLessons.map((lesson, index) => {
+            const lessonStatus = getLessonStatus(lesson);
+            
+            return (
+              <div key={lesson.id} className="relative pl-8">
+                {/* Timeline line */}
+                {index < todayLessons.length - 1 && (
+                  <div className="absolute left-2.5 top-8 bottom-0 w-0.5 bg-border" />
+                )}
+                
+                {/* Status dot */}
+                <div className={`absolute left-0 top-2 h-5 w-5 rounded-full ${lessonStatus.color} flex items-center justify-center`}>
+                  <div className="h-2 w-2 bg-white rounded-full" />
+                </div>
+
+                {/* Lesson card */}
+                <div className="bg-muted/50 rounded-lg p-3 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <h4 className="font-medium text-sm line-clamp-2">{lesson.title}</h4>
+                    <Badge variant="outline" className="text-xs shrink-0">
+                      {lessonStatus.label}
+                    </Badge>
+                  </div>
+                  
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Clock className="h-3 w-3" />
+                    <span>{formatTime(lesson.start_time)}</span>
+                    <span>-</span>
+                    <span>{formatTime(lesson.end_time)}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
