@@ -11,18 +11,26 @@ serve(async (req) => {
   }
 
   try {
-    const { transcript, question, conversationHistory } = await req.json();
+    const { transcript, question, conversationHistory, fileUrl, fileType, fileName } = await req.json();
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
 
     if (!LOVABLE_API_KEY) {
       throw new Error("LOVABLE_API_KEY is not configured");
     }
 
-    // Build messages array with full context
-    const messages = [
-      {
-        role: "system",
-        content: `You are an educational AI assistant helping students understand their classroom lesson. The lesson transcript is provided below. Answer questions clearly, explain concepts in multiple ways if needed, and help students learn at their own pace.
+    // Build system message based on whether it's a file or transcript
+    let systemContent = '';
+    if (fileUrl) {
+      systemContent = `You are an educational AI assistant helping students understand lesson materials. A ${fileType} file named "${fileName}" has been shared. Answer questions clearly, explain concepts in multiple ways if needed, and help students learn at their own pace.
+
+Your role:
+- Answer questions about the content in the file
+- Explain concepts in simpler terms when asked
+- Generate practice questions or summaries
+- Help students understand difficult topics
+- Be encouraging and supportive`;
+    } else {
+      systemContent = `You are an educational AI assistant helping students understand their classroom lesson. The lesson transcript is provided below. Answer questions clearly, explain concepts in multiple ways if needed, and help students learn at their own pace.
 
 LESSON TRANSCRIPT:
 ${transcript}
@@ -32,13 +40,31 @@ Your role:
 - Explain concepts in simpler terms when asked
 - Generate practice questions or summaries
 - Help students understand difficult topics
-- Be encouraging and supportive`
-      },
-      ...conversationHistory,
-      {
+- Be encouraging and supportive`;
+    }
+
+    // Build user message with multimodal support for images
+    let userMessage: any;
+    if (fileUrl && fileType?.startsWith('image/')) {
+      userMessage = {
+        role: "user",
+        content: [
+          { type: "image_url", image_url: { url: fileUrl } },
+          { type: "text", text: question }
+        ]
+      };
+    } else {
+      userMessage = {
         role: "user",
         content: question
-      }
+      };
+    }
+
+    // Build messages array with full context
+    const messages = [
+      { role: "system", content: systemContent },
+      ...conversationHistory,
+      userMessage
     ];
 
     console.log('Calling Lovable AI with question:', question);

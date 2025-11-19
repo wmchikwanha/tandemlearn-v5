@@ -2,8 +2,17 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { Download, Trash2, FileText, Image, Video, File } from "lucide-react";
+import { Download, Trash2, FileText, Image, Video, File, MessageSquare } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { TextToSpeech } from "@/components/TextToSpeech";
+
+interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
 
 interface Material {
   id: string;
@@ -23,6 +32,11 @@ interface LessonMaterialsListProps {
 export const LessonMaterialsList = ({ lessonId, canDelete = false, refreshTrigger = 0 }: LessonMaterialsListProps) => {
   const [materials, setMaterials] = useState<Material[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedMaterial, setSelectedMaterial] = useState<Material | null>(null);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [userInput, setUserInput] = useState("");
+  const [isAILoading, setIsAILoading] = useState(false);
+  const [isChatOpen, setIsChatOpen] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -110,6 +124,66 @@ export const LessonMaterialsList = ({ lessonId, canDelete = false, refreshTrigge
     }
   };
 
+  const openAIChat = async (material: Material) => {
+    setSelectedMaterial(material);
+    setChatMessages([
+      {
+        role: "assistant",
+        content: `Hi! I'm here to help you understand this lesson material: "${material.file_name}". You can ask me to:\n\n• Summarize the content\n• Explain difficult concepts\n• Create practice questions\n• Clarify anything you don't understand\n\nWhat would you like to know?`
+      }
+    ]);
+    setIsChatOpen(true);
+  };
+
+  const sendMessage = async () => {
+    if (!userInput.trim() || !selectedMaterial) return;
+
+    const userMessage: ChatMessage = { role: "user", content: userInput };
+    setChatMessages(prev => [...prev, userMessage]);
+    setUserInput("");
+    setIsAILoading(true);
+
+    try {
+      const conversationHistory = chatMessages.map(msg => ({
+        role: msg.role,
+        content: msg.content
+      }));
+
+      // Get public URL for the file
+      const { data: urlData } = supabase.storage
+        .from('lesson_materials')
+        .getPublicUrl(selectedMaterial.file_path);
+
+      const { data, error } = await supabase.functions.invoke('chat-with-transcript', {
+        body: {
+          question: userInput,
+          conversationHistory,
+          fileUrl: urlData.publicUrl,
+          fileType: selectedMaterial.file_type,
+          fileName: selectedMaterial.file_name
+        }
+      });
+
+      if (error) throw error;
+
+      const aiMessage: ChatMessage = {
+        role: "assistant",
+        content: data.response
+      };
+
+      setChatMessages(prev => [...prev, aiMessage]);
+    } catch (error) {
+      console.error("AI chat error:", error);
+      toast({
+        title: "Error",
+        description: "Failed to get AI response. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsAILoading(false);
+    }
+  };
+
   if (loading) return <div className="text-sm text-muted-foreground">Loading materials...</div>;
 
   if (materials.length === 0) {
@@ -117,48 +191,112 @@ export const LessonMaterialsList = ({ lessonId, canDelete = false, refreshTrigge
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Lesson Materials</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        {materials.map((material) => (
-          <div
-            key={material.id}
-            className="flex items-center justify-between p-3 bg-muted rounded-md hover:bg-muted/80 transition-colors"
-          >
-            <div className="flex items-center gap-2 flex-1 min-w-0">
-              {getFileIcon(material.file_type)}
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium truncate">{material.file_name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {material.file_size ? `${(material.file_size / 1024 / 1024).toFixed(2)} MB` : 'Unknown size'}
-                </p>
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Lesson Materials</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {materials.map((material) => (
+            <div
+              key={material.id}
+              className="flex items-center justify-between p-3 bg-muted rounded-md hover:bg-muted/80 transition-colors"
+            >
+              <div className="flex items-center gap-2 flex-1 min-w-0">
+                {getFileIcon(material.file_type)}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate">{material.file_name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {material.file_size ? `${(material.file_size / 1024 / 1024).toFixed(2)} MB` : 'Unknown size'}
+                  </p>
+                </div>
               </div>
-            </div>
-            <div className="flex gap-1 ml-2">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => downloadFile(material)}
-                title="Download"
-              >
-                <Download className="h-4 w-4" />
-              </Button>
-              {canDelete && (
+              <div className="flex gap-1 ml-2">
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => deleteMaterial(material)}
-                  title="Delete"
+                  onClick={() => openAIChat(material)}
+                  title="Ask AI"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <MessageSquare className="h-4 w-4" />
                 </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => downloadFile(material)}
+                  title="Download"
+                >
+                  <Download className="h-4 w-4" />
+                </Button>
+                {canDelete && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => deleteMaterial(material)}
+                    title="Delete"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Dialog open={isChatOpen} onOpenChange={setIsChatOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle>Ask AI about {selectedMaterial?.file_name}</DialogTitle>
+          </DialogHeader>
+          
+          <ScrollArea className="flex-1 pr-4">
+            <div className="space-y-4">
+              {chatMessages.map((message, index) => (
+                <div
+                  key={index}
+                  className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
+                >
+                  <div
+                    className={`rounded-lg px-4 py-2 max-w-[80%] ${
+                      message.role === "user"
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-muted"
+                    }`}
+                  >
+                    <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                    {message.role === "assistant" && (
+                      <div className="mt-2">
+                        <TextToSpeech text={message.content} />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {isAILoading && (
+                <div className="flex justify-start">
+                  <div className="bg-muted rounded-lg px-4 py-2">
+                    <p className="text-sm">AI is thinking...</p>
+                  </div>
+                </div>
               )}
             </div>
+          </ScrollArea>
+
+          <div className="flex gap-2 pt-4 border-t">
+            <Input
+              value={userInput}
+              onChange={(e) => setUserInput(e.target.value)}
+              onKeyPress={(e) => e.key === "Enter" && !isAILoading && sendMessage()}
+              placeholder="Ask a question about this material..."
+              disabled={isAILoading}
+            />
+            <Button onClick={sendMessage} disabled={isAILoading || !userInput.trim()}>
+              Send
+            </Button>
           </div>
-        ))}
-      </CardContent>
-    </Card>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 };
