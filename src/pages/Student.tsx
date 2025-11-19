@@ -4,9 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Download, Wifi, WifiOff, Save, BookOpen, Eye, Calendar, Mic, MicOff, Hand } from "lucide-react";
+import { ArrowLeft, Download, Wifi, WifiOff, Save, BookOpen, Eye, Calendar, Mic, MicOff, Hand, Send } from "lucide-react";
 import { SignLanguagePanel } from "@/components/SignLanguagePanel";
 import { detectSignKeyword } from "@/utils/signLanguageDetector";
 import { TextToSpeech } from "@/components/TextToSpeech";
@@ -24,6 +25,7 @@ const Student = () => {
   const [studentName, setStudentName] = useState("");
   const [handRaised, setHandRaised] = useState(false);
   const [participantId, setParticipantId] = useState<string | null>(null);
+  const [typedMessage, setTypedMessage] = useState("");
   const transcriptEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
 
@@ -267,6 +269,18 @@ const Student = () => {
     }
   };
 
+  const sendTypedMessage = async () => {
+    if (!typedMessage.trim()) return;
+
+    await updateTranscriptWithStudent(typedMessage);
+    setTypedMessage("");
+    
+    toast({
+      title: "Message Sent",
+      description: "Your contribution has been added to the transcript",
+    });
+  };
+
   const toggleRaiseHand = async () => {
     if (!participantId) return;
 
@@ -373,26 +387,47 @@ const Student = () => {
               {handRaised ? 'Lower Hand' : 'Raise Hand'}
             </Button>
 
-            {/* Student Microphone Control */}
+            {/* Student Contribution Controls - Speak OR Type */}
             {isUnmuted && (
-              <Button
-                onClick={isRecording ? stopStudentRecording : startStudentRecording}
-                variant={isRecording ? "destructive" : "default"}
-                size="sm"
-                className="gap-2"
-              >
-                {isRecording ? (
-                  <>
-                    <MicOff className="h-4 w-4" />
-                    Stop Speaking
-                  </>
-                ) : (
-                  <>
-                    <Mic className="h-4 w-4" />
-                    Start Speaking
-                  </>
-                )}
-              </Button>
+              <>
+                <Button
+                  onClick={isRecording ? stopStudentRecording : startStudentRecording}
+                  variant={isRecording ? "destructive" : "default"}
+                  size="sm"
+                  className="gap-2"
+                >
+                  {isRecording ? (
+                    <>
+                      <MicOff className="h-4 w-4" />
+                      Stop Speaking
+                    </>
+                  ) : (
+                    <>
+                      <Mic className="h-4 w-4" />
+                      Speak
+                    </>
+                  )}
+                </Button>
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={typedMessage}
+                    onChange={(e) => setTypedMessage(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && sendTypedMessage()}
+                    placeholder="Or type your contribution..."
+                    className="w-64"
+                  />
+                  <Button
+                    onClick={sendTypedMessage}
+                    variant="secondary"
+                    size="sm"
+                    disabled={!typedMessage.trim()}
+                    className="gap-2"
+                  >
+                    <Send className="h-4 w-4" />
+                    Send
+                  </Button>
+                </div>
+              </>
             )}
             
             {/* Sign Language Toggle */}
