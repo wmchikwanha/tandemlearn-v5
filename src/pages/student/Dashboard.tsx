@@ -1,0 +1,289 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+import { ArrowLeft, TrendingUp, BookOpen, Hand, Mic, Calendar } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+
+interface ParticipationRecord {
+  id: string;
+  session_name: string;
+  joined_at: string;
+  hand_raised: boolean;
+  is_unmuted: boolean;
+}
+
+interface LessonInfo {
+  id: string;
+  title: string;
+  session_name: string;
+  day_of_week: number;
+  start_time: string;
+}
+
+export default function Dashboard() {
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(true);
+  const [participationHistory, setParticipationHistory] = useState<ParticipationRecord[]>([]);
+  const [assignedLessons, setAssignedLessons] = useState<LessonInfo[]>([]);
+  const [stats, setStats] = useState({
+    totalSessions: 0,
+    timesHandRaised: 0,
+    timesContributed: 0,
+    totalLessons: 0,
+  });
+
+  useEffect(() => {
+    loadDashboardData();
+  }, []);
+
+  const loadDashboardData = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        navigate("/auth");
+        return;
+      }
+
+      // Load assigned lessons
+      const { data: assignments, error: assignError } = await supabase
+        .from("lesson_assignments")
+        .select("lesson_id, lessons(id, title, session_name, day_of_week, start_time)")
+        .eq("student_id", user.id);
+
+      if (assignError) throw assignError;
+
+      const lessons = assignments?.map(a => ({
+        id: (a.lessons as any).id,
+        title: (a.lessons as any).title,
+        session_name: (a.lessons as any).session_name,
+        day_of_week: (a.lessons as any).day_of_week,
+        start_time: (a.lessons as any).start_time,
+      })) || [];
+
+      setAssignedLessons(lessons);
+
+      // Load participation history
+      const { data: participation, error: partError } = await supabase
+        .from("session_participants")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("joined_at", { ascending: false });
+
+      if (partError) throw partError;
+
+      setParticipationHistory(participation || []);
+
+      // Calculate stats
+      const totalSessions = participation?.length || 0;
+      const timesHandRaised = participation?.filter(p => p.hand_raised).length || 0;
+      const timesContributed = participation?.filter(p => p.is_unmuted).length || 0;
+
+      setStats({
+        totalSessions,
+        timesHandRaised,
+        timesContributed,
+        totalLessons: lessons.length,
+      });
+
+      setLoading(false);
+    } catch (error: any) {
+      console.error("Error loading dashboard:", error);
+      toast({
+        title: "Error",
+        description: "Failed to load dashboard data",
+        variant: "destructive",
+      });
+      setLoading(false);
+    }
+  };
+
+  const getDayName = (day: number) => {
+    const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    return days[day];
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background p-8">
+        <Skeleton className="h-12 w-64 mb-8" />
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+          <Skeleton className="h-32" />
+          <Skeleton className="h-32" />
+          <Skeleton className="h-32" />
+          <Skeleton className="h-32" />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="border-b bg-card">
+        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => navigate("/student")}
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <div>
+              <h1 className="text-2xl font-bold text-foreground">My Dashboard</h1>
+              <p className="text-sm text-muted-foreground">Track your learning journey</p>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="container mx-auto px-4 py-8">
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium">Total Lessons</CardTitle>
+              <BookOpen className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.totalLessons}</div>
+              <p className="text-xs text-muted-foreground">Assigned to you</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium">Sessions Attended</CardTitle>
+              <Calendar className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.totalSessions}</div>
+              <p className="text-xs text-muted-foreground">Total participations</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium">Hand Raised</CardTitle>
+              <Hand className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.timesHandRaised}</div>
+              <p className="text-xs text-muted-foreground">Times asked questions</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium">Contributions</CardTitle>
+              <Mic className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.timesContributed}</div>
+              <p className="text-xs text-muted-foreground">Times contributed</p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Assigned Lessons */}
+        <Card className="mb-8">
+          <CardHeader>
+            <CardTitle>My Lessons</CardTitle>
+            <CardDescription>All lessons you're enrolled in</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {assignedLessons.length === 0 ? (
+              <p className="text-muted-foreground text-center py-8">No lessons assigned yet</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Lesson</TableHead>
+                    <TableHead>Day</TableHead>
+                    <TableHead>Time</TableHead>
+                    <TableHead>Session Name</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {assignedLessons.map((lesson) => (
+                    <TableRow key={lesson.id}>
+                      <TableCell className="font-medium">{lesson.title}</TableCell>
+                      <TableCell>{getDayName(lesson.day_of_week)}</TableCell>
+                      <TableCell>{lesson.start_time}</TableCell>
+                      <TableCell>
+                        <Badge variant="secondary">{lesson.session_name}</Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Participation History */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Participation History</CardTitle>
+            <CardDescription>Your recent session activity</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {participationHistory.length === 0 ? (
+              <p className="text-muted-foreground text-center py-8">No participation history yet</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Session</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Hand Raised</TableHead>
+                    <TableHead>Contributed</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {participationHistory.map((record) => (
+                    <TableRow key={record.id}>
+                      <TableCell className="font-medium">{record.session_name}</TableCell>
+                      <TableCell>
+                        {new Date(record.joined_at).toLocaleDateString()} at{" "}
+                        {new Date(record.joined_at).toLocaleTimeString([], { 
+                          hour: '2-digit', 
+                          minute: '2-digit' 
+                        })}
+                      </TableCell>
+                      <TableCell>
+                        {record.hand_raised ? (
+                          <Badge variant="default" className="gap-1">
+                            <Hand className="h-3 w-3" />
+                            Yes
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline">No</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {record.is_unmuted ? (
+                          <Badge variant="default" className="gap-1">
+                            <Mic className="h-3 w-3" />
+                            Yes
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline">No</Badge>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </main>
+    </div>
+  );
+}

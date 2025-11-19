@@ -10,6 +10,7 @@ import Teacher from "./pages/Teacher";
 import TeacherLessons from "./pages/teacher/Lessons";
 import Student from "./pages/Student";
 import StudentTimetable from "./pages/student/Timetable";
+import StudentDashboard from "./pages/student/Dashboard";
 import Transcripts from "./pages/Transcripts";
 import NotFound from "./pages/NotFound";
 
@@ -29,6 +30,7 @@ const App = () => (
           <Route path="/teacher/lessons" element={<TeacherLessons />} />
           <Route path="/student" element={<Student />} />
           <Route path="/student/timetable" element={<StudentTimetable />} />
+          <Route path="/student/dashboard" element={<StudentDashboard />} />
           <Route path="/transcripts" element={<Transcripts />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
