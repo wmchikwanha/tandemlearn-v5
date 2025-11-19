@@ -3,7 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Clock, Calendar, User, Radio } from "lucide-react";
+import { Clock, Calendar, User, Radio, FileText } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { LessonMaterialsList } from "@/components/lessons/LessonMaterialsList";
 
 interface Lesson {
   id: string;
@@ -26,6 +28,7 @@ export const UpcomingLessonCard = ({ lessons }: UpcomingLessonCardProps) => {
   const [nextLesson, setNextLesson] = useState<Lesson | null>(null);
   const [timeUntil, setTimeUntil] = useState<string>("");
   const [status, setStatus] = useState<"not_yet" | "join_now" | "in_progress" | "ended">("not_yet");
+  const [isMaterialsDialogOpen, setIsMaterialsDialogOpen] = useState(false);
 
   useEffect(() => {
     const findNextLesson = () => {
@@ -222,7 +225,28 @@ export const UpcomingLessonCard = ({ lessons }: UpcomingLessonCardProps) => {
             View Transcript
           </Button>
         )}
+
+        <Button
+          variant="outline"
+          className="w-full mt-2"
+          onClick={() => setIsMaterialsDialogOpen(true)}
+        >
+          <FileText className="mr-2 h-4 w-4" />
+          View Lesson Materials
+        </Button>
       </CardContent>
+
+      <Dialog open={isMaterialsDialogOpen} onOpenChange={setIsMaterialsDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Lesson Materials - {nextLesson.title}</DialogTitle>
+          </DialogHeader>
+          <LessonMaterialsList
+            lessonId={nextLesson.id}
+            canDelete={false}
+          />
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 };

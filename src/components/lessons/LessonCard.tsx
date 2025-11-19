@@ -1,9 +1,12 @@
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Edit, Trash2, Users, Clock } from "lucide-react";
+import { Edit, Trash2, Users, Clock, FileText } from "lucide-react";
 import { useState } from "react";
 import { StudentAssignmentDialog } from "./StudentAssignmentDialog";
+import { LessonMaterialsList } from "./LessonMaterialsList";
+import { LessonMaterialsUpload } from "./LessonMaterialsUpload";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 interface Lesson {
   id: string;
@@ -38,6 +41,8 @@ const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 
 export const LessonCard = ({ lesson, onEdit, onDelete }: LessonCardProps) => {
   const [isAssignmentDialogOpen, setIsAssignmentDialogOpen] = useState(false);
+  const [isMaterialsDialogOpen, setIsMaterialsDialogOpen] = useState(false);
+  const [refreshMaterials, setRefreshMaterials] = useState(0);
 
   const formatTime = (time: string) => {
     return new Date(`2000-01-01T${time}`).toLocaleTimeString('en-US', {
@@ -91,6 +96,15 @@ export const LessonCard = ({ lesson, onEdit, onDelete }: LessonCardProps) => {
             Students
           </Button>
           <Button
+            variant="outline"
+            size="sm"
+            className="flex-1"
+            onClick={() => setIsMaterialsDialogOpen(true)}
+          >
+            <FileText className="mr-2 h-4 w-4" />
+            Materials
+          </Button>
+          <Button
             variant="ghost"
             size="icon"
             onClick={() => onEdit(lesson)}
@@ -117,6 +131,25 @@ export const LessonCard = ({ lesson, onEdit, onDelete }: LessonCardProps) => {
         lessonId={lesson.id}
         lessonTitle={lesson.title}
       />
+
+      <Dialog open={isMaterialsDialogOpen} onOpenChange={setIsMaterialsDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Lesson Materials - {lesson.title}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-6">
+            <LessonMaterialsUpload
+              lessonId={lesson.id}
+              onUploadComplete={() => setRefreshMaterials(prev => prev + 1)}
+            />
+            <LessonMaterialsList
+              lessonId={lesson.id}
+              canDelete={true}
+              refreshTrigger={refreshMaterials}
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 };
