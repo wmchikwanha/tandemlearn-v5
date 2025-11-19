@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Mic, MicOff, ArrowLeft, Save, BookOpen, Pause, Play, Calendar } from "lucide-react";
+import { SessionParticipantsPanel } from "@/components/SessionParticipantsPanel";
 
 const Teacher = () => {
   const navigate = useNavigate();
@@ -194,19 +195,29 @@ const Teacher = () => {
     }
   };
 
-  const updateTranscript = async (text: string) => {
+  const updateTranscript = async (newTranscript: string) => {
     if (!sessionId) return;
 
+    const speakerLabel = "[Teacher]: ";
+    const updatedText = transcript + '\n' + speakerLabel + newTranscript;
+    transcriptRef.current = updatedText;
+    setTranscript(updatedText);
+    
     const { error } = await supabase
       .from('live_transcription')
-      .update({ 
-        transcription_text: text,
-        updated_at: new Date().toISOString()
+      .update({
+        transcription_text: updatedText,
+        updated_at: new Date().toISOString(),
       })
       .eq('id', sessionId);
 
     if (error) {
       console.error("Error updating transcript:", error);
+      toast({
+        title: "Update Error",
+        description: "Failed to update transcript",
+        variant: "destructive",
+      });
     }
   };
 
@@ -273,27 +284,29 @@ const Teacher = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background p-4 md:p-8">
-      <div className="max-w-6xl mx-auto space-y-6">
+      <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => navigate("/")}
-            className="gap-2"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => navigate("/teacher/lessons")}
-            className="gap-2"
-          >
-            <Calendar className="h-4 w-4" />
-            Manage Lessons
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate("/")}
+              className="gap-2"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("/teacher/lessons")}
+              className="gap-2"
+            >
+              <Calendar className="h-4 w-4" />
+              Manage Lessons
+            </Button>
+          </div>
           <div className="flex items-center gap-2">
             {isRecording && (
               <div className="flex items-center gap-2 px-3 py-1.5 bg-live/10 border border-live rounded-full animate-pulse">
@@ -304,13 +317,17 @@ const Teacher = () => {
           </div>
         </div>
 
-        <Card className="p-8 space-y-6 shadow-lg border-2">
-          <div className="space-y-2">
-            <h1 className="text-3xl font-bold text-foreground">Teacher Mode</h1>
-            <p className="text-muted-foreground">
-              Start speaking to broadcast live transcription to your students
-            </p>
-          </div>
+        {/* Main Content Grid */}
+        <div className="grid lg:grid-cols-3 gap-6">
+          {/* Main Transcription Area */}
+          <div className="lg:col-span-2">
+            <Card className="p-8 space-y-6 shadow-lg border-2">
+              <div className="space-y-2">
+                <h1 className="text-3xl font-bold text-foreground">Teacher Mode</h1>
+                <p className="text-muted-foreground">
+                  Start speaking to broadcast live transcription to your students
+                </p>
+              </div>
 
           {/* Controls */}
           <div className="flex flex-wrap gap-4">
@@ -420,10 +437,17 @@ const Teacher = () => {
                   </span>
                 )}
               </p>
+              </div>
             </div>
-          </div>
-        </Card>
+          </Card>
+        </div>
+
+        {/* Sidebar - Participants Panel */}
+        <div className="lg:col-span-1">
+          <SessionParticipantsPanel />
+        </div>
       </div>
+    </div>
     </div>
   );
 };

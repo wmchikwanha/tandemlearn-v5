@@ -172,6 +172,36 @@ export type Database = {
         }
         Relationships: []
       }
+      session_participants: {
+        Row: {
+          display_name: string
+          id: string
+          is_unmuted: boolean | null
+          joined_at: string | null
+          session_name: string
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          display_name: string
+          id?: string
+          is_unmuted?: boolean | null
+          joined_at?: string | null
+          session_name: string
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          display_name?: string
+          id?: string
+          is_unmuted?: boolean | null
+          joined_at?: string | null
+          session_name?: string
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string | null
