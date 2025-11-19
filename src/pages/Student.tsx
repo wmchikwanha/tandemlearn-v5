@@ -94,19 +94,26 @@ const Student = () => {
         async (payload: any) => {
           const { data: { user } } = await supabase.auth.getUser();
           if (payload.new.user_id === user?.id) {
+            const wasUnmuted = isUnmuted;
             setIsUnmuted(payload.new.is_unmuted);
             setHandRaised(payload.new.hand_raised || false);
             
+            // Stop recording if muted
             if (!payload.new.is_unmuted && isRecording) {
               stopStudentRecording();
             }
             
-            // Notify when unmuted by teacher
+            // Auto-start recording when unmuted by teacher
             if (payload.new.is_unmuted && !payload.old?.is_unmuted) {
               toast({
                 title: "You've been unmuted! 🎤",
-                description: "You can now speak and contribute to the class",
+                description: "Your microphone is now active - speak clearly",
               });
+              
+              // Auto-start recording
+              setTimeout(() => {
+                startStudentRecording();
+              }, 500); // Small delay to ensure state updates
             }
           }
         }
@@ -208,8 +215,14 @@ const Student = () => {
     recognitionRef.current = new SpeechRecognition();
     recognitionRef.current.continuous = true;
     recognitionRef.current.interimResults = true;
+    recognitionRef.current.lang = 'en-US';
 
     let finalTranscript = '';
+
+    recognitionRef.current.onstart = () => {
+      console.log('Student speech recognition started');
+      setIsRecording(true);
+    };
 
     recognitionRef.current.onresult = (event: any) => {
       let interimTranscript = '';
@@ -223,6 +236,7 @@ const Student = () => {
       }
 
       if (finalTranscript) {
+        console.log('Student final transcript:', finalTranscript);
         updateTranscriptWithStudent(finalTranscript);
         finalTranscript = '';
       }
@@ -230,26 +244,74 @@ const Student = () => {
 
     recognitionRef.current.onerror = (event: any) => {
       console.error('Speech recognition error:', event.error);
-      if (event.error === 'no-speech') {
+      
+      // Don't show error for common issues, just restart
+      if (event.error === 'no-speech' || event.error === 'network' || event.error === 'aborted') {
+        console.log('Restarting recognition after error:', event.error);
         return;
       }
-      toast({
-        title: "Recognition Error",
-        description: event.error,
-        variant: "destructive",
-      });
+      
+      // Only show toast for critical errors
+      if (event.error === 'not-allowed') {
+        toast({
+          title: "Microphone Access Denied",
+          description: "Please allow microphone access to speak",
+          variant: "destructive",
+        });
+        setIsRecording(false);
+      }
     };
 
-    recognitionRef.current.start();
-    setIsRecording(true);
+    recognitionRef.current.onend = () => {
+      console.log('Recognition ended, checking if should restart...');
+      // Auto-restart if still supposed to be recording and unmuted
+      if (isRecording && isUnmuted) {
+        console.log('Restarting student recognition...');
+        setTimeout(() => {
+          if (recognitionRef.current && isUnmuted) {
+            try {
+              recognitionRef.current.start();
+            } catch (error) {
+              console.error('Error restarting recognition:', error);
+            }
+          }
+        }, 100);
+      }
+    };
+
+    try {
+      recognitionRef.current.start();
+      toast({
+        title: "Microphone Active 🎤",
+        description: "Speak clearly - your voice is being transcribed",
+      });
+    } catch (error) {
+      console.error('Error starting recognition:', error);
+      toast({
+        title: "Error",
+        description: "Failed to start microphone",
+        variant: "destructive",
+      });
+    }
   };
 
   const stopStudentRecording = () => {
+    console.log('Stopping student recording');
+    setIsRecording(false); // Set this FIRST to prevent restart
+    
     if (recognitionRef.current) {
-      recognitionRef.current.stop();
+      try {
+        recognitionRef.current.stop();
+      } catch (error) {
+        console.error('Error stopping recognition:', error);
+      }
       recognitionRef.current = null;
     }
-    setIsRecording(false);
+    
+    toast({
+      title: "Microphone Stopped",
+      description: "Speech recognition ended",
+    });
   };
 
   const updateTranscriptWithStudent = async (newText: string) => {
