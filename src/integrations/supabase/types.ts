@@ -14,6 +14,83 @@ export type Database = {
   }
   public: {
     Tables: {
+      lesson_assignments: {
+        Row: {
+          enrolled_at: string | null
+          id: string
+          lesson_id: string
+          student_id: string
+        }
+        Insert: {
+          enrolled_at?: string | null
+          id?: string
+          lesson_id: string
+          student_id: string
+        }
+        Update: {
+          enrolled_at?: string | null
+          id?: string
+          lesson_id?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_assignments_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lessons: {
+        Row: {
+          created_at: string | null
+          day_of_week: number
+          description: string | null
+          end_time: string
+          id: string
+          is_active: boolean | null
+          is_recurring: boolean | null
+          language: string | null
+          session_name: string
+          start_time: string
+          teacher_id: string
+          title: string
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          day_of_week: number
+          description?: string | null
+          end_time: string
+          id?: string
+          is_active?: boolean | null
+          is_recurring?: boolean | null
+          language?: string | null
+          session_name: string
+          start_time: string
+          teacher_id: string
+          title: string
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          day_of_week?: number
+          description?: string | null
+          end_time?: string
+          id?: string
+          is_active?: boolean | null
+          is_recurring?: boolean | null
+          language?: string | null
+          session_name?: string
+          start_time?: string
+          teacher_id?: string
+          title?: string
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       live_transcription: {
         Row: {
           id: string
@@ -37,6 +114,30 @@ export type Database = {
           language?: string
           session_name?: string
           transcription_text?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string | null
+          email: string
+          full_name: string | null
+          id: string
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          email: string
+          full_name?: string | null
+          id: string
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          email?: string
+          full_name?: string | null
+          id?: string
           updated_at?: string | null
         }
         Relationships: []
@@ -71,15 +172,42 @@ export type Database = {
         }
         Relationships: []
       }
+      user_roles: {
+        Row: {
+          created_at: string | null
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "teacher" | "student" | "admin"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -206,6 +334,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["teacher", "student", "admin"],
+    },
   },
 } as const
