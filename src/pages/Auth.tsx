@@ -113,7 +113,7 @@ const Auth = () => {
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
           <CardTitle className="text-3xl font-bold text-center bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-            Pano Scribe
+            TandemLearn
           </CardTitle>
           <CardDescription className="text-center">
             Sign in or create an account to get started
