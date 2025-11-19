@@ -29,6 +29,7 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
   const [searchQuery, setSearchQuery] = useState("");
   const [pendingOperations, setPendingOperations] = useState<Set<string>>(new Set());
   const [operationInProgress, setOperationInProgress] = useState(false);
+  const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (open) {
@@ -146,108 +147,216 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
   };
 
   const filteredStudents = students.filter(student => {
-    const query = searchQuery.trim().toLowerCase();
-    const studentName = (student.full_name || '').trim().toLowerCase();
-    const studentEmail = student.email.trim().toLowerCase();
+    const searchLower = searchQuery.toLowerCase();
     return (
-      studentEmail.includes(query) ||
-      studentName.includes(query)
+      student.email.toLowerCase().includes(searchLower) ||
+      (student.full_name?.toLowerCase().includes(searchLower) ?? false)
     );
   });
 
-  const handleDialogClose = (isOpen: boolean) => {
-    if (!isOpen && operationInProgress) {
+  const unassignedStudents = filteredStudents.filter(s => !assignedStudentIds.has(s.id));
+
+  const handleSelectAll = () => {
+    const allUnassignedIds = new Set(unassignedStudents.map(s => s.id));
+    setSelectedStudentIds(allUnassignedIds);
+  };
+
+  const handleDeselectAll = () => {
+    setSelectedStudentIds(new Set());
+  };
+
+  const handleToggleSelect = (studentId: string) => {
+    const newSelected = new Set(selectedStudentIds);
+    if (newSelected.has(studentId)) {
+      newSelected.delete(studentId);
+    } else {
+      newSelected.add(studentId);
+    }
+    setSelectedStudentIds(newSelected);
+  };
+
+  const handleBulkAssign = async () => {
+    if (selectedStudentIds.size === 0) return;
+
+    setOperationInProgress(true);
+    const studentsToAssign = Array.from(selectedStudentIds);
+    
+    try {
+      // Bulk insert assignments
+      const assignments = studentsToAssign.map(studentId => ({
+        lesson_id: lessonId,
+        student_id: studentId,
+      }));
+
+      const { error } = await supabase
+        .from('lesson_assignments')
+        .insert(assignments);
+
+      if (error) throw error;
+
+      // Update assigned state
+      setAssignedStudentIds(new Set([...assignedStudentIds, ...studentsToAssign]));
+      setSelectedStudentIds(new Set());
+
       toast({
-        title: "Operation in progress",
-        description: "Please wait for the current operation to complete.",
+        title: "Students assigned",
+        description: `Successfully assigned ${studentsToAssign.length} student(s) to this lesson.`,
+      });
+    } catch (error: any) {
+      toast({
+        title: "Error assigning students",
+        description: error.message,
         variant: "destructive",
+      });
+    } finally {
+      setOperationInProgress(false);
+    }
+  };
+
+  const handleDialogClose = (newOpen: boolean) => {
+    if (!newOpen && operationInProgress) {
+      toast({
+        title: "Please wait",
+        description: "An operation is in progress. Please wait for it to complete.",
+        variant: "default",
       });
       return;
     }
-    onOpenChange(isOpen);
+    setSelectedStudentIds(new Set());
+    onOpenChange(newOpen);
   };
 
   return (
     <Dialog open={open} onOpenChange={handleDialogClose}>
       <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
         <DialogHeader>
-          <DialogTitle>Assign Students</DialogTitle>
+          <DialogTitle>Assign Students to Lesson</DialogTitle>
           <DialogDescription>
-            Manage student enrollment for <span className="font-semibold">{lessonTitle}</span>
+            Select and assign students to <span className="font-semibold">{lessonTitle}</span>
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 flex-1 overflow-hidden flex flex-col">
-          <div className="flex items-center gap-4">
+        <div className="space-y-3 pb-4 border-b">
+          <div className="flex items-center justify-between gap-4">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search by name or email..."
+                placeholder="Search students..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9"
               />
             </div>
-            <Badge variant="secondary">
-              {assignedStudentIds.size} enrolled
+            <Badge variant="secondary" className="flex items-center gap-1">
+              <UserCheck className="h-3 w-3" />
+              {assignedStudentIds.size} assigned
             </Badge>
           </div>
+          
+          {unassignedStudents.length > 0 && (
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleSelectAll}
+                  disabled={operationInProgress}
+                >
+                  Select All ({unassignedStudents.length})
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDeselectAll}
+                  disabled={operationInProgress || selectedStudentIds.size === 0}
+                >
+                  Deselect All
+                </Button>
+              </div>
+              <Button
+                size="sm"
+                onClick={handleBulkAssign}
+                disabled={operationInProgress || selectedStudentIds.size === 0}
+              >
+                Assign Selected ({selectedStudentIds.size})
+              </Button>
+            </div>
+          )}
+        </div>
 
-          <div className="flex-1 overflow-y-auto border rounded-md">
-            {loading ? (
-              <div className="p-8 text-center text-muted-foreground">
-                Loading students...
-              </div>
-            ) : filteredStudents.length === 0 ? (
-              <div className="p-8 text-center">
-                <p className="text-muted-foreground">
-                  {searchQuery ? "No students found matching your search" : "No students available"}
-                </p>
-              </div>
-            ) : (
-              <div className="divide-y">
-                {filteredStudents.map((student) => {
-                  const isAssigned = assignedStudentIds.has(student.id);
-                  const isPending = pendingOperations.has(student.id);
-                  return (
-                    <div
-                      key={student.id}
-                      className="flex items-center gap-3 p-4 hover:bg-muted/50 transition-colors"
-                    >
-                      <Checkbox
-                        checked={isAssigned}
-                        onCheckedChange={(checked) => toggleStudent(student.id, checked as boolean)}
-                        disabled={isPending}
-                      />
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium truncate">
-                          {student.full_name || "Unnamed Student"}
-                        </p>
-                        <p className="text-sm text-muted-foreground truncate">
-                          {student.email}
-                        </p>
-                      </div>
-                      {isPending ? (
-                        <div className="h-5 w-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                      ) : isAssigned ? (
-                        <UserCheck className="h-5 w-5 text-green-500" />
+        <div className="flex-1 overflow-y-auto">
+          {loading ? (
+            <div className="flex items-center justify-center p-8">
+              <p className="text-muted-foreground">Loading students...</p>
+            </div>
+          ) : filteredStudents.length === 0 ? (
+            <div className="flex items-center justify-center p-8">
+              <p className="text-muted-foreground">
+                {searchQuery ? "No students found" : "No students available"}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-1">
+              {filteredStudents.map((student) => {
+                const isAssigned = assignedStudentIds.has(student.id);
+                const isPending = pendingOperations.has(student.id);
+                const isSelected = selectedStudentIds.has(student.id);
+
+                return (
+                  <div
+                    key={student.id}
+                    className="flex items-center justify-between p-3 rounded-lg hover:bg-accent/50 transition-colors"
+                  >
+                    <div className="flex items-center gap-3 flex-1">
+                      {isAssigned ? (
+                        <Checkbox
+                          checked={true}
+                          onCheckedChange={(checked) => toggleStudent(student.id, checked as boolean)}
+                          disabled={isPending || operationInProgress}
+                        />
                       ) : (
-                        <UserX className="h-5 w-5 text-muted-foreground" />
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={() => handleToggleSelect(student.id)}
+                          disabled={isPending || operationInProgress}
+                        />
+                      )}
+                      <div className="flex-1">
+                        <div className="font-medium">{student.full_name || "Unnamed Student"}</div>
+                        <div className="text-sm text-muted-foreground">{student.email}</div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {isPending ? (
+                        <Badge variant="outline" className="text-xs">
+                          Updating...
+                        </Badge>
+                      ) : isAssigned ? (
+                        <Badge variant="default" className="text-xs flex items-center gap-1">
+                          <UserCheck className="h-3 w-3" />
+                          Assigned
+                        </Badge>
+                      ) : isSelected ? (
+                        <Badge variant="secondary" className="text-xs">
+                          Selected
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary" className="text-xs flex items-center gap-1">
+                          <UserX className="h-3 w-3" />
+                          Not Assigned
+                        </Badge>
                       )}
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <DialogFooter>
-          <Button 
-            onClick={() => handleDialogClose(false)} 
-            disabled={operationInProgress}
-          >
-            {operationInProgress ? "Saving..." : "Done"}
+          <Button onClick={() => handleDialogClose(false)} disabled={operationInProgress}>
+            Done
           </Button>
         </DialogFooter>
       </DialogContent>
