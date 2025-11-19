@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Download, Wifi, WifiOff, Save, BookOpen, Eye, Calendar, Mic, MicOff, Hand } from "lucide-react";
 import { SignLanguagePanel } from "@/components/SignLanguagePanel";
 import { detectSignKeyword } from "@/utils/signLanguageDetector";
+import { TextToSpeech } from "@/components/TextToSpeech";
 
 const Student = () => {
   const navigate = useNavigate();
@@ -440,10 +441,12 @@ const Student = () => {
             </p>
           </div>
 
-          {/* Live Transcription Display with Sign Language Panel */}
+        {/* Live Transcription Display with Sign Language Panel */}
           <div className="flex flex-col lg:flex-row gap-4 lg:gap-0">
             {/* Transcript Section */}
             <div className={`space-y-4 ${showSignLanguage ? 'lg:w-[60%] lg:pr-4' : 'w-full'}`}>
+              {/* Text-to-Speech Controls */}
+              <TextToSpeech text={transcript} />
               <div className="min-h-[400px] lg:min-h-[500px] max-h-[500px] lg:max-h-[600px] p-6 bg-card border-2 rounded-lg shadow-inner overflow-y-auto">
               <p className="text-lg leading-relaxed whitespace-pre-wrap">
                 {transcript || (

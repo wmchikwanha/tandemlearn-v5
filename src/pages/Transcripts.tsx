@@ -8,6 +8,8 @@ import { ArrowLeft, MessageSquare, Download, Trash2, BookOpen } from "lucide-rea
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { TextToSpeech } from "@/components/TextToSpeech";
+import { SpeakButton } from "@/components/SpeakButton";
 
 interface SavedTranscript {
   id: string;
@@ -231,13 +233,20 @@ const Transcripts = () => {
 
       {/* AI Chat Dialog */}
       <Dialog open={isChatOpen} onOpenChange={setIsChatOpen}>
-        <DialogContent className="max-w-3xl h-[600px] flex flex-col">
+        <DialogContent className="max-w-3xl h-[700px] flex flex-col">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <MessageSquare className="h-5 w-5" />
               AI Learning Assistant: {selectedTranscript?.title}
             </DialogTitle>
           </DialogHeader>
+          
+          {/* Text-to-Speech for full transcript */}
+          {selectedTranscript && (
+            <div className="border-b pb-4">
+              <TextToSpeech text={selectedTranscript.transcript_text} autoCollapse={true} />
+            </div>
+          )}
           
           <ScrollArea className="flex-1 pr-4">
             <div className="space-y-4">
@@ -246,14 +255,21 @@ const Transcripts = () => {
                   key={index}
                   className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
-                  <div
-                    className={`max-w-[80%] rounded-lg p-4 ${
-                      message.role === 'user'
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted'
-                    }`}
-                  >
-                    <p className="whitespace-pre-wrap">{message.content}</p>
+                  <div className="flex flex-col gap-2">
+                    <div
+                      className={`max-w-[80%] rounded-lg p-4 ${
+                        message.role === 'user'
+                          ? 'bg-primary text-primary-foreground'
+                          : 'bg-muted'
+                      }`}
+                    >
+                      <p className="whitespace-pre-wrap">{message.content}</p>
+                    </div>
+                    {message.role === 'assistant' && (
+                      <div className="flex justify-end">
+                        <SpeakButton text={message.content} size="sm" />
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
