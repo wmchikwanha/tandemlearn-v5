@@ -6,7 +6,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Download, Wifi, WifiOff, Save, BookOpen, Eye, Calendar, Mic, MicOff } from "lucide-react";
+import { ArrowLeft, Download, Wifi, WifiOff, Save, BookOpen, Eye, Calendar, Mic, MicOff, Hand } from "lucide-react";
 import { SignLanguagePanel } from "@/components/SignLanguagePanel";
 import { detectSignKeyword } from "@/utils/signLanguageDetector";
 
@@ -21,6 +21,8 @@ const Student = () => {
   const [isUnmuted, setIsUnmuted] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [studentName, setStudentName] = useState("");
+  const [handRaised, setHandRaised] = useState(false);
+  const [participantId, setParticipantId] = useState<string | null>(null);
   const transcriptEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
 
@@ -56,7 +58,7 @@ const Student = () => {
     setStudentName(displayName);
 
     // Join session as participant
-    await supabase
+    const { data: participantData } = await supabase
       .from('session_participants')
       .upsert({
         session_name: 'live_class',
@@ -65,7 +67,14 @@ const Student = () => {
         is_unmuted: false
       }, {
         onConflict: 'session_name,user_id'
-      });
+      })
+      .select()
+      .single();
+
+    if (participantData) {
+      setParticipantId(participantData.id);
+      setHandRaised(participantData.hand_raised || false);
+    }
   };
 
   const setupParticipantSubscription = () => {
@@ -83,8 +92,18 @@ const Student = () => {
           const { data: { user } } = await supabase.auth.getUser();
           if (payload.new.user_id === user?.id) {
             setIsUnmuted(payload.new.is_unmuted);
+            setHandRaised(payload.new.hand_raised || false);
+            
             if (!payload.new.is_unmuted && isRecording) {
               stopStudentRecording();
+            }
+            
+            // Notify when unmuted by teacher
+            if (payload.new.is_unmuted && !payload.old?.is_unmuted) {
+              toast({
+                title: "You've been unmuted! 🎤",
+                description: "You can now speak and contribute to the class",
+              });
             }
           }
         }
@@ -247,6 +266,37 @@ const Student = () => {
     }
   };
 
+  const toggleRaiseHand = async () => {
+    if (!participantId) return;
+
+    const newHandRaisedState = !handRaised;
+    
+    const { error } = await supabase
+      .from('session_participants')
+      .update({ 
+        hand_raised: newHandRaisedState,
+        hand_raised_at: newHandRaisedState ? new Date().toISOString() : null
+      })
+      .eq('id', participantId);
+
+    if (error) {
+      toast({
+        title: "Error",
+        description: "Failed to update hand status",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setHandRaised(newHandRaisedState);
+    toast({
+      title: newHandRaisedState ? "Hand Raised ✋" : "Hand Lowered",
+      description: newHandRaisedState 
+        ? "Teacher will see your request to speak" 
+        : "Request cancelled",
+    });
+  };
+
   const saveTranscriptToLibrary = async () => {
     if (!transcript) {
       toast({
@@ -311,6 +361,17 @@ const Student = () => {
             </Button>
           </div>
           <div className="flex items-center gap-4 flex-wrap">
+            {/* Raise Hand Button */}
+            <Button
+              onClick={toggleRaiseHand}
+              variant={handRaised ? "secondary" : "outline"}
+              size="sm"
+              className={`gap-2 ${handRaised ? 'animate-pulse' : ''}`}
+            >
+              <Hand className="h-4 w-4" />
+              {handRaised ? 'Lower Hand' : 'Raise Hand'}
+            </Button>
+
             {/* Student Microphone Control */}
             {isUnmuted && (
               <Button
