@@ -146,10 +146,12 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
   };
 
   const filteredStudents = students.filter(student => {
-    const query = searchQuery.toLowerCase();
+    const query = searchQuery.trim().toLowerCase();
+    const studentName = (student.full_name || '').trim().toLowerCase();
+    const studentEmail = student.email.trim().toLowerCase();
     return (
-      student.email.toLowerCase().includes(query) ||
-      student.full_name?.toLowerCase().includes(query)
+      studentEmail.includes(query) ||
+      studentName.includes(query)
     );
   });
 
