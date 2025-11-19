@@ -55,6 +55,9 @@ export const CreateLessonDialog = ({ open, onOpenChange, lesson, onSuccess }: Cr
   });
 
   useEffect(() => {
+    // Only reset form when dialog opens, not on every render
+    if (!open) return;
+    
     if (lesson) {
       setFormData({
         title: lesson.title,
@@ -80,7 +83,7 @@ export const CreateLessonDialog = ({ open, onOpenChange, lesson, onSuccess }: Cr
         is_active: true,
       });
     }
-  }, [lesson, open]);
+  }, [lesson?.id, open]);
 
   const generateSessionName = () => {
     const title = formData.title.toLowerCase().replace(/\s+/g, '_');
