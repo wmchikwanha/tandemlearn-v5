@@ -235,9 +235,29 @@ const Teacher = () => {
   };
 
   const clearTranscript = async () => {
+    if (!sessionId) return;
+
     setTranscript("");
     transcriptRef.current = "";
-    await updateTranscript("");
+    
+    const { error } = await supabase
+      .from('live_transcription')
+      .update({ 
+        transcription_text: '',
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', sessionId);
+
+    if (error) {
+      console.error("Error clearing transcript:", error);
+      toast({
+        title: "Error",
+        description: "Failed to clear transcript",
+        variant: "destructive",
+      });
+      return;
+    }
+
     toast({
       title: "Transcript Cleared",
       description: "Ready for a new session",
