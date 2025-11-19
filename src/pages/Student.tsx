@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Download, Wifi, WifiOff, Save, BookOpen, Eye, Calendar, Mic, MicOff, Hand, Send } from "lucide-react";
+import { ArrowLeft, Download, Wifi, WifiOff, Save, BookOpen, Eye, Calendar, Mic, MicOff, Hand, Send, BarChart3 } from "lucide-react";
 import { SignLanguagePanel } from "@/components/SignLanguagePanel";
 import { detectSignKeyword } from "@/utils/signLanguageDetector";
 import { TextToSpeech } from "@/components/TextToSpeech";
@@ -373,6 +373,15 @@ const Student = () => {
             >
               <Calendar className="h-4 w-4" />
               My Timetable
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("/student/dashboard")}
+              className="gap-2"
+            >
+              <BarChart3 className="h-4 w-4" />
+              My Dashboard
             </Button>
           </div>
           <div className="flex items-center gap-4 flex-wrap">
