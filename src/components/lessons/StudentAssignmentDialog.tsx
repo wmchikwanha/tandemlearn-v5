@@ -27,6 +27,8 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
   const [assignedStudentIds, setAssignedStudentIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [pendingOperations, setPendingOperations] = useState<Set<string>>(new Set());
+  const [operationInProgress, setOperationInProgress] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -78,6 +80,20 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
   };
 
   const toggleStudent = async (studentId: string, isAssigned: boolean) => {
+    // Mark operation as pending
+    setPendingOperations(prev => new Set([...prev, studentId]));
+    setOperationInProgress(true);
+
+    // Optimistic UI update
+    const previousState = new Set(assignedStudentIds);
+    if (isAssigned) {
+      setAssignedStudentIds(new Set([...assignedStudentIds, studentId]));
+    } else {
+      const newSet = new Set(assignedStudentIds);
+      newSet.delete(studentId);
+      setAssignedStudentIds(newSet);
+    }
+
     try {
       if (isAssigned) {
         // Assign student
@@ -90,7 +106,6 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
 
         if (error) throw error;
 
-        setAssignedStudentIds(new Set([...assignedStudentIds, studentId]));
         toast({
           title: "Student assigned",
           description: "Student has been added to this lesson.",
@@ -105,20 +120,28 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
 
         if (error) throw error;
 
-        const newSet = new Set(assignedStudentIds);
-        newSet.delete(studentId);
-        setAssignedStudentIds(newSet);
         toast({
           title: "Student removed",
           description: "Student has been removed from this lesson.",
         });
       }
     } catch (error: any) {
+      // Revert optimistic update on error
+      setAssignedStudentIds(previousState);
+      
       toast({
         title: "Error updating assignment",
         description: error.message,
         variant: "destructive",
       });
+    } finally {
+      // Clear pending state
+      setPendingOperations(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(studentId);
+        return newSet;
+      });
+      setOperationInProgress(false);
     }
   };
 
@@ -130,8 +153,20 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
     );
   });
 
+  const handleDialogClose = (isOpen: boolean) => {
+    if (!isOpen && operationInProgress) {
+      toast({
+        title: "Operation in progress",
+        description: "Please wait for the current operation to complete.",
+        variant: "destructive",
+      });
+      return;
+    }
+    onOpenChange(isOpen);
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleDialogClose}>
       <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
         <DialogHeader>
           <DialogTitle>Assign Students</DialogTitle>
@@ -171,6 +206,7 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
               <div className="divide-y">
                 {filteredStudents.map((student) => {
                   const isAssigned = assignedStudentIds.has(student.id);
+                  const isPending = pendingOperations.has(student.id);
                   return (
                     <div
                       key={student.id}
@@ -179,6 +215,7 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
                       <Checkbox
                         checked={isAssigned}
                         onCheckedChange={(checked) => toggleStudent(student.id, checked as boolean)}
+                        disabled={isPending}
                       />
                       <div className="flex-1 min-w-0">
                         <p className="font-medium truncate">
@@ -188,7 +225,9 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
                           {student.email}
                         </p>
                       </div>
-                      {isAssigned ? (
+                      {isPending ? (
+                        <div className="h-5 w-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                      ) : isAssigned ? (
                         <UserCheck className="h-5 w-5 text-green-500" />
                       ) : (
                         <UserX className="h-5 w-5 text-muted-foreground" />
@@ -202,7 +241,12 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
         </div>
 
         <DialogFooter>
-          <Button onClick={() => onOpenChange(false)}>Done</Button>
+          <Button 
+            onClick={() => handleDialogClose(false)} 
+            disabled={operationInProgress}
+          >
+            {operationInProgress ? "Saving..." : "Done"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
