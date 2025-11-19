@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import * as pdfjs from "https://esm.sh/pdfjs-dist@4.0.379/legacy/build/pdf.mjs";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -18,10 +19,60 @@ serve(async (req) => {
       throw new Error("LOVABLE_API_KEY is not configured");
     }
 
+    // Extract PDF text if it's a PDF file
+    let pdfText = '';
+    if (fileUrl && fileType === 'application/pdf') {
+      try {
+        console.log('Extracting text from PDF:', fileName);
+        
+        // Fetch the PDF file
+        const pdfResponse = await fetch(fileUrl);
+        const pdfBuffer = await pdfResponse.arrayBuffer();
+        
+        // Load the PDF document
+        const loadingTask = pdfjs.getDocument({ data: new Uint8Array(pdfBuffer) });
+        const pdfDocument = await loadingTask.promise;
+        
+        // Extract text from all pages
+        const numPages = pdfDocument.numPages;
+        const textPromises = [];
+        
+        for (let i = 1; i <= numPages; i++) {
+          textPromises.push(
+            pdfDocument.getPage(i).then(async (page) => {
+              const textContent = await page.getTextContent();
+              return textContent.items.map((item: any) => item.str).join(' ');
+            })
+          );
+        }
+        
+        const pageTexts = await Promise.all(textPromises);
+        pdfText = pageTexts.join('\n\n');
+        
+        console.log(`Extracted ${pdfText.length} characters from ${numPages} pages`);
+      } catch (error) {
+        console.error('Error extracting PDF text:', error);
+        pdfText = 'Failed to extract text from PDF. You can still ask general questions about the document.';
+      }
+    }
+
     // Build system message based on whether it's a file or transcript
     let systemContent = '';
     if (fileUrl) {
-      systemContent = `You are an educational AI assistant helping students understand lesson materials. A ${fileType} file named "${fileName}" has been shared. Answer questions clearly, explain concepts in multiple ways if needed, and help students learn at their own pace.
+      if (fileType === 'application/pdf' && pdfText) {
+        systemContent = `You are an educational AI assistant helping students understand lesson materials. The PDF document "${fileName}" has been provided below. Answer questions clearly, explain concepts in multiple ways if needed, and help students learn at their own pace.
+
+PDF CONTENT:
+${pdfText}
+
+Your role:
+- Answer questions about the content in the PDF
+- Explain concepts in simpler terms when asked
+- Generate practice questions or summaries based on the content
+- Help students understand difficult topics
+- Be encouraging and supportive`;
+      } else {
+        systemContent = `You are an educational AI assistant helping students understand lesson materials. A ${fileType} file named "${fileName}" has been shared. Answer questions clearly, explain concepts in multiple ways if needed, and help students learn at their own pace.
 
 Your role:
 - Answer questions about the content in the file
@@ -29,6 +80,7 @@ Your role:
 - Generate practice questions or summaries
 - Help students understand difficult topics
 - Be encouraging and supportive`;
+      }
     } else {
       systemContent = `You are an educational AI assistant helping students understand their classroom lesson. The lesson transcript is provided below. Answer questions clearly, explain concepts in multiple ways if needed, and help students learn at their own pace.
 
