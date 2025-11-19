@@ -121,11 +121,9 @@ const Teacher = () => {
         if (punctuatedTranscript && !/[.!?]$/.test(punctuatedTranscript)) {
           punctuatedTranscript += '.';
         }
-        
-        const newTranscript = transcriptRef.current + ' ' + punctuatedTranscript;
-        transcriptRef.current = newTranscript;
-        setTranscript(newTranscript);
-        await updateTranscript(newTranscript);
+
+        // Only append the new teacher utterance once
+        await updateTranscript(punctuatedTranscript);
       }
     };
 
@@ -195,11 +193,14 @@ const Teacher = () => {
     }
   };
 
-  const updateTranscript = async (newTranscript: string) => {
+  const updateTranscript = async (segment: string) => {
     if (!sessionId) return;
 
     const speakerLabel = "[Teacher]: ";
-    const updatedText = transcript + '\n' + speakerLabel + newTranscript;
+    const updatedText = (transcriptRef.current
+      ? `${transcriptRef.current}\n${speakerLabel} ${segment}`
+      : `${speakerLabel} ${segment}`);
+
     transcriptRef.current = updatedText;
     setTranscript(updatedText);
     
