@@ -8,6 +8,7 @@ import { LessonCard } from "@/components/lessons/LessonCard";
 import { CreateLessonDialog } from "@/components/lessons/CreateLessonDialog";
 import { WeeklyScheduleView } from "@/components/lessons/WeeklyScheduleView";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import Footer from "@/components/Footer";
 
 interface Lesson {
   id: string;
@@ -210,6 +211,7 @@ const Lessons = () => {
           onSuccess={handleLessonCreated}
         />
       </div>
+      <Footer />
     </div>
   );
 };

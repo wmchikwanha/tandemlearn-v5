@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, TrendingUp, BookOpen, Hand, Mic, Calendar } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import Footer from "@/components/Footer";
 
 interface ParticipationRecord {
   id: string;
@@ -284,6 +285,7 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </main>
+      <Footer />
     </div>
   );
 }

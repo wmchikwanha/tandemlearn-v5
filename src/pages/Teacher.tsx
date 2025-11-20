@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Mic, MicOff, ArrowLeft, Save, BookOpen, Pause, Play, Calendar } from "lucide-react";
 import { SessionParticipantsPanel } from "@/components/SessionParticipantsPanel";
+import Footer from "@/components/Footer";
 
 const Teacher = () => {
   const navigate = useNavigate();
@@ -469,6 +470,7 @@ const Teacher = () => {
         </div>
       </div>
     </div>
+      <Footer />
     </div>
   );
 };
