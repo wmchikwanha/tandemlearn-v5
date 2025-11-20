@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { TextToSpeech } from "@/components/TextToSpeech";
 import { SpeakButton } from "@/components/SpeakButton";
+import Footer from "@/components/Footer";
 
 interface SavedTranscript {
   id: string;
@@ -230,6 +231,7 @@ const Transcripts = () => {
           )}
         </Card>
       </div>
+      <Footer />
 
       {/* AI Chat Dialog */}
       <Dialog open={isChatOpen} onOpenChange={setIsChatOpen}>

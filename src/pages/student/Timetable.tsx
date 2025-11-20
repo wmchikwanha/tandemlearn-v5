@@ -7,6 +7,7 @@ import { ArrowLeft, Calendar } from "lucide-react";
 import { UpcomingLessonCard } from "@/components/timetable/UpcomingLessonCard";
 import { WeeklyTimetable } from "@/components/timetable/WeeklyTimetable";
 import { TodaySchedule } from "@/components/timetable/TodaySchedule";
+import Footer from "@/components/Footer";
 
 interface Lesson {
   id: string;
@@ -163,6 +164,7 @@ const Timetable = () => {
           </div>
         )}
       </div>
+      <Footer />
     </div>
   );
 };

@@ -11,6 +11,7 @@ import { ArrowLeft, Download, Wifi, WifiOff, Save, BookOpen, Eye, Calendar, Mic,
 import { SignLanguagePanel } from "@/components/SignLanguagePanel";
 import { detectSignKeyword } from "@/utils/signLanguageDetector";
 import { TextToSpeech } from "@/components/TextToSpeech";
+import Footer from "@/components/Footer";
 
 const Student = () => {
   const navigate = useNavigate();
@@ -613,6 +614,7 @@ const Student = () => {
           </div>
         </Card>
       </div>
+      <Footer />
     </div>
   );
 };

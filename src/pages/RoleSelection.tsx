@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { UserCircle, Users } from "lucide-react";
+import Footer from "@/components/Footer";
 
 const RoleSelection = () => {
   const navigate = useNavigate();
@@ -154,6 +155,7 @@ const RoleSelection = () => {
           </Card>
         </div>
       </div>
+      <Footer />
     </div>
   );
 };
