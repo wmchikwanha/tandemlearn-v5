@@ -13,6 +13,7 @@ import { detectSignKeyword } from "@/utils/signLanguageDetector";
 import { TextToSpeech } from "@/components/TextToSpeech";
 import Footer from "@/components/Footer";
 import { AboutDialog } from "@/components/AboutDialog";
+import { WelcomeTour } from "@/components/tour/WelcomeTour";
 
 const Student = () => {
   const navigate = useNavigate();
@@ -414,9 +415,31 @@ const Student = () => {
     });
   };
 
+  const tourSteps = [
+    {
+      targetId: 'raise-hand-btn',
+      title: 'Raise Your Hand',
+      description: 'Click here to signal your teacher that you want to speak or ask a question.',
+      position: 'bottom' as const,
+    },
+    {
+      targetId: 'my-timetable-btn',
+      title: 'Check Your Timetable',
+      description: 'View your assigned lessons and upcoming schedule here.',
+      position: 'bottom' as const,
+    },
+    {
+      targetId: 'save-transcript-btn',
+      title: 'Save Transcripts',
+      description: 'Download lesson transcripts for later study and review.',
+      position: 'top' as const,
+    },
+  ];
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background p-4 md:p-8">
       <AboutDialog />
+      <WelcomeTour steps={tourSteps} autoStart />
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -431,6 +454,7 @@ const Student = () => {
               Back
             </Button>
             <Button
+              id="my-timetable-btn"
               variant="outline"
               size="sm"
               onClick={() => navigate("/student/timetable")}
@@ -452,6 +476,7 @@ const Student = () => {
           <div className="flex items-center gap-4 flex-wrap">
             {/* Raise Hand Button */}
             <Button
+              id="raise-hand-btn"
               onClick={toggleRaiseHand}
               variant={handRaised ? "secondary" : "outline"}
               size="sm"
@@ -591,6 +616,7 @@ const Student = () => {
                   Save to Library
                 </Button>
                 <Button
+                  id="save-transcript-btn"
                   onClick={saveTranscript}
                   variant="outline"
                   className="gap-2"

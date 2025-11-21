@@ -7,6 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { UserCircle, Users } from "lucide-react";
 import Footer from "@/components/Footer";
 import { AboutDialog } from "@/components/AboutDialog";
+import { WelcomeTour } from "@/components/tour/WelcomeTour";
 
 const RoleSelection = () => {
   const navigate = useNavigate();
@@ -90,9 +91,19 @@ const RoleSelection = () => {
     }
   };
 
+  const tourSteps = [
+    {
+      targetId: 'teacher-role-card',
+      title: 'Choose Your Role',
+      description: 'Select whether you are a teacher or student to access the appropriate features.',
+      position: 'bottom' as const,
+    },
+  ];
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background flex items-center justify-center p-4">
       <AboutDialog />
+      <WelcomeTour steps={tourSteps} autoStart />
       <div className="max-w-4xl w-full space-y-8">
         <div className="text-center space-y-2">
           <h1 className="text-4xl font-bold">Welcome to TandemLearn!</h1>
@@ -102,7 +113,8 @@ const RoleSelection = () => {
         </div>
 
         <div className="grid md:grid-cols-2 gap-6">
-          <Card 
+          <Card
+            id="teacher-role-card"
             className="group cursor-pointer transition-all duration-300 hover:shadow-xl hover:scale-[1.02] hover:border-primary border-2"
             onClick={() => !loading && selectRole('teacher')}
           >
