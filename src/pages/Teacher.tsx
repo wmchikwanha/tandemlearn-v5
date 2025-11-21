@@ -8,6 +8,7 @@ import { Mic, MicOff, ArrowLeft, Save, BookOpen, Pause, Play, Calendar } from "l
 import { SessionParticipantsPanel } from "@/components/SessionParticipantsPanel";
 import Footer from "@/components/Footer";
 import { AboutDialog } from "@/components/AboutDialog";
+import { WelcomeTour } from "@/components/tour/WelcomeTour";
 
 const Teacher = () => {
   const navigate = useNavigate();
@@ -305,9 +306,31 @@ const Teacher = () => {
     });
   };
 
+  const tourSteps = [
+    {
+      targetId: 'start-broadcast-btn',
+      title: 'Start Live Broadcasting',
+      description: 'Click here to begin broadcasting. Students will see your speech as live text transcription.',
+      position: 'bottom' as const,
+    },
+    {
+      targetId: 'manage-lessons-btn',
+      title: 'Manage Your Lessons',
+      description: 'Create, organize, and assign lessons to your students from this section.',
+      position: 'right' as const,
+    },
+    {
+      targetId: 'my-transcripts-btn',
+      title: 'Access Past Transcripts',
+      description: 'View and download previous lesson transcripts for record-keeping.',
+      position: 'top' as const,
+    },
+  ];
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background p-4 md:p-8">
       <AboutDialog />
+      <WelcomeTour steps={tourSteps} autoStart />
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
@@ -322,6 +345,7 @@ const Teacher = () => {
               Back
             </Button>
             <Button
+              id="manage-lessons-btn"
               variant="outline"
               size="sm"
               onClick={() => navigate("/teacher/lessons")}
@@ -357,6 +381,7 @@ const Teacher = () => {
           <div className="flex flex-wrap gap-4">
             {!isRecording ? (
               <Button
+                id="start-broadcast-btn"
                 onClick={startRecording}
                 size="lg"
                 className="gap-2 text-lg px-8"
@@ -432,6 +457,7 @@ const Teacher = () => {
             </Button>
 
             <Button
+              id="my-transcripts-btn"
               onClick={() => navigate("/transcripts")}
               variant="outline"
               className="gap-2"
