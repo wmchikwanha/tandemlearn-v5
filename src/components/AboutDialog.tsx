@@ -1,4 +1,5 @@
-import { Info, Mic, Users, BookOpen, Languages, Save } from "lucide-react";
+import { Info, Mic, Users, BookOpen, Languages, Save, HelpCircle } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import {
   Dialog,
   DialogContent,
@@ -15,6 +16,8 @@ import {
 } from "@/components/ui/tooltip";
 
 export const AboutDialog = () => {
+  const navigate = useNavigate();
+
   return (
     <Dialog>
       <TooltipProvider>
@@ -119,6 +122,15 @@ export const AboutDialog = () => {
               Built for accessibility. Powered by modern web technologies.
             </p>
           </div>
+
+          <Button 
+            variant="outline" 
+            className="w-full gap-2" 
+            onClick={() => navigate('/help')}
+          >
+            <HelpCircle className="h-4 w-4" />
+            Visit Help Center
+          </Button>
         </div>
       </DialogContent>
     </Dialog>
