@@ -31,7 +31,7 @@ const RoleSelection = () => {
         .from('user_roles')
         .select('role')
         .eq('user_id', session.user.id)
-        .single();
+        .maybeSingle();
 
       if (roleData) {
         // User already has a role, redirect appropriately
@@ -63,15 +63,25 @@ const RoleSelection = () => {
 
       if (profileError) throw profileError;
 
-      // Assign role
-      const { error: roleError } = await supabase
+      // Check if user already has this role
+      const { data: existingRole } = await supabase
         .from('user_roles')
-        .insert({
-          user_id: userId,
-          role: role,
-        });
+        .select('role')
+        .eq('user_id', userId)
+        .eq('role', role)
+        .maybeSingle();
 
-      if (roleError) throw roleError;
+      // Only insert if role doesn't exist
+      if (!existingRole) {
+        const { error: roleError } = await supabase
+          .from('user_roles')
+          .insert({
+            user_id: userId,
+            role: role,
+          });
+
+        if (roleError) throw roleError;
+      }
 
       toast({
         title: "Role selected!",
