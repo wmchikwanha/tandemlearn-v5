@@ -4,15 +4,18 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { Mic, MicOff, ArrowLeft, Save, BookOpen, Pause, Play, Calendar } from "lucide-react";
+import { Mic, MicOff, ArrowLeft, Save, BookOpen, Pause, Play, Calendar, WifiOff, Wifi } from "lucide-react";
 import { SessionParticipantsPanel } from "@/components/SessionParticipantsPanel";
 import Footer from "@/components/Footer";
 import { AboutDialog } from "@/components/AboutDialog";
 import { WelcomeTour } from "@/components/tour/WelcomeTour";
+import { useNetworkStatus } from "@/hooks/use-network-status";
+import { saveTranscriptToCache, getTranscriptFromCache } from "@/utils/transcriptCache";
 
 const Teacher = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { isOnline, wasOffline } = useNetworkStatus();
   const [isRecording, setIsRecording] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [transcript, setTranscript] = useState("");
@@ -21,6 +24,7 @@ const Teacher = () => {
   const transcriptRef = useRef<string>("");
   const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const lastSpeechTimeRef = useRef<number>(Date.now());
+  const syncPendingRef = useRef<boolean>(false);
 
   useEffect(() => {
     initializeSession();
@@ -81,6 +85,7 @@ const Teacher = () => {
             const newTranscript = payload.new.transcription_text;
             setTranscript(newTranscript);
             transcriptRef.current = newTranscript; // Keep ref in sync
+            saveTranscriptToCache(newTranscript); // Cache locally
           }
         }
       )
@@ -90,6 +95,64 @@ const Teacher = () => {
       supabase.removeChannel(channel);
     };
   }, []);
+
+  // Monitor network status and sync when reconnected
+  useEffect(() => {
+    if (!isOnline) {
+      toast({
+        title: "Offline Mode",
+        description: "Working offline. Changes will sync when reconnected.",
+        variant: "destructive",
+      });
+      
+      // Load cached transcript if available
+      const cached = getTranscriptFromCache();
+      if (cached) {
+        setTranscript(cached.transcript);
+        transcriptRef.current = cached.transcript;
+      }
+    } else if (wasOffline && syncPendingRef.current) {
+      // Reconnected - sync with server
+      syncWithServer();
+      toast({
+        title: "Back Online",
+        description: "Syncing transcript with server...",
+      });
+    }
+  }, [isOnline, wasOffline]);
+
+  const syncWithServer = async () => {
+    try {
+      // Fetch latest from server (server wins in conflicts)
+      const { data, error } = await supabase
+        .from('live_transcription')
+        .select('*')
+        .eq('session_name', 'live_class')
+        .single();
+
+      if (error) throw error;
+
+      if (data) {
+        const serverTranscript = data.transcription_text || "";
+        setTranscript(serverTranscript);
+        transcriptRef.current = serverTranscript;
+        saveTranscriptToCache(serverTranscript);
+        syncPendingRef.current = false;
+        
+        toast({
+          title: "Sync Complete",
+          description: "Transcript synced with server",
+        });
+      }
+    } catch (error) {
+      console.error('Sync failed:', error);
+      toast({
+        title: "Sync Failed",
+        description: "Will retry when connection is stable",
+        variant: "destructive",
+      });
+    }
+  };
 
   const startSilenceTimer = () => {
     // Clear any existing timer
@@ -237,21 +300,31 @@ const Teacher = () => {
     transcriptRef.current = updatedText;
     setTranscript(updatedText);
     
-    const { error } = await supabase
-      .from('live_transcription')
-      .update({
-        transcription_text: updatedText,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', sessionId);
+    // Always cache locally
+    saveTranscriptToCache(updatedText);
+    
+    // Try to sync with server if online
+    if (isOnline) {
+      const { error } = await supabase
+        .from('live_transcription')
+        .update({
+          transcription_text: updatedText,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', sessionId);
 
-    if (error) {
-      console.error("Error updating transcript:", error);
-      toast({
-        title: "Update Error",
-        description: "Failed to update transcript",
-        variant: "destructive",
-      });
+      if (error) {
+        console.error("Error updating transcript:", error);
+        syncPendingRef.current = true; // Mark for sync when reconnected
+        toast({
+          title: "Update Error",
+          description: "Saved locally, will sync when online",
+          variant: "destructive",
+        });
+      }
+    } else {
+      // Offline mode - just cache locally
+      syncPendingRef.current = true;
     }
   };
 
@@ -386,6 +459,18 @@ const Teacher = () => {
             </Button>
           </div>
           <div className="flex items-center gap-2">
+            {!isOnline && (
+              <div className="flex items-center gap-2 px-3 py-1.5 bg-destructive/10 border border-destructive rounded-full">
+                <WifiOff className="h-4 w-4 text-destructive" />
+                <span className="text-sm font-medium text-destructive">Offline</span>
+              </div>
+            )}
+            {isOnline && wasOffline && (
+              <div className="flex items-center gap-2 px-3 py-1.5 bg-success/10 border border-success rounded-full">
+                <Wifi className="h-4 w-4 text-success" />
+                <span className="text-sm font-medium text-success">Back Online</span>
+              </div>
+            )}
             {isRecording && (
               <div className="flex items-center gap-2 px-3 py-1.5 bg-live/10 border border-live rounded-full animate-pulse">
                 <div className="h-2 w-2 bg-live rounded-full" />
