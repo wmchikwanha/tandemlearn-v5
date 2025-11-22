@@ -37,6 +37,7 @@ const Student = () => {
   const recognitionRef = useRef<any>(null);
   const lastTranscriptsRef = useRef<Array<{text: string, timestamp: number}>>([]);
   const studentNameRef = useRef<string>('Student');
+  const transcriptRef = useRef<string>("");
   const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
   useEffect(() => {
@@ -70,6 +71,7 @@ const Student = () => {
       const cached = getTranscriptFromCache();
       if (cached) {
         setTranscript(cached.transcript);
+        transcriptRef.current = cached.transcript;
         setIsConnected(false);
       }
     } else if (wasOffline) {
@@ -184,7 +186,9 @@ const Student = () => {
     }
 
     if (data) {
-      setTranscript(data.transcription_text || "");
+      const text = data.transcription_text || "";
+      setTranscript(text);
+      transcriptRef.current = text;
       setIsLive(data.is_active || false);
       setIsConnected(true);
     }
@@ -206,6 +210,7 @@ const Student = () => {
           if (payload.new) {
             const newTranscript = payload.new.transcription_text || "";
             setTranscript(newTranscript);
+            transcriptRef.current = newTranscript;
             setIsLive(payload.new.is_active || false);
             setIsConnected(true);
             // Cache locally
@@ -271,13 +276,18 @@ const Student = () => {
   };
 
   const startStudentRecording = async () => {
-    // Ensure we always have some name for labeling, but don't block on it
-    if (!studentName) {
-      setStudentName("Student");
-      studentNameRef.current = "Student";
+    // Ensure we have the latest student name before labeling transcript
+    if (!studentNameRef.current || studentNameRef.current === "Student") {
+      await initializeStudent();
     }
-    
-    // Also ensure ref is in sync with current state
+
+    // Final fallback if name is still missing for any reason
+    if (!studentNameRef.current) {
+      studentNameRef.current = "Student";
+      setStudentName("Student");
+    }
+
+    // Also ensure ref is in sync with current state value
     if (studentName && studentNameRef.current !== studentName) {
       studentNameRef.current = studentName;
     }
@@ -434,7 +444,13 @@ const Student = () => {
     
     const speakerLabel = `[${studentNameRef.current}]: `;
     const messageWithTimestamp = `${speakerLabel}${newText} | ${timestamp}`;
-    const updatedText = transcript + '\n' + messageWithTimestamp;
+    const baseTranscript = transcriptRef.current || "";
+    const updatedText = baseTranscript
+      ? `${baseTranscript}\n${messageWithTimestamp}`
+      : messageWithTimestamp;
+
+    // Update local references first
+    transcriptRef.current = updatedText;
 
     // Always update local state
     setTranscript(updatedText);
