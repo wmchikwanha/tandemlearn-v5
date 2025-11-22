@@ -1,11 +1,12 @@
-import { User, GraduationCap } from "lucide-react";
+import { User, GraduationCap, Clock } from "lucide-react";
 
 interface TranscriptMessageProps {
   message: string;
 }
 
 export const TranscriptMessage = ({ message }: TranscriptMessageProps) => {
-  // Parse speaker and content from message line
+  // Parse speaker, content, and timestamp from message line
+  // Format: [Speaker]: content | timestamp
   const speakerMatch = message.match(/^\[(.*?)\]:\s*(.*)/);
   
   if (!speakerMatch) {
@@ -18,7 +19,13 @@ export const TranscriptMessage = ({ message }: TranscriptMessageProps) => {
   }
 
   const speaker = speakerMatch[1];
-  const content = speakerMatch[2];
+  const fullContent = speakerMatch[2];
+  
+  // Check if there's a timestamp (separated by |)
+  const timestampMatch = fullContent.match(/^(.*?)\s*\|\s*(.+)$/);
+  const content = timestampMatch ? timestampMatch[1] : fullContent;
+  const timestamp = timestampMatch ? timestampMatch[2] : null;
+  
   const isTeacher = speaker === "Teacher";
 
   return (
@@ -47,12 +54,20 @@ export const TranscriptMessage = ({ message }: TranscriptMessageProps) => {
 
         {/* Message Content */}
         <div className="flex-1 min-w-0">
-          <div
-            className={`text-sm font-semibold mb-1 ${
-              isTeacher ? "text-primary" : "text-accent"
-            }`}
-          >
-            {speaker}
+          <div className="flex items-center justify-between mb-1">
+            <div
+              className={`text-sm font-semibold ${
+                isTeacher ? "text-primary" : "text-accent"
+              }`}
+            >
+              {speaker}
+            </div>
+            {timestamp && (
+              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                <Clock className="h-3 w-3" />
+                <span>{timestamp}</span>
+              </div>
+            )}
           </div>
           <div className="text-base leading-relaxed break-words">
             {content}

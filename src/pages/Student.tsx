@@ -425,8 +425,16 @@ const Student = () => {
   };
 
   const updateTranscriptWithStudent = async (newText: string) => {
+    const now = new Date();
+    const timestamp = now.toLocaleTimeString('en-US', { 
+      hour: 'numeric', 
+      minute: '2-digit',
+      hour12: true 
+    });
+    
     const speakerLabel = `[${studentNameRef.current}]: `;
-    const updatedText = transcript + '\n' + speakerLabel + newText;
+    const messageWithTimestamp = `${speakerLabel}${newText} | ${timestamp}`;
+    const updatedText = transcript + '\n' + messageWithTimestamp;
 
     // Always update local state
     setTranscript(updatedText);
