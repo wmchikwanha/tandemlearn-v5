@@ -38,6 +38,8 @@ const Student = () => {
   const lastTranscriptsRef = useRef<Array<{text: string, timestamp: number}>>([]);
   const studentNameRef = useRef<string>('Student');
   const transcriptRef = useRef<string>("");
+  const isRecordingRef = useRef(false);
+  const isUnmutedRef = useRef(false);
   const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
   useEffect(() => {
@@ -143,6 +145,7 @@ const Student = () => {
           if (payload.new.user_id === user?.id) {
             const wasUnmuted = isUnmuted;
             setIsUnmuted(payload.new.is_unmuted);
+            isUnmutedRef.current = payload.new.is_unmuted;
             setHandRaised(payload.new.hand_raised || false);
             
             // Stop recording if muted
@@ -316,6 +319,7 @@ const Student = () => {
     recognitionRef.current.onstart = () => {
       console.log("Student speech recognition started");
       setIsRecording(true);
+      isRecordingRef.current = true;
     };
 
     recognitionRef.current.onresult = (event: any) => {
@@ -371,6 +375,7 @@ const Student = () => {
           variant: "destructive",
         });
         setIsRecording(false);
+        isRecordingRef.current = false;
       }
     };
 
@@ -384,11 +389,11 @@ const Student = () => {
       }
 
       // Auto-restart if still supposed to be recording and unmuted
-      if (isRecording && isUnmuted) {
+      if (isRecordingRef.current && isUnmutedRef.current) {
         console.log("Restarting student recognition...");
         const restartDelay = isMobile ? 500 : 100;
         setTimeout(() => {
-          if (recognitionRef.current && isUnmuted) {
+          if (recognitionRef.current && isUnmutedRef.current) {
             try {
               recognitionRef.current.start();
             } catch (error) {
@@ -418,6 +423,7 @@ const Student = () => {
   const stopStudentRecording = () => {
     console.log('Stopping student recording');
     setIsRecording(false); // Set this FIRST to prevent restart
+    isRecordingRef.current = false; // Keep ref in sync
     
     if (recognitionRef.current) {
       try {
