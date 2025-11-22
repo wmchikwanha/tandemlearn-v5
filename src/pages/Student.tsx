@@ -237,16 +237,15 @@ const Student = () => {
   };
 
   const startStudentRecording = async () => {
+    // Ensure we always have some name for labeling, but don't block on it
     if (!studentName) {
-      toast({
-        title: "Profile incomplete",
-        description: "Please set your name before speaking.",
-        variant: "destructive"
-      });
-      return;
+      setStudentName("Student");
     }
 
-    if (!('webkitSpeechRecognition' in window)) {
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
       toast({
         title: "Not Supported",
         description: "Speech recognition is not supported in this browser",
@@ -255,27 +254,27 @@ const Student = () => {
       return;
     }
 
-    const SpeechRecognition = (window as any).webkitSpeechRecognition;
     recognitionRef.current = new SpeechRecognition();
     recognitionRef.current.continuous = isMobile ? false : true;
     recognitionRef.current.interimResults = true;
-    recognitionRef.current.lang = 'en-US';
+    recognitionRef.current.lang = "en-US";
 
-    let finalTranscript = '';
-    let transcriptBuffer = '';
+    let finalTranscript = "";
+    let transcriptBuffer = "";
     let bufferTimeout: NodeJS.Timeout;
 
     recognitionRef.current.onstart = () => {
-      console.log('Student speech recognition started');
+      console.log("Student speech recognition started");
       setIsRecording(true);
     };
 
     recognitionRef.current.onresult = (event: any) => {
-      let interimTranscript = '';
+      let interimTranscript = "";
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const transcriptPiece = event.results[i][0].transcript;
         if (event.results[i].isFinal) {
-          finalTranscript += transcriptPiece + ' ';
+          // Only keep the latest final segment to avoid repeated phrases
+          finalTranscript = transcriptPiece + " ";
         } else {
           interimTranscript += transcriptPiece;
         }
@@ -283,35 +282,39 @@ const Student = () => {
 
       if (finalTranscript) {
         const trimmedTranscript = finalTranscript.trim();
-        
+
         // Add to buffer instead of sending immediately
-        transcriptBuffer += trimmedTranscript + ' ';
-        finalTranscript = '';
-        
+        transcriptBuffer += trimmedTranscript + " ";
+        finalTranscript = "";
+
         // Clear existing timeout
         if (bufferTimeout) clearTimeout(bufferTimeout);
-        
+
         // Wait before sending to accumulate more speech
         bufferTimeout = setTimeout(() => {
           if (transcriptBuffer && !isDuplicateTranscript(transcriptBuffer.trim())) {
             updateTranscriptWithStudent(transcriptBuffer.trim());
-            transcriptBuffer = '';
+            transcriptBuffer = "";
           }
         }, isMobile ? 1000 : 500);
       }
     };
 
     recognitionRef.current.onerror = (event: any) => {
-      console.error('Speech recognition error:', event.error);
-      
+      console.error("Speech recognition error:", event.error);
+
       // Don't show error for common issues, just restart
-      if (event.error === 'no-speech' || event.error === 'network' || event.error === 'aborted') {
-        console.log('Restarting recognition after error:', event.error);
+      if (
+        event.error === "no-speech" ||
+        event.error === "network" ||
+        event.error === "aborted"
+      ) {
+        console.log("Speech recognition non-critical error:", event.error);
         return;
       }
-      
+
       // Only show toast for critical errors
-      if (event.error === 'not-allowed') {
+      if (event.error === "not-allowed") {
         toast({
           title: "Microphone Access Denied",
           description: "Please allow microphone access to speak",
@@ -322,24 +325,24 @@ const Student = () => {
     };
 
     recognitionRef.current.onend = () => {
-      console.log('Recognition ended, checking if should restart...');
-      
+      console.log("Recognition ended, checking if should restart...");
+
       // Send any remaining buffered transcript
       if (transcriptBuffer && !isDuplicateTranscript(transcriptBuffer.trim())) {
         updateTranscriptWithStudent(transcriptBuffer.trim());
-        transcriptBuffer = '';
+        transcriptBuffer = "";
       }
-      
+
       // Auto-restart if still supposed to be recording and unmuted
       if (isRecording && isUnmuted) {
-        console.log('Restarting student recognition...');
+        console.log("Restarting student recognition...");
         const restartDelay = isMobile ? 500 : 100;
         setTimeout(() => {
           if (recognitionRef.current && isUnmuted) {
             try {
               recognitionRef.current.start();
             } catch (error) {
-              console.error('Error restarting recognition:', error);
+              console.error("Error restarting recognition:", error);
             }
           }
         }, restartDelay);
@@ -353,7 +356,7 @@ const Student = () => {
         description: "Speak clearly - your voice is being transcribed",
       });
     } catch (error) {
-      console.error('Error starting recognition:', error);
+      console.error("Error starting recognition:", error);
       toast({
         title: "Error",
         description: "Failed to start microphone",
