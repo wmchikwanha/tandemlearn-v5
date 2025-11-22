@@ -31,6 +31,8 @@ const Student = () => {
   const [typedMessage, setTypedMessage] = useState("");
   const transcriptEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
+  const lastTranscriptsRef = useRef<Array<{text: string, timestamp: number}>>([]);
+  const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
   useEffect(() => {
     initializeStudent();
@@ -62,6 +64,15 @@ const Student = () => {
 
     const displayName = profile?.full_name || user.email?.split('@')[0] || 'Student';
     setStudentName(displayName);
+
+    // Show warning if name is empty
+    if (!profile?.full_name) {
+      toast({
+        title: "Profile incomplete",
+        description: "Please set your name in your profile to participate.",
+        variant: "destructive"
+      });
+    }
 
     // Join session as participant
     const { data: participantData } = await supabase
@@ -204,7 +215,37 @@ const Student = () => {
     });
   };
 
+  const isDuplicateTranscript = (text: string): boolean => {
+    const now = Date.now();
+    const recentWindow = 2000; // 2 seconds
+    
+    // Clean up old entries
+    lastTranscriptsRef.current = lastTranscriptsRef.current.filter(
+      entry => now - entry.timestamp < recentWindow
+    );
+    
+    // Check for duplicates
+    const isDupe = lastTranscriptsRef.current.some(
+      entry => entry.text.trim().toLowerCase() === text.trim().toLowerCase()
+    );
+    
+    if (!isDupe) {
+      lastTranscriptsRef.current.push({ text, timestamp: now });
+    }
+    
+    return isDupe;
+  };
+
   const startStudentRecording = async () => {
+    if (!studentName) {
+      toast({
+        title: "Profile incomplete",
+        description: "Please set your name before speaking.",
+        variant: "destructive"
+      });
+      return;
+    }
+
     if (!('webkitSpeechRecognition' in window)) {
       toast({
         title: "Not Supported",
@@ -216,11 +257,13 @@ const Student = () => {
 
     const SpeechRecognition = (window as any).webkitSpeechRecognition;
     recognitionRef.current = new SpeechRecognition();
-    recognitionRef.current.continuous = true;
+    recognitionRef.current.continuous = isMobile ? false : true;
     recognitionRef.current.interimResults = true;
     recognitionRef.current.lang = 'en-US';
 
     let finalTranscript = '';
+    let transcriptBuffer = '';
+    let bufferTimeout: NodeJS.Timeout;
 
     recognitionRef.current.onstart = () => {
       console.log('Student speech recognition started');
@@ -239,9 +282,22 @@ const Student = () => {
       }
 
       if (finalTranscript) {
-        console.log('Student final transcript:', finalTranscript);
-        updateTranscriptWithStudent(finalTranscript);
+        const trimmedTranscript = finalTranscript.trim();
+        
+        // Add to buffer instead of sending immediately
+        transcriptBuffer += trimmedTranscript + ' ';
         finalTranscript = '';
+        
+        // Clear existing timeout
+        if (bufferTimeout) clearTimeout(bufferTimeout);
+        
+        // Wait before sending to accumulate more speech
+        bufferTimeout = setTimeout(() => {
+          if (transcriptBuffer && !isDuplicateTranscript(transcriptBuffer.trim())) {
+            updateTranscriptWithStudent(transcriptBuffer.trim());
+            transcriptBuffer = '';
+          }
+        }, isMobile ? 1000 : 500);
       }
     };
 
@@ -267,9 +323,17 @@ const Student = () => {
 
     recognitionRef.current.onend = () => {
       console.log('Recognition ended, checking if should restart...');
+      
+      // Send any remaining buffered transcript
+      if (transcriptBuffer && !isDuplicateTranscript(transcriptBuffer.trim())) {
+        updateTranscriptWithStudent(transcriptBuffer.trim());
+        transcriptBuffer = '';
+      }
+      
       // Auto-restart if still supposed to be recording and unmuted
       if (isRecording && isUnmuted) {
         console.log('Restarting student recognition...');
+        const restartDelay = isMobile ? 500 : 100;
         setTimeout(() => {
           if (recognitionRef.current && isUnmuted) {
             try {
@@ -278,7 +342,7 @@ const Student = () => {
               console.error('Error restarting recognition:', error);
             }
           }
-        }, 100);
+        }, restartDelay);
       }
     };
 
@@ -486,47 +550,55 @@ const Student = () => {
               {handRaised ? 'Lower Hand' : 'Raise Hand'}
             </Button>
 
-            {/* Student Contribution Controls - Speak OR Type */}
+            {/* Student Contribution Controls */}
             {isUnmuted && (
-              <>
+              <Button
+                onClick={isRecording ? stopStudentRecording : startStudentRecording}
+                variant={isRecording ? "destructive" : "default"}
+                size="sm"
+                className="gap-2"
+              >
+                {isRecording ? (
+                  <>
+                    <MicOff className="h-4 w-4" />
+                    Stop Speaking
+                  </>
+                ) : (
+                  <>
+                    <Mic className="h-4 w-4" />
+                    Speak
+                  </>
+                )}
+              </Button>
+            )}
+            
+            {/* Type/Send UI - Always visible for deaf students when hand raised or unmuted */}
+            {(handRaised || isUnmuted) && (
+              <div className="flex items-center gap-2">
+                <Input
+                  value={typedMessage}
+                  onChange={(e) => setTypedMessage(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && sendTypedMessage()}
+                  placeholder={isUnmuted ? "Or type your contribution..." : "Type your message..."}
+                  className="w-64"
+                />
                 <Button
-                  onClick={isRecording ? stopStudentRecording : startStudentRecording}
-                  variant={isRecording ? "destructive" : "default"}
+                  onClick={sendTypedMessage}
+                  variant="secondary"
                   size="sm"
+                  disabled={!typedMessage.trim()}
                   className="gap-2"
                 >
-                  {isRecording ? (
-                    <>
-                      <MicOff className="h-4 w-4" />
-                      Stop Speaking
-                    </>
-                  ) : (
-                    <>
-                      <Mic className="h-4 w-4" />
-                      Speak
-                    </>
-                  )}
+                  <Send className="h-4 w-4" />
+                  Send
                 </Button>
-                <div className="flex items-center gap-2">
-                  <Input
-                    value={typedMessage}
-                    onChange={(e) => setTypedMessage(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && sendTypedMessage()}
-                    placeholder="Or type your contribution..."
-                    className="w-64"
-                  />
-                  <Button
-                    onClick={sendTypedMessage}
-                    variant="secondary"
-                    size="sm"
-                    disabled={!typedMessage.trim()}
-                    className="gap-2"
-                  >
-                    <Send className="h-4 w-4" />
-                    Send
-                  </Button>
-                </div>
-              </>
+              </div>
+            )}
+            
+            {!isUnmuted && !handRaised && (
+              <p className="text-sm text-muted-foreground">
+                💡 Deaf/mute students: Raise your hand to type messages
+              </p>
             )}
             
             {/* Sign Language Toggle */}

@@ -59,9 +59,37 @@ const Teacher = () => {
       setSessionId(data.id);
       const text = data.transcription_text || "";
       setTranscript(text);
-      transcriptRef.current = text;
+      transcriptRef.current = text; // Keep ref in sync
     }
   };
+
+  // Set up real-time subscription for transcript updates (including student contributions)
+  useEffect(() => {
+    const channel = supabase
+      .channel('transcript-updates')
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'live_transcription',
+          filter: 'session_name=eq.live_class'
+        },
+        (payload) => {
+          console.log('Teacher received transcript update:', payload);
+          if (payload.new && typeof payload.new.transcription_text === 'string') {
+            const newTranscript = payload.new.transcription_text;
+            setTranscript(newTranscript);
+            transcriptRef.current = newTranscript; // Keep ref in sync
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
 
   const startSilenceTimer = () => {
     // Clear any existing timer
