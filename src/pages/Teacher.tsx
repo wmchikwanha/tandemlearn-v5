@@ -324,10 +324,18 @@ const Teacher = () => {
   const updateTranscript = async (segment: string) => {
     if (!sessionId) return;
 
+    const now = new Date();
+    const timestamp = now.toLocaleTimeString('en-US', { 
+      hour: 'numeric', 
+      minute: '2-digit',
+      hour12: true 
+    });
+    
     const speakerLabel = "[Teacher]: ";
-    const updatedText = (transcriptRef.current
-      ? `${transcriptRef.current}\n${speakerLabel} ${segment}`
-      : `${speakerLabel} ${segment}`);
+    const messageWithTimestamp = `${speakerLabel}${segment} | ${timestamp}`;
+    const updatedText = transcriptRef.current
+      ? `${transcriptRef.current}\n${messageWithTimestamp}`
+      : messageWithTimestamp;
 
     transcriptRef.current = updatedText;
     setTranscript(updatedText);
