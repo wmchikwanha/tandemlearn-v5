@@ -16,6 +16,7 @@ import { AboutDialog } from "@/components/AboutDialog";
 import { WelcomeTour } from "@/components/tour/WelcomeTour";
 import { useNetworkStatus } from "@/hooks/use-network-status";
 import { saveTranscriptToCache, getTranscriptFromCache } from "@/utils/transcriptCache";
+import { TranscriptMessage } from "@/components/TranscriptMessage";
 
 const Student = () => {
   const navigate = useNavigate();
@@ -717,14 +718,18 @@ const Student = () => {
             <div className={`space-y-4 ${showSignLanguage ? 'lg:w-[60%] lg:pr-4' : 'w-full'}`}>
               {/* Text-to-Speech Controls */}
               <TextToSpeech text={transcript} />
-              <div className="min-h-[400px] lg:min-h-[500px] max-h-[500px] lg:max-h-[600px] p-6 bg-card border-2 rounded-lg shadow-inner overflow-y-auto">
-              <p className="text-lg leading-relaxed whitespace-pre-wrap">
-                {transcript || (
-                  <span className="text-muted-foreground italic">
+              <div className="min-h-[400px] lg:min-h-[500px] max-h-[500px] lg:max-h-[600px] p-4 bg-card border-2 rounded-lg shadow-inner overflow-y-auto">
+                {transcript ? (
+                  <div className="space-y-1">
+                    {transcript.split('\n').filter(line => line.trim()).map((line, index) => (
+                      <TranscriptMessage key={index} message={line} />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground italic p-2">
                     Waiting for teacher to start broadcasting...
-                  </span>
+                  </p>
                 )}
-              </p>
                 <div ref={transcriptEndRef} />
               </div>
 

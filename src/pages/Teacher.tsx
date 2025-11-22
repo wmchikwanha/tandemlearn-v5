@@ -11,6 +11,7 @@ import { AboutDialog } from "@/components/AboutDialog";
 import { WelcomeTour } from "@/components/tour/WelcomeTour";
 import { useNetworkStatus } from "@/hooks/use-network-status";
 import { saveTranscriptToCache, getTranscriptFromCache } from "@/utils/transcriptCache";
+import { TranscriptMessage } from "@/components/TranscriptMessage";
 
 const Teacher = () => {
   const navigate = useNavigate();
@@ -625,16 +626,20 @@ const Teacher = () => {
                 </span>
               )}
             </div>
-            <div className="min-h-[400px] p-6 bg-card border-2 rounded-lg shadow-inner">
-              <p className="text-lg leading-relaxed whitespace-pre-wrap">
-                {transcript || (
-                  <span className="text-muted-foreground italic">
-                    Click "Start Broadcasting" and begin speaking...
-                  </span>
-                )}
-              </p>
-              </div>
+            <div className="min-h-[400px] max-h-[600px] p-4 bg-card border-2 rounded-lg shadow-inner overflow-y-auto">
+              {transcript ? (
+                <div className="space-y-1">
+                  {transcript.split('\n').filter(line => line.trim()).map((line, index) => (
+                    <TranscriptMessage key={index} message={line} />
+                  ))}
+                </div>
+              ) : (
+                <p className="text-muted-foreground italic p-2">
+                  Click "Start Broadcasting" and begin speaking...
+                </p>
+              )}
             </div>
+          </div>
           </Card>
         </div>
 
