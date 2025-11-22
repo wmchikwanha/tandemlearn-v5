@@ -96,6 +96,37 @@ const Teacher = () => {
     };
   }, []);
 
+  // When any student is unmuted, automatically pause teacher microphone
+  useEffect(() => {
+    const channel = supabase
+      .channel('participant-unmute-teacher-control')
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'session_participants',
+          filter: 'session_name=eq.live_class'
+        },
+        (payload: any) => {
+          if (payload.new?.is_unmuted && !payload.old?.is_unmuted) {
+            if (isRecording && !isPaused) {
+              pauseRecording();
+              toast({
+                title: "Student Speaking",
+                description: `${payload.new.display_name} has the floor. Your microphone was paused to avoid overlap.`,
+              });
+            }
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [isRecording, isPaused, toast]);
+
   // Monitor network status and sync when reconnected
   useEffect(() => {
     if (!isOnline) {
