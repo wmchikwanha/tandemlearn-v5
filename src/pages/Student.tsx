@@ -242,6 +242,12 @@ const Student = () => {
     // Ensure we always have some name for labeling, but don't block on it
     if (!studentName) {
       setStudentName("Student");
+      studentNameRef.current = "Student";
+    }
+    
+    // Also ensure ref is in sync with current state
+    if (studentName && studentNameRef.current !== studentName) {
+      studentNameRef.current = studentName;
     }
 
     const SpeechRecognition =
