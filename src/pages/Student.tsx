@@ -32,6 +32,7 @@ const Student = () => {
   const transcriptEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
   const lastTranscriptsRef = useRef<Array<{text: string, timestamp: number}>>([]);
+  const studentNameRef = useRef<string>('Student');
   const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
   useEffect(() => {
@@ -64,6 +65,7 @@ const Student = () => {
 
     const displayName = profile?.full_name || user.email?.split('@')[0] || 'Student';
     setStudentName(displayName);
+    studentNameRef.current = displayName; // Keep ref in sync
 
     // Show warning if name is empty
     if (!profile?.full_name) {
@@ -385,7 +387,7 @@ const Student = () => {
   };
 
   const updateTranscriptWithStudent = async (newText: string) => {
-    const speakerLabel = `[${studentName}]: `;
+    const speakerLabel = `[${studentNameRef.current}]: `;
     const updatedText = transcript + '\n' + speakerLabel + newText;
 
     const { error } = await supabase
