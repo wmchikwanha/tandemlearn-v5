@@ -35,7 +35,7 @@ const RoleSelection = () => {
 
       if (roleData) {
         // User already has a role, redirect appropriately
-        navigate(roleData.role === 'teacher' ? '/teacher' : '/student/timetable');
+        navigate(roleData.role === 'teacher' ? '/teacher' : '/student');
       }
     };
 
@@ -79,7 +79,7 @@ const RoleSelection = () => {
       });
 
       // Navigate based on role
-      navigate(role === 'teacher' ? '/teacher' : '/student/timetable');
+      navigate(role === 'teacher' ? '/teacher' : '/student');
     } catch (error: any) {
       toast({
         title: "Error selecting role",
