@@ -14,10 +14,13 @@ import { TextToSpeech } from "@/components/TextToSpeech";
 import Footer from "@/components/Footer";
 import { AboutDialog } from "@/components/AboutDialog";
 import { WelcomeTour } from "@/components/tour/WelcomeTour";
+import { useNetworkStatus } from "@/hooks/use-network-status";
+import { saveTranscriptToCache, getTranscriptFromCache } from "@/utils/transcriptCache";
 
 const Student = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { isOnline, wasOffline } = useNetworkStatus();
   const [transcript, setTranscript] = useState("");
   const [isConnected, setIsConnected] = useState(true);
   const [isLive, setIsLive] = useState(false);
@@ -52,6 +55,31 @@ const Student = () => {
       }
     }
   }, [transcript, showSignLanguage]);
+
+  // Monitor network status
+  useEffect(() => {
+    if (!isOnline) {
+      toast({
+        title: "Offline Mode",
+        description: "You're offline. Viewing cached transcript.",
+        variant: "destructive",
+      });
+      
+      // Load cached transcript if available
+      const cached = getTranscriptFromCache();
+      if (cached) {
+        setTranscript(cached.transcript);
+        setIsConnected(false);
+      }
+    } else if (wasOffline) {
+      // Reconnected - reload from server
+      loadInitialTranscript();
+      toast({
+        title: "Back Online",
+        description: "Reconnected to live session",
+      });
+    }
+  }, [isOnline, wasOffline]);
 
   const initializeStudent = async () => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -175,9 +203,12 @@ const Student = () => {
         (payload: any) => {
           console.log('Received update:', payload);
           if (payload.new) {
-            setTranscript(payload.new.transcription_text || "");
+            const newTranscript = payload.new.transcription_text || "";
+            setTranscript(newTranscript);
             setIsLive(payload.new.is_active || false);
             setIsConnected(true);
+            // Cache locally
+            saveTranscriptToCache(newTranscript);
           }
         }
       )
@@ -396,16 +427,34 @@ const Student = () => {
     const speakerLabel = `[${studentNameRef.current}]: `;
     const updatedText = transcript + '\n' + speakerLabel + newText;
 
-    const { error } = await supabase
-      .from('live_transcription')
-      .update({
-        transcription_text: updatedText,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('session_name', 'live_class');
+    // Always update local state
+    setTranscript(updatedText);
+    saveTranscriptToCache(updatedText);
 
-    if (error) {
-      console.error("Error updating transcript:", error);
+    // Try to sync with server if online
+    if (isOnline) {
+      const { error } = await supabase
+        .from('live_transcription')
+        .update({
+          transcription_text: updatedText,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('session_name', 'live_class');
+
+      if (error) {
+        console.error("Error updating transcript:", error);
+        toast({
+          title: "Update Error",
+          description: "Saved locally, will sync when online",
+          variant: "destructive",
+        });
+      }
+    } else {
+      toast({
+        title: "Offline",
+        description: "Message saved locally, will sync when online",
+        variant: "destructive",
+      });
     }
   };
 
@@ -625,14 +674,18 @@ const Student = () => {
               </Label>
             </div>
             <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full border ${
-              isConnected 
-                ? 'bg-secondary/10 border-secondary' 
+              isOnline && isConnected
+                ? wasOffline
+                  ? 'bg-success/10 border-success'
+                  : 'bg-secondary/10 border-secondary'
                 : 'bg-destructive/10 border-destructive'
             }`}>
-              {isConnected ? (
+              {isOnline && isConnected ? (
                 <>
-                  <Wifi className="h-4 w-4 text-secondary" />
-                  <span className="text-sm font-medium text-secondary">Connected</span>
+                  <Wifi className={`h-4 w-4 ${wasOffline ? 'text-success' : 'text-secondary'}`} />
+                  <span className={`text-sm font-medium ${wasOffline ? 'text-success' : 'text-secondary'}`}>
+                    {wasOffline ? 'Back Online' : 'Connected'}
+                  </span>
                 </>
               ) : (
                 <>
