@@ -211,7 +211,15 @@ export type Database = {
           title?: string
           transcript_text?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "saved_transcripts_saved_by_fkey"
+            columns: ["saved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       session_participants: {
         Row: {

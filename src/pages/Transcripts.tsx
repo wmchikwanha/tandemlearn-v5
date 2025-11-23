@@ -63,7 +63,7 @@ const Transcripts = () => {
       return;
     }
 
-    setTranscripts(data || []);
+    setTranscripts(data as any || []);
   };
 
   const deleteTranscript = async (id: string) => {
