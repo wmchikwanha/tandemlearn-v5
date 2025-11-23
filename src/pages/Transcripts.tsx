@@ -20,6 +20,9 @@ interface SavedTranscript {
   saved_by: string;
   saved_at: string;
   language: string;
+  profiles?: {
+    full_name: string | null;
+  };
 }
 
 interface ChatMessage {
@@ -44,7 +47,10 @@ const Transcripts = () => {
   const loadTranscripts = async () => {
     const { data, error } = await supabase
       .from('saved_transcripts')
-      .select('*')
+      .select(`
+        *,
+        profiles(full_name)
+      `)
       .order('saved_at', { ascending: false });
 
     if (error) {
@@ -193,7 +199,7 @@ const Transcripts = () => {
                         {transcript.title}
                       </h3>
                       <p className="text-sm text-muted-foreground mb-2">
-                        Saved by {transcript.saved_by} • {new Date(transcript.saved_at).toLocaleDateString()} at {new Date(transcript.saved_at).toLocaleTimeString()}
+                        Saved by {transcript.profiles?.full_name || 'Unknown User'} • {new Date(transcript.saved_at).toLocaleDateString()} at {new Date(transcript.saved_at).toLocaleTimeString()}
                       </p>
                       <p className="text-sm text-muted-foreground line-clamp-2">
                         {transcript.transcript_text.substring(0, 200)}...

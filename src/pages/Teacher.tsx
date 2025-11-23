@@ -424,13 +424,23 @@ const Teacher = () => {
     const title = prompt("Enter a title for this transcript:");
     if (!title) return;
 
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      toast({
+        title: "Error",
+        description: "You must be logged in to save transcripts",
+        variant: "destructive",
+      });
+      return;
+    }
+
     const { error } = await supabase
       .from('saved_transcripts')
       .insert({
         title,
         session_name: 'live_class',
         transcript_text: transcript,
-        saved_by: 'teacher',
+        saved_by: user.id,
         language: 'en'
       });
 
