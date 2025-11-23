@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, MessageSquare, Download, Trash2, BookOpen } from "lucide-react";
+import { ArrowLeft, MessageSquare, Download, Trash2, BookOpen, Search, Filter } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -39,6 +40,8 @@ const Transcripts = () => {
   const [userInput, setUserInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [dateFilter, setDateFilter] = useState("all");
 
   useEffect(() => {
     loadTranscripts();
@@ -112,6 +115,42 @@ const Transcripts = () => {
     setIsChatOpen(true);
   };
 
+  const filterTranscripts = () => {
+    let filtered = transcripts;
+
+    // Apply search query
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      filtered = filtered.filter(
+        (t) =>
+          t.title.toLowerCase().includes(query) ||
+          t.transcript_text.toLowerCase().includes(query) ||
+          new Date(t.saved_at).toLocaleDateString().toLowerCase().includes(query)
+      );
+    }
+
+    // Apply date filter
+    const now = new Date();
+    if (dateFilter === "today") {
+      filtered = filtered.filter(
+        (t) =>
+          new Date(t.saved_at).toDateString() === now.toDateString()
+      );
+    } else if (dateFilter === "week") {
+      const weekAgo = new Date(now);
+      weekAgo.setDate(now.getDate() - 7);
+      filtered = filtered.filter((t) => new Date(t.saved_at) >= weekAgo);
+    } else if (dateFilter === "month") {
+      const monthAgo = new Date(now);
+      monthAgo.setMonth(now.getMonth() - 1);
+      filtered = filtered.filter((t) => new Date(t.saved_at) >= monthAgo);
+    }
+
+    return filtered;
+  };
+
+  const filteredTranscripts = filterTranscripts();
+
   const sendMessage = async () => {
     if (!userInput.trim() || !selectedTranscript) return;
 
@@ -173,14 +212,41 @@ const Transcripts = () => {
         </div>
 
         <Card className="p-8 space-y-6 shadow-lg border-2">
-          <div className="space-y-2">
-            <div className="flex items-center gap-3">
-              <BookOpen className="h-8 w-8 text-primary" />
-              <h1 className="text-3xl font-bold text-foreground">My Transcripts</h1>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <div className="flex items-center gap-3">
+                <BookOpen className="h-8 w-8 text-primary" />
+                <h1 className="text-3xl font-bold text-foreground">My Transcripts</h1>
+              </div>
+              <p className="text-muted-foreground">
+                Review past lessons and chat with AI to deepen your understanding
+              </p>
             </div>
-            <p className="text-muted-foreground">
-              Review past lessons and chat with AI to deepen your understanding
-            </p>
+
+            {/* Search and Filter Controls */}
+            <div className="flex flex-col sm:flex-row gap-3">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search by title, content, or date..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+              <Select value={dateFilter} onValueChange={setDateFilter}>
+                <SelectTrigger className="w-full sm:w-[180px]">
+                  <Filter className="h-4 w-4 mr-2" />
+                  <SelectValue placeholder="Filter by date" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Time</SelectItem>
+                  <SelectItem value="today">Today</SelectItem>
+                  <SelectItem value="week">Last 7 Days</SelectItem>
+                  <SelectItem value="month">Last 30 Days</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           {transcripts.length === 0 ? (
@@ -189,9 +255,15 @@ const Transcripts = () => {
               <p>No saved transcripts yet</p>
               <p className="text-sm">Save a transcript from Teacher or Student mode to get started</p>
             </div>
+          ) : filteredTranscripts.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground">
+              <Search className="h-16 w-16 mx-auto mb-4 opacity-50" />
+              <p>No transcripts found</p>
+              <p className="text-sm">Try adjusting your search or filter criteria</p>
+            </div>
           ) : (
             <div className="grid gap-4">
-              {transcripts.map((transcript) => (
+              {filteredTranscripts.map((transcript) => (
                 <Card key={transcript.id} className="p-6 hover:shadow-md transition-shadow">
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex-1 min-w-0">
