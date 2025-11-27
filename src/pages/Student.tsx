@@ -371,8 +371,8 @@ const Student = () => {
       // Clear existing timeout
       if (bufferTimeout) clearTimeout(bufferTimeout);
 
-      // Wait longer on mobile before sending to accumulate complete sentences
-      const bufferDelay = isMobile ? 2000 : 500;
+      // Reduced delay for faster text transmission
+      const bufferDelay = isMobile ? 800 : 500;
       
       bufferTimeout = setTimeout(() => {
         if (transcriptBuffer.trim()) {
@@ -418,9 +418,18 @@ const Student = () => {
 
       // Auto-restart if still supposed to be recording and unmuted
       if (isRecordingRef.current && isUnmutedRef.current) {
-        console.log("Restarting student recognition...");
-        // Longer delay on mobile to prevent rapid restart loops
-        const restartDelay = isMobile ? 1000 : 100;
+        // On mobile, NEVER auto-restart - this causes the beeping sound
+        // Instead, silently stop and let user tap mic again
+        if (isMobile) {
+          console.log("Mobile: silently stopping to prevent beep");
+          setIsRecording(false);
+          isRecordingRef.current = false;
+          // No toast, no sound - completely silent stop
+          return;
+        }
+        
+        // Desktop: auto-restart as normal
+        console.log("Desktop: Restarting student recognition...");
         setTimeout(() => {
           if (recognitionRef.current && isUnmutedRef.current && isRecordingRef.current) {
             try {
@@ -430,7 +439,7 @@ const Student = () => {
               console.error("Error restarting recognition:", error);
             }
           }
-        }, restartDelay);
+        }, 100);
       }
     };
 
