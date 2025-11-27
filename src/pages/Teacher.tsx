@@ -26,6 +26,11 @@ const Teacher = () => {
   const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const lastSpeechTimeRef = useRef<number>(Date.now());
   const syncPendingRef = useRef<boolean>(false);
+  const isRecordingRef = useRef<boolean>(false);
+  const isPausedRef = useRef<boolean>(false);
+  const shouldRestartRef = useRef<boolean>(true);
+  const lastFinalTranscriptRef = useRef<string>("");
+  const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
   useEffect(() => {
     initializeSession();
@@ -194,7 +199,7 @@ const Teacher = () => {
     
     // Set 15-second auto-pause timer
     silenceTimerRef.current = setTimeout(() => {
-      if (isRecording && !isPaused) {
+      if (isRecordingRef.current && !isPausedRef.current) {
         pauseRecording();
         toast({
           title: "Auto-Paused",
@@ -209,10 +214,18 @@ const Teacher = () => {
     const recognition = new SpeechRecognition();
     
     recognition.continuous = true;
-    recognition.interimResults = true;
+    // Disable interim results on mobile to prevent fragmentation
+    recognition.interimResults = !isMobile;
     recognition.lang = 'en-US';
 
+    // Reset state refs
+    shouldRestartRef.current = true;
+    lastFinalTranscriptRef.current = "";
+
     recognition.onstart = () => {
+      console.log('Recognition started');
+      isRecordingRef.current = true;
+      isPausedRef.current = false;
       setIsRecording(true);
       setIsPaused(false);
       lastSpeechTimeRef.current = Date.now();
@@ -225,7 +238,6 @@ const Teacher = () => {
     };
 
     recognition.onresult = async (event: any) => {
-      let interimTranscript = '';
       let finalTranscript = '';
 
       // Reset silence timer on any speech
@@ -235,42 +247,73 @@ const Teacher = () => {
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const transcriptPiece = event.results[i][0].transcript;
         if (event.results[i].isFinal) {
-          // On some browsers (especially mobile), final results may repeat
-          // with growing phrases. We only want the latest final segment.
           finalTranscript = transcriptPiece;
-        } else {
-          interimTranscript += transcriptPiece;
         }
       }
 
       if (finalTranscript) {
-        // Add auto-punctuation: if there's a pause and no ending punctuation, add a period
+        const trimmed = finalTranscript.trim().toLowerCase();
+        const lastTrimmed = lastFinalTranscriptRef.current.trim().toLowerCase();
+        
+        // Skip if this is a duplicate or subset of the last transcript
+        if (trimmed === lastTrimmed || 
+            lastTrimmed.includes(trimmed) || 
+            trimmed.includes(lastTrimmed) && trimmed.length < lastTrimmed.length + 5) {
+          console.log('Skipping duplicate/partial transcript:', finalTranscript);
+          return;
+        }
+        
+        lastFinalTranscriptRef.current = finalTranscript;
+
+        // Add auto-punctuation
         let punctuatedTranscript = finalTranscript.trim();
         if (punctuatedTranscript && !/[.!?]$/.test(punctuatedTranscript)) {
           punctuatedTranscript += '.';
         }
 
-        // Only append the new teacher utterance once
         await updateTranscript(punctuatedTranscript);
       }
     };
 
     recognition.onerror = (event: any) => {
       console.error('Speech recognition error:', event.error);
-      if (event.error !== 'aborted') {
+      // Don't show error or stop for 'no-speech' or 'aborted' - these are normal on mobile
+      if (event.error === 'no-speech') {
+        console.log('No speech detected, continuing...');
+        return;
+      }
+      if (event.error === 'aborted') {
+        console.log('Recognition aborted');
+        return;
+      }
+      if (event.error !== 'aborted' && event.error !== 'no-speech') {
         toast({
           title: "Recognition Error",
           description: "There was an issue with speech recognition. Please try again.",
           variant: "destructive",
         });
+        isRecordingRef.current = false;
+        isPausedRef.current = false;
+        setIsRecording(false);
+        setIsPaused(false);
       }
-      setIsRecording(false);
-      setIsPaused(false);
     };
 
     recognition.onend = () => {
-      if (isRecording && !isPaused) {
-        recognition.start();
+      console.log('Recognition ended, shouldRestart:', shouldRestartRef.current, 'isRecording:', isRecordingRef.current, 'isPaused:', isPausedRef.current);
+      // Use refs instead of state to get current values
+      if (shouldRestartRef.current && isRecordingRef.current && !isPausedRef.current) {
+        // Add delay on mobile to prevent rapid restarts
+        const restartDelay = isMobile ? 500 : 100;
+        setTimeout(() => {
+          if (shouldRestartRef.current && isRecordingRef.current && !isPausedRef.current) {
+            try {
+              recognition.start();
+            } catch (e) {
+              console.error('Failed to restart recognition:', e);
+            }
+          }
+        }, restartDelay);
       }
     };
 
@@ -279,7 +322,9 @@ const Teacher = () => {
   };
 
   const pauseRecording = () => {
-    if (recognitionRef.current && isRecording) {
+    if (recognitionRef.current && isRecordingRef.current) {
+      shouldRestartRef.current = false;
+      isPausedRef.current = true;
       recognitionRef.current.stop();
       setIsPaused(true);
       if (silenceTimerRef.current) {
@@ -293,11 +338,18 @@ const Teacher = () => {
   };
 
   const resumeRecording = () => {
-    if (recognitionRef.current && isPaused) {
+    if (recognitionRef.current && isPausedRef.current) {
+      shouldRestartRef.current = true;
+      isPausedRef.current = false;
       setIsPaused(false);
       lastSpeechTimeRef.current = Date.now();
+      lastFinalTranscriptRef.current = "";
       startSilenceTimer();
-      recognitionRef.current.start();
+      try {
+        recognitionRef.current.start();
+      } catch (e) {
+        console.error('Failed to resume recognition:', e);
+      }
       toast({
         title: "Broadcasting Resumed",
         description: "Students can now see your live transcription",
@@ -307,6 +359,9 @@ const Teacher = () => {
 
   const stopRecording = () => {
     if (recognitionRef.current) {
+      shouldRestartRef.current = false;
+      isRecordingRef.current = false;
+      isPausedRef.current = false;
       recognitionRef.current.stop();
       setIsRecording(false);
       setIsPaused(false);
