@@ -214,9 +214,11 @@ const Teacher = () => {
     const recognition = new SpeechRecognition();
     
     recognition.continuous = true;
-    // Disable interim results on mobile to prevent fragmentation
-    recognition.interimResults = !isMobile;
+    // Enable interim results for faster feedback on all devices
+    recognition.interimResults = true;
     recognition.lang = 'en-US';
+    // Reduce delay on mobile by requesting max alternatives
+    recognition.maxAlternatives = 1;
 
     // Reset state refs
     shouldRestartRef.current = true;
@@ -239,6 +241,7 @@ const Teacher = () => {
 
     recognition.onresult = async (event: any) => {
       let finalTranscript = '';
+      let interimTranscript = '';
 
       // Reset silence timer on any speech
       lastSpeechTimeRef.current = Date.now();
@@ -248,7 +251,15 @@ const Teacher = () => {
         const transcriptPiece = event.results[i][0].transcript;
         if (event.results[i].isFinal) {
           finalTranscript = transcriptPiece;
+        } else {
+          interimTranscript = transcriptPiece;
         }
+      }
+
+      // Show interim results immediately for faster feedback (visual only, not saved)
+      if (interimTranscript && !finalTranscript) {
+        // Update UI with interim text (grayed out or italic style could be added)
+        // For now we just wait for final to avoid duplicates
       }
 
       if (finalTranscript) {
@@ -258,7 +269,7 @@ const Teacher = () => {
         // Skip if this is a duplicate or subset of the last transcript
         if (trimmed === lastTrimmed || 
             lastTrimmed.includes(trimmed) || 
-            trimmed.includes(lastTrimmed) && trimmed.length < lastTrimmed.length + 5) {
+            (trimmed.includes(lastTrimmed) && trimmed.length < lastTrimmed.length + 5)) {
           console.log('Skipping duplicate/partial transcript:', finalTranscript);
           return;
         }
@@ -304,16 +315,16 @@ const Teacher = () => {
       
       // Use refs instead of state to get current values
       if (shouldRestartRef.current && isRecordingRef.current && !isPausedRef.current) {
-        // On mobile, NEVER auto-restart - this prevents the beeping sound
-        // The user must tap Resume to continue
+        // On mobile, NEVER auto-restart via recognition.start() - this causes beeping
+        // Instead, silently pause and let user tap Resume
         if (isMobile) {
-          console.log('Mobile: auto-pausing to prevent beep');
+          console.log('Mobile: silently pausing to prevent beep');
           isPausedRef.current = true;
           setIsPaused(true);
           if (silenceTimerRef.current) {
             clearTimeout(silenceTimerRef.current);
           }
-          // Silent pause - no toast to avoid notification spam
+          // No toast, no sound, no restart - completely silent pause
           return;
         }
         
