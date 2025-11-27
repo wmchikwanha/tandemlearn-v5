@@ -259,17 +259,30 @@ const Student = () => {
 
   const isDuplicateTranscript = (text: string): boolean => {
     const now = Date.now();
-    const recentWindow = 2000; // 2 seconds
+    const recentWindow = 5000; // 5 seconds for mobile to catch more duplicates
+    const normalizedText = text.trim().toLowerCase();
     
     // Clean up old entries
     lastTranscriptsRef.current = lastTranscriptsRef.current.filter(
       entry => now - entry.timestamp < recentWindow
     );
     
-    // Check for duplicates
-    const isDupe = lastTranscriptsRef.current.some(
-      entry => entry.text.trim().toLowerCase() === text.trim().toLowerCase()
-    );
+    // Check for exact duplicates or if new text is contained in recent text (partial match)
+    const isDupe = lastTranscriptsRef.current.some(entry => {
+      const entryText = entry.text.trim().toLowerCase();
+      // Exact match
+      if (entryText === normalizedText) return true;
+      // New text is contained within a recent entry (mobile often resends partial phrases)
+      if (entryText.includes(normalizedText) && normalizedText.length > 3) return true;
+      // Recent entry is contained in new text (we already have part of this)
+      if (normalizedText.includes(entryText) && entryText.length > 3) {
+        // Update the entry with the longer version instead of adding duplicate
+        entry.text = text;
+        entry.timestamp = now;
+        return true;
+      }
+      return false;
+    });
     
     if (!isDupe) {
       lastTranscriptsRef.current.push({ text, timestamp: now });
@@ -308,50 +321,71 @@ const Student = () => {
     }
 
     recognitionRef.current = new SpeechRecognition();
-    recognitionRef.current.continuous = isMobile ? false : true;
-    recognitionRef.current.interimResults = true;
+    // On mobile, use continuous mode but handle restarts carefully
+    recognitionRef.current.continuous = true;
+    // Disable interim results on mobile to prevent fragmentation
+    recognitionRef.current.interimResults = !isMobile;
     recognitionRef.current.lang = "en-US";
+    // Increase max alternatives for better accuracy
+    recognitionRef.current.maxAlternatives = 1;
 
-    let finalTranscript = "";
     let transcriptBuffer = "";
     let bufferTimeout: NodeJS.Timeout;
+    let lastResultIndex = 0;
 
     recognitionRef.current.onstart = () => {
       console.log("Student speech recognition started");
       setIsRecording(true);
       isRecordingRef.current = true;
+      lastResultIndex = 0;
     };
 
     recognitionRef.current.onresult = (event: any) => {
-      let interimTranscript = "";
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const transcriptPiece = event.results[i][0].transcript;
-        if (event.results[i].isFinal) {
-          // Only keep the latest final segment to avoid repeated phrases
-          finalTranscript = transcriptPiece + " ";
+      // Only process new results to avoid reprocessing
+      for (let i = lastResultIndex; i < event.results.length; i++) {
+        const result = event.results[i];
+        
+        // On mobile, only process final results; on desktop, process both
+        if (isMobile) {
+          // Mobile: only accept final results to prevent fragmentation
+          if (result.isFinal) {
+            const transcriptPiece = result[0].transcript.trim();
+            if (transcriptPiece) {
+              transcriptBuffer += transcriptPiece + " ";
+            }
+          }
         } else {
-          interimTranscript += transcriptPiece;
+          // Desktop: process final results normally
+          if (result.isFinal) {
+            const transcriptPiece = result[0].transcript.trim();
+            if (transcriptPiece) {
+              transcriptBuffer += transcriptPiece + " ";
+            }
+          }
         }
       }
+      
+      // Update last processed index
+      lastResultIndex = event.results.length;
 
-      if (finalTranscript) {
-        const trimmedTranscript = finalTranscript.trim();
+      // Clear existing timeout
+      if (bufferTimeout) clearTimeout(bufferTimeout);
 
-        // Add to buffer instead of sending immediately
-        transcriptBuffer += trimmedTranscript + " ";
-        finalTranscript = "";
-
-        // Clear existing timeout
-        if (bufferTimeout) clearTimeout(bufferTimeout);
-
-        // Wait before sending to accumulate more speech
-        bufferTimeout = setTimeout(() => {
-          if (transcriptBuffer && !isDuplicateTranscript(transcriptBuffer.trim())) {
-            updateTranscriptWithStudent(transcriptBuffer.trim());
-            transcriptBuffer = "";
+      // Wait longer on mobile before sending to accumulate complete sentences
+      const bufferDelay = isMobile ? 2000 : 500;
+      
+      bufferTimeout = setTimeout(() => {
+        if (transcriptBuffer.trim()) {
+          const finalText = transcriptBuffer.trim();
+          if (!isDuplicateTranscript(finalText)) {
+            console.log("[Mobile Speech] Sending buffered transcript:", finalText);
+            updateTranscriptWithStudent(finalText);
+          } else {
+            console.log("[Mobile Speech] Skipped duplicate:", finalText);
           }
-        }, isMobile ? 1000 : 500);
-      }
+          transcriptBuffer = "";
+        }
+      }, bufferDelay);
     };
 
     recognitionRef.current.onerror = (event: any) => {
@@ -382,19 +416,15 @@ const Student = () => {
     recognitionRef.current.onend = () => {
       console.log("Recognition ended, checking if should restart...");
 
-      // Send any remaining buffered transcript
-      if (transcriptBuffer && !isDuplicateTranscript(transcriptBuffer.trim())) {
-        updateTranscriptWithStudent(transcriptBuffer.trim());
-        transcriptBuffer = "";
-      }
-
       // Auto-restart if still supposed to be recording and unmuted
       if (isRecordingRef.current && isUnmutedRef.current) {
         console.log("Restarting student recognition...");
-        const restartDelay = isMobile ? 500 : 100;
+        // Longer delay on mobile to prevent rapid restart loops
+        const restartDelay = isMobile ? 1000 : 100;
         setTimeout(() => {
-          if (recognitionRef.current && isUnmutedRef.current) {
+          if (recognitionRef.current && isUnmutedRef.current && isRecordingRef.current) {
             try {
+              lastResultIndex = 0; // Reset result index on restart
               recognitionRef.current.start();
             } catch (error) {
               console.error("Error restarting recognition:", error);
