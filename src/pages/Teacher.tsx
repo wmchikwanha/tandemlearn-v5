@@ -303,7 +303,27 @@ const Teacher = () => {
       console.log('Recognition ended, shouldRestart:', shouldRestartRef.current, 'isRecording:', isRecordingRef.current, 'isPaused:', isPausedRef.current);
       // Use refs instead of state to get current values
       if (shouldRestartRef.current && isRecordingRef.current && !isPausedRef.current) {
-        // Add delay on mobile to prevent rapid restarts
+        // On mobile, only auto-restart if there was recent speech (within 3 seconds)
+        // This prevents the beeping loop during silence
+        const timeSinceLastSpeech = Date.now() - lastSpeechTimeRef.current;
+        const recentSpeech = timeSinceLastSpeech < 3000;
+        
+        if (isMobile && !recentSpeech) {
+          // On mobile during silence, pause instead of restart - this prevents beeping
+          console.log('Mobile silence detected, auto-pausing');
+          isPausedRef.current = true;
+          setIsPaused(true);
+          if (silenceTimerRef.current) {
+            clearTimeout(silenceTimerRef.current);
+          }
+          toast({
+            title: "Listening Paused",
+            description: "Tap Resume to continue broadcasting",
+          });
+          return;
+        }
+        
+        // On desktop or if there was recent speech on mobile, restart normally
         const restartDelay = isMobile ? 500 : 100;
         setTimeout(() => {
           if (shouldRestartRef.current && isRecordingRef.current && !isPausedRef.current) {
