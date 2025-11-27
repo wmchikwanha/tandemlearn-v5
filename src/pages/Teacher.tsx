@@ -301,30 +301,23 @@ const Teacher = () => {
 
     recognition.onend = () => {
       console.log('Recognition ended, shouldRestart:', shouldRestartRef.current, 'isRecording:', isRecordingRef.current, 'isPaused:', isPausedRef.current);
+      
       // Use refs instead of state to get current values
       if (shouldRestartRef.current && isRecordingRef.current && !isPausedRef.current) {
-        // On mobile, only auto-restart if there was recent speech (within 3 seconds)
-        // This prevents the beeping loop during silence
-        const timeSinceLastSpeech = Date.now() - lastSpeechTimeRef.current;
-        const recentSpeech = timeSinceLastSpeech < 3000;
-        
-        if (isMobile && !recentSpeech) {
-          // On mobile during silence, pause instead of restart - this prevents beeping
-          console.log('Mobile silence detected, auto-pausing');
+        // On mobile, NEVER auto-restart - this prevents the beeping sound
+        // The user must tap Resume to continue
+        if (isMobile) {
+          console.log('Mobile: auto-pausing to prevent beep');
           isPausedRef.current = true;
           setIsPaused(true);
           if (silenceTimerRef.current) {
             clearTimeout(silenceTimerRef.current);
           }
-          toast({
-            title: "Listening Paused",
-            description: "Tap Resume to continue broadcasting",
-          });
+          // Silent pause - no toast to avoid notification spam
           return;
         }
         
-        // On desktop or if there was recent speech on mobile, restart normally
-        const restartDelay = isMobile ? 500 : 100;
+        // On desktop, restart normally (no beeping issue)
         setTimeout(() => {
           if (shouldRestartRef.current && isRecordingRef.current && !isPausedRef.current) {
             try {
@@ -333,7 +326,7 @@ const Teacher = () => {
               console.error('Failed to restart recognition:', e);
             }
           }
-        }, restartDelay);
+        }, 100);
       }
     };
 
