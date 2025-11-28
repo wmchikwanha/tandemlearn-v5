@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { TextToSpeech } from "@/components/TextToSpeech";
+import { VoiceInput } from "@/components/VoiceInput";
 
 interface ChatMessage {
   role: "user" | "assistant";
@@ -289,6 +290,11 @@ export const LessonMaterialsList = ({ lessonId, canDelete = false, refreshTrigge
               onChange={(e) => setUserInput(e.target.value)}
               onKeyPress={(e) => e.key === "Enter" && !isAILoading && sendMessage()}
               placeholder="Ask a question about this material..."
+              disabled={isAILoading}
+              className="flex-1"
+            />
+            <VoiceInput 
+              onTranscript={(text) => setUserInput(prev => prev ? `${prev} ${text}` : text)}
               disabled={isAILoading}
             />
             <Button onClick={sendMessage} disabled={isAILoading || !userInput.trim()}>

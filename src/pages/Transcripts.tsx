@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { TextToSpeech } from "@/components/TextToSpeech";
 import { SpeakButton } from "@/components/SpeakButton";
+import { VoiceInput } from "@/components/VoiceInput";
 import Footer from "@/components/Footer";
 
 interface SavedTranscript {
@@ -369,6 +370,11 @@ const Transcripts = () => {
               onChange={(e) => setUserInput(e.target.value)}
               onKeyPress={(e) => e.key === 'Enter' && !isLoading && sendMessage()}
               placeholder="Ask a question about the lesson..."
+              disabled={isLoading}
+              className="flex-1"
+            />
+            <VoiceInput 
+              onTranscript={(text) => setUserInput(prev => prev ? `${prev} ${text}` : text)}
               disabled={isLoading}
             />
             <Button onClick={sendMessage} disabled={isLoading || !userInput.trim()}>
