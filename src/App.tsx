@@ -14,6 +14,7 @@ import StudentTimetable from "./pages/student/Timetable";
 import StudentDashboard from "./pages/student/Dashboard";
 import Transcripts from "./pages/Transcripts";
 import Help from "./pages/Help";
+import Install from "./pages/Install";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -36,6 +37,7 @@ const App = () => (
           <Route path="/student/dashboard" element={<StudentDashboard />} />
           <Route path="/transcripts" element={<Transcripts />} />
           <Route path="/help" element={<Help />} />
+          <Route path="/install" element={<Install />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

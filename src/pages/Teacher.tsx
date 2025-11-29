@@ -12,11 +12,24 @@ import { WelcomeTour } from "@/components/tour/WelcomeTour";
 import { useNetworkStatus } from "@/hooks/use-network-status";
 import { saveTranscriptToCache, getTranscriptFromCache } from "@/utils/transcriptCache";
 import { TranscriptMessage } from "@/components/TranscriptMessage";
+import { SyncStatusIndicator } from "@/components/SyncStatusIndicator";
+import { useOfflineSync } from "@/hooks/useOfflineSync";
+import { addToSyncQueue } from "@/utils/offlineStorage";
+import { refreshSyncCount } from "@/utils/syncManager";
 
 const Teacher = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { isOnline, wasOffline } = useNetworkStatus();
+  const { saveTranscript: saveTranscriptOffline, forceSync } = useOfflineSync({
+    sessionName: 'live_class',
+    onSyncComplete: () => {
+      toast({
+        title: "Sync Complete",
+        description: "All changes synced with server",
+      });
+    },
+  });
   const [isRecording, setIsRecording] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [transcript, setTranscript] = useState("");
@@ -588,6 +601,7 @@ const Teacher = () => {
             </Button>
           </div>
           <div className="flex items-center gap-2">
+            <SyncStatusIndicator showLabel />
             {!isOnline && (
               <div className="flex items-center gap-2 px-3 py-1.5 bg-destructive/10 border border-destructive rounded-full">
                 <WifiOff className="h-4 w-4 text-destructive" />

@@ -28,22 +28,16 @@ export default defineConfig(({ mode }) => ({
         orientation: "portrait-primary",
         icons: [
           {
-            src: "/pwa-192x192.png",
+            src: "/pwa-192x192.svg",
             sizes: "192x192",
-            type: "image/png",
+            type: "image/svg+xml",
             purpose: "any",
           },
           {
-            src: "/pwa-512x512.png",
+            src: "/pwa-512x512.svg",
             sizes: "512x512",
-            type: "image/png",
-            purpose: "any",
-          },
-          {
-            src: "/pwa-maskable-512x512.png",
-            sizes: "512x512",
-            type: "image/png",
-            purpose: "maskable",
+            type: "image/svg+xml",
+            purpose: "any maskable",
           },
         ],
       },
