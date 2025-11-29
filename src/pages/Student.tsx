@@ -17,11 +17,24 @@ import { WelcomeTour } from "@/components/tour/WelcomeTour";
 import { useNetworkStatus } from "@/hooks/use-network-status";
 import { saveTranscriptToCache, getTranscriptFromCache } from "@/utils/transcriptCache";
 import { TranscriptMessage } from "@/components/TranscriptMessage";
+import { SyncStatusIndicator } from "@/components/SyncStatusIndicator";
+import { useOfflineSync } from "@/hooks/useOfflineSync";
+import { addToSyncQueue } from "@/utils/offlineStorage";
+import { refreshSyncCount } from "@/utils/syncManager";
 
 const Student = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { isOnline, wasOffline } = useNetworkStatus();
+  const { saveTranscript: saveTranscriptOffline, forceSync } = useOfflineSync({
+    sessionName: 'live_class',
+    onSyncComplete: () => {
+      toast({
+        title: "Sync Complete",
+        description: "All changes synced with server",
+      });
+    },
+  });
   const [transcript, setTranscript] = useState("");
   const [isConnected, setIsConnected] = useState(true);
   const [isLive, setIsLive] = useState(false);
@@ -678,6 +691,7 @@ const Student = () => {
             </Button>
           </div>
           <div className="flex items-center gap-4 flex-wrap">
+            <SyncStatusIndicator />
             {/* Raise Hand Button */}
             <Button
               id="raise-hand-btn"
