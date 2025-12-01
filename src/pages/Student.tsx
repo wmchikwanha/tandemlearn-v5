@@ -21,6 +21,7 @@ import { SyncStatusIndicator } from "@/components/SyncStatusIndicator";
 import { useOfflineSync } from "@/hooks/useOfflineSync";
 import { addToSyncQueue } from "@/utils/offlineStorage";
 import { refreshSyncCount } from "@/utils/syncManager";
+import { PushNotificationToggle } from "@/components/PushNotificationToggle";
 
 const Student = () => {
   const navigate = useNavigate();
@@ -692,6 +693,7 @@ const Student = () => {
           </div>
           <div className="flex items-center gap-4 flex-wrap">
             <SyncStatusIndicator />
+            <PushNotificationToggle />
             {/* Raise Hand Button */}
             <Button
               id="raise-hand-btn"
