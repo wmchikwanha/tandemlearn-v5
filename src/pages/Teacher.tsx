@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { Mic, MicOff, ArrowLeft, Save, BookOpen, Pause, Play, Calendar, WifiOff, Wifi } from "lucide-react";
+import { Mic, MicOff, ArrowLeft, Save, BookOpen, Pause, Play, Calendar, WifiOff, Wifi, Bell } from "lucide-react";
 import { SessionParticipantsPanel } from "@/components/SessionParticipantsPanel";
 import Footer from "@/components/Footer";
 import { AboutDialog } from "@/components/AboutDialog";
@@ -16,11 +16,13 @@ import { SyncStatusIndicator } from "@/components/SyncStatusIndicator";
 import { useOfflineSync } from "@/hooks/useOfflineSync";
 import { addToSyncQueue } from "@/utils/offlineStorage";
 import { refreshSyncCount } from "@/utils/syncManager";
+import { usePushNotifications } from "@/hooks/usePushNotifications";
 
 const Teacher = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { isOnline, wasOffline } = useNetworkStatus();
+  const { sendNotification } = usePushNotifications();
   const { saveTranscript: saveTranscriptOffline, forceSync } = useOfflineSync({
     sessionName: 'live_class',
     onSyncComplete: () => {
@@ -34,6 +36,7 @@ const Teacher = () => {
   const [isPaused, setIsPaused] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [teacherName, setTeacherName] = useState<string>("Teacher");
   const recognitionRef = useRef<any>(null);
   const transcriptRef = useRef<string>("");
   const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -43,6 +46,7 @@ const Teacher = () => {
   const isPausedRef = useRef<boolean>(false);
   const shouldRestartRef = useRef<boolean>(true);
   const lastFinalTranscriptRef = useRef<string>("");
+  const notificationSentRef = useRef<boolean>(false);
   const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
   useEffect(() => {
@@ -66,6 +70,19 @@ const Teacher = () => {
   }, []);
 
   const initializeSession = async () => {
+    // Get teacher name
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('full_name')
+        .eq('id', user.id)
+        .single();
+      if (profile?.full_name) {
+        setTeacherName(profile.full_name);
+      }
+    }
+
     // Get or create the live session
     const { data, error } = await supabase
       .from('live_transcription')
@@ -246,6 +263,14 @@ const Teacher = () => {
       lastSpeechTimeRef.current = Date.now();
       startSilenceTimer();
       updateSessionStatus(true);
+      
+      // Send push notifications to students (only once per session)
+      if (!notificationSentRef.current) {
+        notificationSentRef.current = true;
+        sendNotification('live_class', teacherName, 'Live Session Started');
+        console.log('Push notifications sent to students');
+      }
+      
       toast({
         title: "Broadcasting Started",
         description: "Students can now see your live transcription",
@@ -406,6 +431,7 @@ const Teacher = () => {
         clearTimeout(silenceTimerRef.current);
       }
       updateSessionStatus(false);
+      notificationSentRef.current = false; // Reset for next session
       toast({
         title: "Broadcasting Stopped",
         description: "Live transcription has been stopped",
