@@ -60,6 +60,8 @@ const LiveSession = () => {
   const transcriptRef = useRef<string>("");
   const isRecordingRef = useRef(false);
   const isUnmutedRef = useRef(false);
+  const shouldRestartRef = useRef(false);
+  const lastFinalTranscriptRef = useRef<string>("");
   const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
   useEffect(() => {
@@ -279,76 +281,89 @@ const LiveSession = () => {
       return;
     }
 
-    recognitionRef.current = new SpeechRecognition();
-    recognitionRef.current.continuous = true;
-    recognitionRef.current.interimResults = !isMobile;
-    recognitionRef.current.lang = lesson?.language === 'en' ? 'en-US' : (lesson?.language || 'en-US');
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = lesson?.language === 'en' ? 'en-US' : (lesson?.language || 'en-US');
+    recognition.maxAlternatives = 1;
 
-    let transcriptBuffer = "";
-    let bufferTimeout: NodeJS.Timeout;
+    shouldRestartRef.current = true;
+    lastFinalTranscriptRef.current = "";
 
-    recognitionRef.current.onstart = () => {
+    recognition.onstart = () => {
       setIsRecording(true);
       isRecordingRef.current = true;
     };
 
-    recognitionRef.current.onresult = (event: any) => {
+    recognition.onresult = (event: any) => {
+      let finalTranscript = '';
+
       for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcriptPiece = event.results[i][0].transcript;
         if (event.results[i].isFinal) {
-          const piece = event.results[i][0].transcript.trim();
-          if (piece) {
-            transcriptBuffer += piece + " ";
-          }
+          finalTranscript = transcriptPiece;
         }
       }
 
-      if (bufferTimeout) clearTimeout(bufferTimeout);
-
-      bufferTimeout = setTimeout(() => {
-        if (transcriptBuffer.trim()) {
-          updateTranscriptWithStudent(transcriptBuffer.trim());
-          transcriptBuffer = "";
+      if (finalTranscript) {
+        // Duplicate detection like teacher
+        const trimmed = finalTranscript.trim().toLowerCase();
+        const lastTrimmed = lastFinalTranscriptRef.current.trim().toLowerCase();
+        
+        if (trimmed === lastTrimmed || 
+            lastTrimmed.includes(trimmed) || 
+            (trimmed.includes(lastTrimmed) && trimmed.length < lastTrimmed.length + 5)) {
+          return;
         }
-      }, isMobile ? 800 : 500);
+        
+        lastFinalTranscriptRef.current = finalTranscript;
+
+        let punctuatedTranscript = finalTranscript.trim();
+        if (punctuatedTranscript && !/[.!?]$/.test(punctuatedTranscript)) {
+          punctuatedTranscript += '.';
+        }
+
+        updateTranscriptWithStudent(punctuatedTranscript);
+      }
     };
 
-    recognitionRef.current.onerror = (event: any) => {
+    recognition.onerror = (event: any) => {
+      if (event.error === 'no-speech' || event.error === 'aborted') return;
+      
       if (event.error === 'not-allowed') {
         toast({
           title: "Microphone Access Denied",
           description: "Please allow microphone access",
           variant: "destructive",
         });
+        shouldRestartRef.current = false;
         setIsRecording(false);
         isRecordingRef.current = false;
       }
     };
 
-    recognitionRef.current.onend = () => {
-      if (isRecordingRef.current && isUnmutedRef.current) {
-        if (isMobile) {
-          setIsRecording(false);
-          isRecordingRef.current = false;
-          return;
-        }
-        
+    recognition.onend = () => {
+      // Mirror teacher's smooth restart logic
+      if (shouldRestartRef.current && isRecordingRef.current && isUnmutedRef.current) {
         setTimeout(() => {
-          if (recognitionRef.current && isUnmutedRef.current && isRecordingRef.current) {
+          if (shouldRestartRef.current && isRecordingRef.current && isUnmutedRef.current) {
             try {
-              recognitionRef.current.start();
-            } catch (error) {
-              console.error("Error restarting:", error);
+              recognition.start();
+            } catch (e) {
+              console.error('Failed to restart recognition:', e);
             }
           }
         }, 100);
       }
     };
 
+    recognitionRef.current = recognition;
+
     try {
-      recognitionRef.current.start();
+      recognition.start();
       toast({
-        title: "Microphone Active 🎤",
-        description: "Speak clearly - your voice is being transcribed",
+        title: "Microphone Active",
+        description: "Speak naturally - your voice is being transcribed",
       });
     } catch (error) {
       toast({
@@ -360,6 +375,7 @@ const LiveSession = () => {
   };
 
   const stopStudentRecording = () => {
+    shouldRestartRef.current = false;
     setIsRecording(false);
     isRecordingRef.current = false;
     
