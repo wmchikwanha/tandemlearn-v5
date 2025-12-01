@@ -35,7 +35,7 @@ const RoleSelection = () => {
 
       if (roleData) {
         // User already has a role, redirect appropriately
-        navigate(roleData.role === 'teacher' ? '/teacher' : '/student');
+        navigate(roleData.role === 'teacher' ? '/teacher' : '/student/timetable');
       }
     };
 
@@ -52,6 +52,23 @@ const RoleSelection = () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error("No active session");
 
+      // Check if user already has ANY role (prevent dual roles)
+      const { data: existingRoles } = await supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', userId);
+
+      if (existingRoles && existingRoles.length > 0) {
+        // User already has a role - redirect them to their dashboard
+        const existingRole = existingRoles[0].role;
+        toast({
+          title: "Role already assigned",
+          description: `You are already registered as a ${existingRole}. Redirecting...`,
+        });
+        navigate(existingRole === 'teacher' ? '/teacher' : '/student/timetable');
+        return;
+      }
+
       // Create profile
       const { error: profileError } = await supabase
         .from('profiles')
@@ -63,25 +80,15 @@ const RoleSelection = () => {
 
       if (profileError) throw profileError;
 
-      // Check if user already has this role
-      const { data: existingRole } = await supabase
+      // Insert role
+      const { error: roleError } = await supabase
         .from('user_roles')
-        .select('role')
-        .eq('user_id', userId)
-        .eq('role', role)
-        .maybeSingle();
+        .insert({
+          user_id: userId,
+          role: role,
+        });
 
-      // Only insert if role doesn't exist
-      if (!existingRole) {
-        const { error: roleError } = await supabase
-          .from('user_roles')
-          .insert({
-            user_id: userId,
-            role: role,
-          });
-
-        if (roleError) throw roleError;
-      }
+      if (roleError) throw roleError;
 
       toast({
         title: "Role selected!",
@@ -89,7 +96,7 @@ const RoleSelection = () => {
       });
 
       // Navigate based on role
-      navigate(role === 'teacher' ? '/teacher' : '/student');
+      navigate(role === 'teacher' ? '/teacher' : '/student/timetable');
     } catch (error: any) {
       toast({
         title: "Error selecting role",

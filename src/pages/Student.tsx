@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { useRoleProtection } from "@/hooks/useRoleProtection";
 import { ArrowLeft, Download, Wifi, WifiOff, Save, BookOpen, Eye, Calendar, Mic, MicOff, Hand, Send, BarChart3 } from "lucide-react";
 import { SignLanguagePanel } from "@/components/SignLanguagePanel";
 import { detectSignKeyword } from "@/utils/signLanguageDetector";
@@ -26,6 +27,9 @@ import { PushNotificationToggle } from "@/components/PushNotificationToggle";
 const Student = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { isAuthorized, isLoading: authLoading } = useRoleProtection({ 
+    requiredRole: 'student' 
+  });
   const { isOnline, wasOffline } = useNetworkStatus();
   const { saveTranscript: saveTranscriptOffline, forceSync } = useOfflineSync({
     sessionName: 'live_class',
@@ -57,11 +61,13 @@ const Student = () => {
   const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
   useEffect(() => {
-    initializeStudent();
-    loadInitialTranscript();
-    setupRealtimeSubscription();
-    setupParticipantSubscription();
-  }, []);
+    if (isAuthorized) {
+      initializeStudent();
+      loadInitialTranscript();
+      setupRealtimeSubscription();
+      setupParticipantSubscription();
+    }
+  }, [isAuthorized]);
 
   useEffect(() => {
     transcriptEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -653,6 +659,18 @@ const Student = () => {
       position: 'top' as const,
     },
   ];
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background flex items-center justify-center">
+        <p className="text-muted-foreground">Loading...</p>
+      </div>
+    );
+  }
+
+  if (!isAuthorized) {
+    return null;
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background p-4 md:p-8">
