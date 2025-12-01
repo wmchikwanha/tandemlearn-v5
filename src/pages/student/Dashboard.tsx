@@ -131,7 +131,7 @@ export default function Dashboard() {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => navigate("/student")}
+              onClick={() => navigate("/student/timetable")}
             >
               <ArrowLeft className="h-5 w-5" />
             </Button>
