@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Calendar, ArrowLeft, Users, UserPlus, Mail } from "lucide-react";
+import { useRoleProtection } from "@/hooks/useRoleProtection";
+import { Plus, Calendar, ArrowLeft, Users, UserPlus, Mail, LogOut } from "lucide-react";
 import { LessonCard } from "@/components/lessons/LessonCard";
 import { CreateLessonDialog } from "@/components/lessons/CreateLessonDialog";
 import { WeeklyScheduleView } from "@/components/lessons/WeeklyScheduleView";
@@ -47,6 +48,10 @@ interface PendingInvitation {
 const Lessons = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { isAuthorized, isLoading: authLoading, userId } = useRoleProtection({ 
+    requiredRole: 'teacher' 
+  });
+  
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [loading, setLoading] = useState(true);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
@@ -57,44 +62,21 @@ const Lessons = () => {
   const [loadingStudents, setLoadingStudents] = useState(false);
 
   useEffect(() => {
-    checkAuthAndLoadLessons();
-  }, []);
-
-  const checkAuthAndLoadLessons = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    
-    if (!session) {
-      navigate("/auth");
-      return;
+    if (isAuthorized && userId) {
+      loadLessons();
+      loadStudentsData();
     }
-
-    // Check if user is a teacher
-    const { data: roleData } = await supabase
-      .from('user_roles')
-      .select('role')
-      .eq('user_id', session.user.id)
-      .eq('role', 'teacher')
-      .single();
-
-    if (!roleData) {
-      toast({
-        title: "Access denied",
-        description: "Only teachers can access this page.",
-        variant: "destructive",
-      });
-      navigate("/");
-      return;
-    }
-
-    loadLessons();
-    loadStudentsData();
-  };
+  }, [isAuthorized, userId]);
 
   const loadLessons = async () => {
+    if (!userId) return;
+    
     try {
+      // IMPORTANT: Only load lessons for THIS teacher
       const { data, error } = await supabase
         .from('lessons')
         .select('*')
+        .eq('teacher_id', userId)
         .order('day_of_week', { ascending: true })
         .order('start_time', { ascending: true });
 
@@ -112,16 +94,15 @@ const Lessons = () => {
   };
 
   const loadStudentsData = async () => {
+    if (!userId) return;
+    
     setLoadingStudents(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) return;
-
-      // Load linked students
+      // Load linked students for THIS teacher only
       const { data: students, error: studentsError } = await supabase
         .from('teacher_students')
         .select('id, student_id, joined_at')
-        .eq('teacher_id', session.user.id);
+        .eq('teacher_id', userId);
 
       if (studentsError) throw studentsError;
 
@@ -143,11 +124,11 @@ const Lessons = () => {
         setLinkedStudents([]);
       }
 
-      // Load pending invitations
+      // Load pending invitations for THIS teacher only
       const { data: invitations, error: invitationsError } = await supabase
         .from('student_invitations')
         .select('*')
-        .eq('teacher_id', session.user.id)
+        .eq('teacher_id', userId)
         .eq('status', 'pending')
         .order('created_at', { ascending: false });
 
@@ -200,6 +181,11 @@ const Lessons = () => {
     }
   };
 
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    navigate("/auth");
+  };
+
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString("en-US", {
       month: "short",
@@ -208,12 +194,16 @@ const Lessons = () => {
     });
   };
 
-  if (loading) {
+  if (authLoading || loading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background flex items-center justify-center">
         <p className="text-muted-foreground">Loading lessons...</p>
       </div>
     );
+  }
+
+  if (!isAuthorized) {
+    return null;
   }
 
   return (
@@ -238,10 +228,16 @@ const Lessons = () => {
               </p>
             </div>
           </div>
-          <Button onClick={() => setIsCreateDialogOpen(true)} size="lg">
-            <Plus className="mr-2 h-5 w-5" />
-            Create Lesson
-          </Button>
+          <div className="flex gap-2">
+            <Button onClick={() => setIsCreateDialogOpen(true)} size="lg">
+              <Plus className="mr-2 h-5 w-5" />
+              Create Lesson
+            </Button>
+            <Button variant="ghost" onClick={handleLogout}>
+              <LogOut className="mr-2 h-4 w-4" />
+              Logout
+            </Button>
+          </div>
         </div>
 
         {/* Tabs for different views */}

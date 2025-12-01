@@ -7,8 +7,9 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { LogIn, UserPlus, Mail } from "lucide-react";
+import { LogIn, UserPlus, Mail, Eye, EyeOff, KeyRound } from "lucide-react";
 import Footer from "@/components/Footer";
 import { AboutDialog } from "@/components/AboutDialog";
 
@@ -20,6 +21,8 @@ interface InvitationData {
   teacherName?: string;
 }
 
+const MIN_PASSWORD_LENGTH = 8;
+
 const Auth = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -28,9 +31,13 @@ const Auth = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [invitationToken, setInvitationToken] = useState<string | null>(null);
   const [invitationData, setInvitationData] = useState<InvitationData | null>(null);
   const [validatingInvite, setValidatingInvite] = useState(false);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [resetEmailSent, setResetEmailSent] = useState(false);
 
   useEffect(() => {
     // Check for invitation token in URL
@@ -40,10 +47,17 @@ const Auth = () => {
       validateInvitation(invite);
     }
 
+    // Load remembered email
+    const savedEmail = localStorage.getItem("rememberedEmail");
+    if (savedEmail) {
+      setEmail(savedEmail);
+      setRememberMe(true);
+    }
+
     // Check if user is already logged in
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) {
-        navigate("/role-selection");
+        redirectBasedOnRole(session.user.id);
       }
     });
 
@@ -52,13 +66,27 @@ const Auth = () => {
       if (event === 'SIGNED_IN' && session) {
         // If we have an invitation, don't navigate yet - let handleSignUp handle it
         if (!invitationToken) {
-          navigate("/role-selection");
+          redirectBasedOnRole(session.user.id);
         }
       }
     });
 
     return () => subscription.unsubscribe();
   }, [navigate, searchParams]);
+
+  const redirectBasedOnRole = async (userId: string) => {
+    const { data: roleData } = await supabase
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    if (roleData) {
+      navigate(roleData.role === 'teacher' ? '/teacher' : '/student/timetable');
+    } else {
+      navigate('/role-selection');
+    }
+  };
 
   const validateInvitation = async (token: string) => {
     setValidatingInvite(true);
@@ -120,8 +148,26 @@ const Auth = () => {
     }
   };
 
+  const validatePassword = (pwd: string): string | null => {
+    if (pwd.length < MIN_PASSWORD_LENGTH) {
+      return `Password must be at least ${MIN_PASSWORD_LENGTH} characters long`;
+    }
+    return null;
+  };
+
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      toast({
+        title: "Invalid password",
+        description: passwordError,
+        variant: "destructive",
+      });
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -245,13 +291,20 @@ const Auth = () => {
 
       if (error) throw error;
 
+      // Handle remember me
+      if (rememberMe) {
+        localStorage.setItem("rememberedEmail", email);
+      } else {
+        localStorage.removeItem("rememberedEmail");
+      }
+
       if (data.session) {
         // Check if user has a role
         const { data: roleData } = await supabase
           .from('user_roles')
           .select('role')
           .eq('user_id', data.user.id)
-          .single();
+          .maybeSingle();
 
         if (roleData) {
           navigate(roleData.role === 'teacher' ? '/teacher' : '/student/timetable');
@@ -270,6 +323,70 @@ const Auth = () => {
     }
   };
 
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!email) {
+      toast({
+        title: "Email required",
+        description: "Please enter your email address.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/auth?reset=true`,
+      });
+
+      if (error) throw error;
+
+      setResetEmailSent(true);
+      toast({
+        title: "Password reset email sent",
+        description: "Check your inbox for a link to reset your password.",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const PasswordInput = ({ id, value, onChange, placeholder }: { 
+    id: string; 
+    value: string; 
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    placeholder?: string;
+  }) => (
+    <div className="relative">
+      <Input
+        id={id}
+        type={showPassword ? "text" : "password"}
+        placeholder={placeholder || "••••••••"}
+        value={value}
+        onChange={onChange}
+        required
+        minLength={MIN_PASSWORD_LENGTH}
+        className="pr-10"
+      />
+      <button
+        type="button"
+        onClick={() => setShowPassword(!showPassword)}
+        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+      >
+        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+      </button>
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background flex items-center justify-center p-4">
       <AboutDialog />
@@ -279,9 +396,11 @@ const Auth = () => {
             TandemLearn
           </CardTitle>
           <CardDescription className="text-center">
-            {invitationData 
-              ? "Complete your signup to join the classroom"
-              : "Sign in or create an account to get started"
+            {showForgotPassword 
+              ? "Reset your password"
+              : invitationData 
+                ? "Complete your signup to join the classroom"
+                : "Sign in or create an account to get started"
             }
           </CardDescription>
         </CardHeader>
@@ -289,6 +408,48 @@ const Auth = () => {
           {validatingInvite ? (
             <div className="text-center py-8">
               <p className="text-muted-foreground">Validating invitation...</p>
+            </div>
+          ) : showForgotPassword ? (
+            // Forgot password flow
+            <div className="space-y-4">
+              {resetEmailSent ? (
+                <Alert className="bg-green-500/10 border-green-500/20">
+                  <Mail className="h-4 w-4" />
+                  <AlertDescription>
+                    We've sent a password reset link to <strong>{email}</strong>. Please check your inbox.
+                  </AlertDescription>
+                </Alert>
+              ) : (
+                <form onSubmit={handleForgotPassword} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="reset-email">Email Address</Label>
+                    <Input
+                      id="reset-email"
+                      type="email"
+                      placeholder="you@example.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <Button type="submit" className="w-full" disabled={loading}>
+                    <KeyRound className="mr-2 h-4 w-4" />
+                    {loading ? "Sending..." : "Send Reset Link"}
+                  </Button>
+                </form>
+              )}
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowForgotPassword(false);
+                    setResetEmailSent(false);
+                  }}
+                  className="text-sm text-muted-foreground hover:text-primary underline"
+                >
+                  Back to sign in
+                </button>
+              </div>
             </div>
           ) : invitationData ? (
             // Invitation signup flow
@@ -328,15 +489,14 @@ const Auth = () => {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="invite-password">Create Password</Label>
-                  <Input
+                  <PasswordInput
                     id="invite-password"
-                    type="password"
-                    placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    required
-                    minLength={6}
                   />
+                  <p className="text-xs text-muted-foreground">
+                    Minimum {MIN_PASSWORD_LENGTH} characters
+                  </p>
                 </div>
                 <Button type="submit" className="w-full" disabled={loading}>
                   <UserPlus className="mr-2 h-4 w-4" />
@@ -381,15 +541,31 @@ const Auth = () => {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="signin-password">Password</Label>
-                    <Input
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="signin-password">Password</Label>
+                      <button
+                        type="button"
+                        onClick={() => setShowForgotPassword(true)}
+                        className="text-xs text-primary hover:underline"
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
+                    <PasswordInput
                       id="signin-password"
-                      type="password"
-                      placeholder="••••••••"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      required
                     />
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="remember-me"
+                      checked={rememberMe}
+                      onCheckedChange={(checked) => setRememberMe(checked === true)}
+                    />
+                    <Label htmlFor="remember-me" className="text-sm font-normal cursor-pointer">
+                      Remember me
+                    </Label>
                   </div>
                   <Button type="submit" className="w-full" disabled={loading}>
                     <LogIn className="mr-2 h-4 w-4" />
@@ -424,15 +600,14 @@ const Auth = () => {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="signup-password">Password</Label>
-                    <Input
+                    <PasswordInput
                       id="signup-password"
-                      type="password"
-                      placeholder="••••••••"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      required
-                      minLength={6}
                     />
+                    <p className="text-xs text-muted-foreground">
+                      Minimum {MIN_PASSWORD_LENGTH} characters
+                    </p>
                   </div>
                   <Button type="submit" className="w-full" disabled={loading}>
                     <UserPlus className="mr-2 h-4 w-4" />
