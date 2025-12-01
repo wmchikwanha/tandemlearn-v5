@@ -287,6 +287,68 @@ export type Database = {
         }
         Relationships: []
       }
+      student_invitations: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          invitation_token: string
+          invited_email: string
+          status: string
+          teacher_id: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          invitation_token: string
+          invited_email: string
+          status?: string
+          teacher_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          invitation_token?: string
+          invited_email?: string
+          status?: string
+          teacher_id?: string
+        }
+        Relationships: []
+      }
+      teacher_students: {
+        Row: {
+          id: string
+          invitation_id: string | null
+          joined_at: string
+          student_id: string
+          teacher_id: string
+        }
+        Insert: {
+          id?: string
+          invitation_id?: string | null
+          joined_at?: string
+          student_id: string
+          teacher_id: string
+        }
+        Update: {
+          id?: string
+          invitation_id?: string | null
+          joined_at?: string
+          student_id?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_students_invitation_id_fkey"
+            columns: ["invitation_id"]
+            isOneToOne: false
+            referencedRelation: "student_invitations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string | null
