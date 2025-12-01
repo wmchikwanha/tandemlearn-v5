@@ -1,0 +1,479 @@
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import { 
+  ArrowLeft, 
+  Play, 
+  Clock, 
+  Users, 
+  Calendar, 
+  BookOpen,
+  FileText,
+  Radio,
+  ChevronRight
+} from "lucide-react";
+import Footer from "@/components/Footer";
+
+interface Lesson {
+  id: string;
+  title: string;
+  description: string | null;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+  session_name: string;
+  is_active: boolean;
+  student_count?: number;
+}
+
+interface LiveSession {
+  session_name: string;
+  is_active: boolean;
+}
+
+const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+const TeacherDashboard = () => {
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [liveSessions, setLiveSessions] = useState<Map<string, boolean>>(new Map());
+  const [loading, setLoading] = useState(true);
+  const [teacherName, setTeacherName] = useState("");
+
+  useEffect(() => {
+    checkAuthAndLoadData();
+    setupLiveSessionSubscription();
+  }, []);
+
+  const checkAuthAndLoadData = async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    
+    if (!session) {
+      navigate("/auth");
+      return;
+    }
+
+    // Check if user is a teacher
+    const { data: roleData } = await supabase
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', session.user.id)
+      .eq('role', 'teacher')
+      .single();
+
+    if (!roleData) {
+      toast({
+        title: "Access denied",
+        description: "Only teachers can access this page.",
+        variant: "destructive",
+      });
+      navigate("/");
+      return;
+    }
+
+    // Get teacher name
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('full_name')
+      .eq('id', session.user.id)
+      .single();
+
+    if (profile?.full_name) {
+      setTeacherName(profile.full_name);
+    }
+
+    await loadLessons(session.user.id);
+    await loadLiveSessions();
+  };
+
+  const loadLessons = async (teacherId: string) => {
+    try {
+      // Get all lessons for this teacher
+      const { data: lessonsData, error } = await supabase
+        .from('lessons')
+        .select('*')
+        .eq('teacher_id', teacherId)
+        .eq('is_active', true)
+        .order('day_of_week', { ascending: true })
+        .order('start_time', { ascending: true });
+
+      if (error) throw error;
+
+      // Get student counts for each lesson
+      const lessonsWithCounts = await Promise.all(
+        (lessonsData || []).map(async (lesson) => {
+          const { count } = await supabase
+            .from('lesson_assignments')
+            .select('*', { count: 'exact', head: true })
+            .eq('lesson_id', lesson.id);
+
+          return {
+            ...lesson,
+            student_count: count || 0
+          };
+        })
+      );
+
+      setLessons(lessonsWithCounts);
+    } catch (error: any) {
+      toast({
+        title: "Error loading lessons",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadLiveSessions = async () => {
+    const { data } = await supabase
+      .from('live_transcription')
+      .select('session_name, is_active');
+
+    if (data) {
+      const sessionMap = new Map<string, boolean>();
+      data.forEach(s => sessionMap.set(s.session_name, s.is_active || false));
+      setLiveSessions(sessionMap);
+    }
+  };
+
+  const setupLiveSessionSubscription = () => {
+    const channel = supabase
+      .channel('live-sessions-status')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'live_transcription'
+        },
+        (payload: any) => {
+          if (payload.new) {
+            setLiveSessions(prev => {
+              const newMap = new Map(prev);
+              newMap.set(payload.new.session_name, payload.new.is_active || false);
+              return newMap;
+            });
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  };
+
+  const getLessonStatus = (lesson: Lesson) => {
+    const now = new Date();
+    const currentDay = now.getDay();
+    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+
+    const [startHour, startMin] = lesson.start_time.split(':').map(Number);
+    const [endHour, endMin] = lesson.end_time.split(':').map(Number);
+    const startMinutes = startHour * 60 + startMin;
+    const endMinutes = endHour * 60 + endMin;
+
+    // Check if currently live (from live_transcription table)
+    if (liveSessions.get(lesson.session_name)) {
+      return "broadcasting";
+    }
+
+    // Check if today and within time window
+    if (currentDay === lesson.day_of_week) {
+      if (currentMinutes >= startMinutes - 15 && currentMinutes <= startMinutes) {
+        return "ready";
+      }
+      if (currentMinutes > startMinutes && currentMinutes <= endMinutes) {
+        return "in_window";
+      }
+    }
+
+    return "upcoming";
+  };
+
+  const formatTime = (time: string) => {
+    return new Date(`2000-01-01T${time}`).toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true
+    });
+  };
+
+  const getTodaysLessons = () => {
+    const today = new Date().getDay();
+    return lessons.filter(l => l.day_of_week === today);
+  };
+
+  const getUpcomingLessons = () => {
+    const today = new Date().getDay();
+    const currentMinutes = new Date().getHours() * 60 + new Date().getMinutes();
+    
+    return lessons.filter(l => {
+      if (l.day_of_week > today) return true;
+      if (l.day_of_week === today) {
+        const [h, m] = l.start_time.split(':').map(Number);
+        return h * 60 + m > currentMinutes;
+      }
+      return false;
+    }).slice(0, 5);
+  };
+
+  const startBroadcast = (lessonId: string) => {
+    navigate(`/teacher/broadcast/${lessonId}`);
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background flex items-center justify-center">
+        <p className="text-muted-foreground">Loading your dashboard...</p>
+      </div>
+    );
+  }
+
+  const todaysLessons = getTodaysLessons();
+  const upcomingLessons = getUpcomingLessons();
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background">
+      <div className="container mx-auto px-4 py-8">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center gap-4">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => navigate("/")}
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <div>
+              <h1 className="text-4xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+                Teacher Dashboard
+              </h1>
+              <p className="text-muted-foreground mt-1">
+                Welcome back, {teacherName || "Teacher"}
+              </p>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => navigate("/teacher/lessons")}>
+              <BookOpen className="mr-2 h-4 w-4" />
+              Manage Lessons
+            </Button>
+            <Button variant="outline" onClick={() => navigate("/transcripts")}>
+              <FileText className="mr-2 h-4 w-4" />
+              Transcripts
+            </Button>
+          </div>
+        </div>
+
+        {/* Today's Lessons Section */}
+        <section className="mb-8">
+          <div className="flex items-center gap-2 mb-4">
+            <Calendar className="h-5 w-5 text-primary" />
+            <h2 className="text-2xl font-semibold">Today's Lessons - {dayNames[new Date().getDay()]}</h2>
+          </div>
+
+          {todaysLessons.length === 0 ? (
+            <Card className="border-dashed">
+              <CardContent className="py-8 text-center">
+                <p className="text-muted-foreground">No lessons scheduled for today</p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {todaysLessons.map((lesson) => {
+                const status = getLessonStatus(lesson);
+                
+                return (
+                  <Card 
+                    key={lesson.id} 
+                    className={`relative overflow-hidden transition-all hover:shadow-lg ${
+                      status === "broadcasting" ? "border-green-500 bg-green-500/5" :
+                      status === "ready" ? "border-primary bg-primary/5" :
+                      status === "in_window" ? "border-yellow-500 bg-yellow-500/5" :
+                      ""
+                    }`}
+                  >
+                    {status === "broadcasting" && (
+                      <div className="absolute top-0 left-0 right-0 h-1 bg-green-500 animate-pulse" />
+                    )}
+                    
+                    <CardHeader className="pb-2">
+                      <div className="flex items-start justify-between">
+                        <CardTitle className="text-lg">{lesson.title}</CardTitle>
+                        {status === "broadcasting" && (
+                          <Badge className="bg-green-500 hover:bg-green-600 animate-pulse">
+                            <Radio className="mr-1 h-3 w-3" />
+                            LIVE
+                          </Badge>
+                        )}
+                        {status === "ready" && (
+                          <Badge className="bg-primary hover:bg-primary/90">
+                            Ready to Start
+                          </Badge>
+                        )}
+                        {status === "in_window" && (
+                          <Badge variant="secondary">
+                            Class Time
+                          </Badge>
+                        )}
+                      </div>
+                      <CardDescription>
+                        {formatTime(lesson.start_time)} - {formatTime(lesson.end_time)}
+                      </CardDescription>
+                    </CardHeader>
+                    
+                    <CardContent className="space-y-3">
+                      <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                        <div className="flex items-center gap-1">
+                          <Users className="h-4 w-4" />
+                          <span>{lesson.student_count} students</span>
+                        </div>
+                      </div>
+                      
+                      {status === "broadcasting" ? (
+                        <Button 
+                          className="w-full bg-green-600 hover:bg-green-700"
+                          onClick={() => startBroadcast(lesson.id)}
+                        >
+                          <Radio className="mr-2 h-4 w-4" />
+                          Continue Broadcast
+                        </Button>
+                      ) : (
+                        <Button 
+                          className="w-full"
+                          onClick={() => startBroadcast(lesson.id)}
+                        >
+                          <Play className="mr-2 h-4 w-4" />
+                          Start Lesson
+                        </Button>
+                      )}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Upcoming Lessons Section */}
+        <section className="mb-8">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <Clock className="h-5 w-5 text-secondary" />
+              <h2 className="text-2xl font-semibold">Upcoming Lessons</h2>
+            </div>
+            <Button variant="ghost" onClick={() => navigate("/teacher/lessons")}>
+              View All <ChevronRight className="ml-1 h-4 w-4" />
+            </Button>
+          </div>
+
+          {upcomingLessons.length === 0 ? (
+            <Card className="border-dashed">
+              <CardContent className="py-8 text-center">
+                <p className="text-muted-foreground">No upcoming lessons this week</p>
+                <Button 
+                  variant="link" 
+                  className="mt-2"
+                  onClick={() => navigate("/teacher/lessons")}
+                >
+                  Create a new lesson
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-2">
+              {upcomingLessons.map((lesson) => (
+                <Card key={lesson.id} className="hover:bg-muted/30 transition-colors">
+                  <CardContent className="py-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-4">
+                        <div className="h-10 w-10 rounded-full bg-secondary/10 flex items-center justify-center">
+                          <BookOpen className="h-5 w-5 text-secondary" />
+                        </div>
+                        <div>
+                          <h3 className="font-medium">{lesson.title}</h3>
+                          <p className="text-sm text-muted-foreground">
+                            {dayNames[lesson.day_of_week]} at {formatTime(lesson.start_time)}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <div className="text-sm text-muted-foreground">
+                          <Users className="inline h-4 w-4 mr-1" />
+                          {lesson.student_count}
+                        </div>
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          onClick={() => startBroadcast(lesson.id)}
+                        >
+                          <Play className="mr-1 h-3 w-3" />
+                          Start
+                        </Button>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Quick Actions */}
+        <section>
+          <h2 className="text-2xl font-semibold mb-4">Quick Actions</h2>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <Card 
+              className="cursor-pointer hover:bg-muted/50 transition-colors"
+              onClick={() => navigate("/teacher/lessons")}
+            >
+              <CardContent className="py-6 text-center">
+                <BookOpen className="h-8 w-8 mx-auto mb-2 text-primary" />
+                <p className="font-medium">Manage Lessons</p>
+              </CardContent>
+            </Card>
+            <Card 
+              className="cursor-pointer hover:bg-muted/50 transition-colors"
+              onClick={() => navigate("/transcripts")}
+            >
+              <CardContent className="py-6 text-center">
+                <FileText className="h-8 w-8 mx-auto mb-2 text-secondary" />
+                <p className="font-medium">View Transcripts</p>
+              </CardContent>
+            </Card>
+            <Card 
+              className="cursor-pointer hover:bg-muted/50 transition-colors"
+              onClick={() => navigate("/help")}
+            >
+              <CardContent className="py-6 text-center">
+                <Users className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
+                <p className="font-medium">Help Center</p>
+              </CardContent>
+            </Card>
+            <Card 
+              className="cursor-pointer hover:bg-muted/50 transition-colors"
+              onClick={() => navigate("/install")}
+            >
+              <CardContent className="py-6 text-center">
+                <Calendar className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
+                <p className="font-medium">Install App</p>
+              </CardContent>
+            </Card>
+          </div>
+        </section>
+      </div>
+      <Footer />
+    </div>
+  );
+};
+
+export default TeacherDashboard;

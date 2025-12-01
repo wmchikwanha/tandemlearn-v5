@@ -8,10 +8,13 @@ import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import RoleSelection from "./pages/RoleSelection";
 import Teacher from "./pages/Teacher";
+import TeacherDashboard from "./pages/teacher/Dashboard";
+import TeacherBroadcast from "./pages/teacher/Broadcast";
 import TeacherLessons from "./pages/teacher/Lessons";
 import Student from "./pages/Student";
 import StudentTimetable from "./pages/student/Timetable";
 import StudentDashboard from "./pages/student/Dashboard";
+import StudentLiveSession from "./pages/student/LiveSession";
 import Transcripts from "./pages/Transcripts";
 import Help from "./pages/Help";
 import Install from "./pages/Install";
@@ -30,11 +33,14 @@ const App = () => (
           <Route path="/" element={<Index />} />
           <Route path="/auth" element={<Auth />} />
           <Route path="/role-selection" element={<RoleSelection />} />
-          <Route path="/teacher" element={<Teacher />} />
+          <Route path="/teacher" element={<TeacherDashboard />} />
+          <Route path="/teacher/broadcast/:lessonId" element={<TeacherBroadcast />} />
           <Route path="/teacher/lessons" element={<TeacherLessons />} />
+          <Route path="/teacher/legacy" element={<Teacher />} />
           <Route path="/student" element={<Student />} />
           <Route path="/student/timetable" element={<StudentTimetable />} />
           <Route path="/student/dashboard" element={<StudentDashboard />} />
+          <Route path="/student/live/:sessionName" element={<StudentLiveSession />} />
           <Route path="/transcripts" element={<Transcripts />} />
           <Route path="/help" element={<Help />} />
           <Route path="/install" element={<Install />} />

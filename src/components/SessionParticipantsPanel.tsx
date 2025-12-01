@@ -18,7 +18,11 @@ interface Participant {
   joined_at: string;
 }
 
-export const SessionParticipantsPanel = () => {
+interface SessionParticipantsPanelProps {
+  sessionName?: string;
+}
+
+export const SessionParticipantsPanel = ({ sessionName = 'live_class' }: SessionParticipantsPanelProps) => {
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [raisedHandCount, setRaisedHandCount] = useState(0);
   const { toast } = useToast();
@@ -26,13 +30,13 @@ export const SessionParticipantsPanel = () => {
   useEffect(() => {
     loadParticipants();
     setupRealtimeSubscription();
-  }, []);
+  }, [sessionName]);
 
   const loadParticipants = async () => {
     const { data, error } = await supabase
       .from('session_participants')
       .select('*')
-      .eq('session_name', 'live_class')
+      .eq('session_name', sessionName)
       .order('hand_raised', { ascending: false })
       .order('hand_raised_at', { ascending: true, nullsFirst: false })
       .order('display_name');
@@ -49,14 +53,14 @@ export const SessionParticipantsPanel = () => {
 
   const setupRealtimeSubscription = () => {
     const channel = supabase
-      .channel('session_participants_changes')
+      .channel(`session_participants_changes_${sessionName}`)
       .on(
         'postgres_changes',
         {
           event: '*',
           schema: 'public',
           table: 'session_participants',
-          filter: 'session_name=eq.live_class'
+          filter: `session_name=eq.${sessionName}`
         },
         (payload: any) => {
           // Show toast notification when hand is raised
