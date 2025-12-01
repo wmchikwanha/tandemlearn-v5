@@ -2,8 +2,11 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Calendar } from "lucide-react";
+import { useRoleProtection } from "@/hooks/useRoleProtection";
+import { ArrowLeft, Calendar, Clock, Radio, BookOpen, LogOut, User } from "lucide-react";
 import { UpcomingLessonCard } from "@/components/timetable/UpcomingLessonCard";
 import { WeeklyTimetable } from "@/components/timetable/WeeklyTimetable";
 import { TodaySchedule } from "@/components/timetable/TodaySchedule";
@@ -21,45 +24,47 @@ interface Lesson {
   is_recurring: boolean;
   is_active: boolean;
   teacher_id: string;
+  teacher_name?: string;
 }
 
-const Timetable = () => {
+const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+const StudentTimetable = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { isAuthorized, isLoading: authLoading, userId } = useRoleProtection({ 
+    requiredRole: 'student' 
+  });
+  
   const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [liveSessions, setLiveSessions] = useState<Map<string, boolean>>(new Map());
   const [loading, setLoading] = useState(true);
+  const [studentName, setStudentName] = useState("");
 
   useEffect(() => {
-    checkAuthAndLoadLessons();
-  }, []);
-
-  const checkAuthAndLoadLessons = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    
-    if (!session) {
-      navigate("/auth");
-      return;
+    if (isAuthorized && userId) {
+      loadData();
+      const cleanup = setupLiveSessionSubscription();
+      return cleanup;
     }
+  }, [isAuthorized, userId]);
 
-    // Check if user is a student
-    const { data: roleData } = await supabase
-      .from('user_roles')
-      .select('role')
-      .eq('user_id', session.user.id)
-      .eq('role', 'student')
+  const loadData = async () => {
+    if (!userId) return;
+
+    // Get student name
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('full_name')
+      .eq('id', userId)
       .single();
 
-    if (!roleData) {
-      toast({
-        title: "Access denied",
-        description: "Only students can access this page.",
-        variant: "destructive",
-      });
-      navigate("/");
-      return;
+    if (profile?.full_name) {
+      setStudentName(profile.full_name);
     }
 
-    loadAssignedLessons(session.user.id);
+    await loadAssignedLessons(userId);
+    await loadLiveSessions();
   };
 
   const loadAssignedLessons = async (studentId: string) => {
@@ -91,7 +96,23 @@ const Timetable = () => {
 
       if (lessonsError) throw lessonsError;
 
-      setLessons(lessonsData || []);
+      // Get teacher names for each lesson
+      const lessonsWithTeachers = await Promise.all(
+        (lessonsData || []).map(async (lesson) => {
+          const { data: teacherProfile } = await supabase
+            .from('profiles')
+            .select('full_name')
+            .eq('id', lesson.teacher_id)
+            .single();
+
+          return {
+            ...lesson,
+            teacher_name: teacherProfile?.full_name || 'Unknown Teacher'
+          };
+        })
+      );
+
+      setLessons(lessonsWithTeachers);
     } catch (error: any) {
       toast({
         title: "Error loading lessons",
@@ -103,7 +124,76 @@ const Timetable = () => {
     }
   };
 
-  if (loading) {
+  const loadLiveSessions = async () => {
+    const { data } = await supabase
+      .from('live_transcription')
+      .select('session_name, is_active');
+
+    if (data) {
+      const sessionMap = new Map<string, boolean>();
+      data.forEach(s => sessionMap.set(s.session_name, s.is_active || false));
+      setLiveSessions(sessionMap);
+    }
+  };
+
+  const setupLiveSessionSubscription = () => {
+    const channel = supabase
+      .channel('student-live-sessions')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'live_transcription'
+        },
+        (payload: any) => {
+          if (payload.new) {
+            setLiveSessions(prev => {
+              const newMap = new Map(prev);
+              newMap.set(payload.new.session_name, payload.new.is_active || false);
+              return newMap;
+            });
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  };
+
+  const isLessonLive = (sessionName: string) => {
+    return liveSessions.get(sessionName) || false;
+  };
+
+  const joinLiveSession = (sessionName: string) => {
+    navigate(`/student/live/${sessionName}`);
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    navigate("/auth");
+  };
+
+  const formatTime = (time: string) => {
+    return new Date(`2000-01-01T${time}`).toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true
+    });
+  };
+
+  const getTodaysLessons = () => {
+    const today = new Date().getDay();
+    return lessons.filter(l => l.day_of_week === today);
+  };
+
+  const getLiveLessons = () => {
+    return lessons.filter(l => isLessonLive(l.session_name));
+  };
+
+  if (authLoading || loading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background flex items-center justify-center">
         <p className="text-muted-foreground">Loading your timetable...</p>
@@ -111,27 +201,85 @@ const Timetable = () => {
     );
   }
 
+  if (!isAuthorized) {
+    return null;
+  }
+
+  const todaysLessons = getTodaysLessons();
+  const liveLessons = getLiveLessons();
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background">
       <div className="container mx-auto px-4 py-8">
         {/* Header */}
-        <div className="flex items-center gap-4 mb-8">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => navigate("/student")}
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-          <div>
-            <h1 className="text-4xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-              My Timetable
-            </h1>
-            <p className="text-muted-foreground mt-1">
-              Your scheduled lessons and class schedule
-            </p>
+        <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center gap-4">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => navigate("/")}
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <div>
+              <h1 className="text-4xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+                My Timetable
+              </h1>
+              <p className="text-muted-foreground mt-1">
+                Welcome, {studentName || "Student"}
+              </p>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => navigate("/student/dashboard")}>
+              <User className="mr-2 h-4 w-4" />
+              Dashboard
+            </Button>
+            <Button variant="ghost" onClick={handleLogout}>
+              <LogOut className="mr-2 h-4 w-4" />
+              Logout
+            </Button>
           </div>
         </div>
+
+        {/* Live Classes Alert */}
+        {liveLessons.length > 0 && (
+          <section className="mb-8">
+            <Card className="border-green-500 bg-green-500/5">
+              <CardHeader className="pb-2">
+                <div className="flex items-center gap-2">
+                  <Radio className="h-5 w-5 text-green-500 animate-pulse" />
+                  <CardTitle className="text-green-600">Live Classes Now</CardTitle>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="grid md:grid-cols-2 gap-4">
+                  {liveLessons.map((lesson) => (
+                    <Card key={lesson.id} className="border-green-500/50">
+                      <CardContent className="py-4">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <h3 className="font-semibold">{lesson.title}</h3>
+                            <p className="text-sm text-muted-foreground">
+                              with {lesson.teacher_name}
+                            </p>
+                          </div>
+                          <Button 
+                            className="bg-green-600 hover:bg-green-700"
+                            onClick={() => joinLiveSession(lesson.session_name)}
+                          >
+                            <Radio className="mr-2 h-4 w-4" />
+                            Join Now
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </section>
+        )}
 
         {lessons.length === 0 ? (
           <div className="text-center py-16">
@@ -169,4 +317,4 @@ const Timetable = () => {
   );
 };
 
-export default Timetable;
+export default StudentTimetable;

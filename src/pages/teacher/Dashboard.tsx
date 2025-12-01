@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
+import { useRoleProtection } from "@/hooks/useRoleProtection";
 import { 
   ArrowLeft, 
   Play, 
@@ -14,7 +15,8 @@ import {
   BookOpen,
   FileText,
   Radio,
-  ChevronRight
+  ChevronRight,
+  LogOut
 } from "lucide-react";
 import Footer from "@/components/Footer";
 
@@ -30,70 +32,49 @@ interface Lesson {
   student_count?: number;
 }
 
-interface LiveSession {
-  session_name: string;
-  is_active: boolean;
-}
-
 const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 const TeacherDashboard = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { isAuthorized, isLoading: authLoading, userId } = useRoleProtection({ 
+    requiredRole: 'teacher' 
+  });
+  
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [liveSessions, setLiveSessions] = useState<Map<string, boolean>>(new Map());
   const [loading, setLoading] = useState(true);
   const [teacherName, setTeacherName] = useState("");
 
   useEffect(() => {
-    checkAuthAndLoadData();
-    setupLiveSessionSubscription();
-  }, []);
-
-  const checkAuthAndLoadData = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    
-    if (!session) {
-      navigate("/auth");
-      return;
+    if (isAuthorized && userId) {
+      loadData();
+      const cleanup = setupLiveSessionSubscription();
+      return cleanup;
     }
+  }, [isAuthorized, userId]);
 
-    // Check if user is a teacher
-    const { data: roleData } = await supabase
-      .from('user_roles')
-      .select('role')
-      .eq('user_id', session.user.id)
-      .eq('role', 'teacher')
-      .single();
-
-    if (!roleData) {
-      toast({
-        title: "Access denied",
-        description: "Only teachers can access this page.",
-        variant: "destructive",
-      });
-      navigate("/");
-      return;
-    }
+  const loadData = async () => {
+    if (!userId) return;
 
     // Get teacher name
     const { data: profile } = await supabase
       .from('profiles')
       .select('full_name')
-      .eq('id', session.user.id)
+      .eq('id', userId)
       .single();
 
     if (profile?.full_name) {
       setTeacherName(profile.full_name);
     }
 
-    await loadLessons(session.user.id);
+    await loadLessons(userId);
     await loadLiveSessions();
   };
 
   const loadLessons = async (teacherId: string) => {
     try {
-      // Get all lessons for this teacher
+      // Get all lessons for this teacher ONLY
       const { data: lessonsData, error } = await supabase
         .from('lessons')
         .select('*')
@@ -229,12 +210,21 @@ const TeacherDashboard = () => {
     navigate(`/teacher/broadcast/${lessonId}`);
   };
 
-  if (loading) {
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    navigate("/auth");
+  };
+
+  if (authLoading || loading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background flex items-center justify-center">
         <p className="text-muted-foreground">Loading your dashboard...</p>
       </div>
     );
+  }
+
+  if (!isAuthorized) {
+    return null;
   }
 
   const todaysLessons = getTodaysLessons();
@@ -270,6 +260,10 @@ const TeacherDashboard = () => {
             <Button variant="outline" onClick={() => navigate("/transcripts")}>
               <FileText className="mr-2 h-4 w-4" />
               Transcripts
+            </Button>
+            <Button variant="ghost" onClick={handleLogout}>
+              <LogOut className="mr-2 h-4 w-4" />
+              Logout
             </Button>
           </div>
         </div>
