@@ -197,7 +197,7 @@ export const UpcomingLessonCard = ({ lessons }: UpcomingLessonCardProps) => {
           <Button 
             size="lg" 
             className="w-full text-lg animate-pulse"
-            onClick={() => navigate("/student")}
+            onClick={() => navigate(`/student/live/${nextLesson.session_name}`)}
           >
             <Radio className="mr-2 h-5 w-5" />
             Join Class Now

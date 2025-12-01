@@ -1,0 +1,747 @@
+import { useState, useEffect, useRef } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+import { 
+  Mic, 
+  MicOff, 
+  ArrowLeft, 
+  Save, 
+  Pause, 
+  Play, 
+  Radio,
+  Users,
+  WifiOff, 
+  Wifi,
+  Square
+} from "lucide-react";
+import { SessionParticipantsPanel } from "@/components/SessionParticipantsPanel";
+import Footer from "@/components/Footer";
+import { useNetworkStatus } from "@/hooks/use-network-status";
+import { saveTranscriptToCache, getTranscriptFromCache } from "@/utils/transcriptCache";
+import { TranscriptMessage } from "@/components/TranscriptMessage";
+import { SyncStatusIndicator } from "@/components/SyncStatusIndicator";
+import { useOfflineSync } from "@/hooks/useOfflineSync";
+import { usePushNotifications } from "@/hooks/usePushNotifications";
+
+interface Lesson {
+  id: string;
+  title: string;
+  description: string | null;
+  session_name: string;
+  language: string;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+}
+
+const Broadcast = () => {
+  const navigate = useNavigate();
+  const { lessonId } = useParams<{ lessonId: string }>();
+  const { toast } = useToast();
+  const { isOnline, wasOffline } = useNetworkStatus();
+  const { sendNotification } = usePushNotifications();
+  
+  const [lesson, setLesson] = useState<Lesson | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [transcript, setTranscript] = useState("");
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [teacherName, setTeacherName] = useState<string>("Teacher");
+  const [connectedStudents, setConnectedStudents] = useState(0);
+  
+  const recognitionRef = useRef<any>(null);
+  const transcriptRef = useRef<string>("");
+  const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const lastSpeechTimeRef = useRef<number>(Date.now());
+  const syncPendingRef = useRef<boolean>(false);
+  const isRecordingRef = useRef<boolean>(false);
+  const isPausedRef = useRef<boolean>(false);
+  const shouldRestartRef = useRef<boolean>(true);
+  const lastFinalTranscriptRef = useRef<string>("");
+  const notificationSentRef = useRef<boolean>(false);
+  const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
+  const { saveTranscript: saveTranscriptOffline } = useOfflineSync({
+    sessionName: lesson?.session_name || 'live_class',
+    onSyncComplete: () => {
+      toast({
+        title: "Sync Complete",
+        description: "All changes synced with server",
+      });
+    },
+  });
+
+  useEffect(() => {
+    if (lessonId) {
+      loadLessonAndInitialize();
+    }
+    
+    return () => {
+      if (silenceTimerRef.current) {
+        clearTimeout(silenceTimerRef.current);
+      }
+    };
+  }, [lessonId]);
+
+  // Real-time subscription for transcript updates
+  useEffect(() => {
+    if (!lesson?.session_name) return;
+
+    const channel = supabase
+      .channel(`transcript-updates-${lesson.session_name}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'live_transcription',
+          filter: `session_name=eq.${lesson.session_name}`
+        },
+        (payload) => {
+          if (payload.new && typeof payload.new.transcription_text === 'string') {
+            const newTranscript = payload.new.transcription_text;
+            setTranscript(newTranscript);
+            transcriptRef.current = newTranscript;
+            saveTranscriptToCache(newTranscript);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [lesson?.session_name]);
+
+  // Track connected students
+  useEffect(() => {
+    if (!lesson?.session_name) return;
+
+    const loadParticipants = async () => {
+      const { count } = await supabase
+        .from('session_participants')
+        .select('*', { count: 'exact', head: true })
+        .eq('session_name', lesson.session_name);
+      
+      setConnectedStudents(count || 0);
+    };
+
+    loadParticipants();
+
+    const channel = supabase
+      .channel(`participants-${lesson.session_name}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'session_participants',
+          filter: `session_name=eq.${lesson.session_name}`
+        },
+        () => {
+          loadParticipants();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [lesson?.session_name]);
+
+  // Auto-pause when student is unmuted
+  useEffect(() => {
+    if (!lesson?.session_name) return;
+
+    const channel = supabase
+      .channel(`participant-unmute-${lesson.session_name}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'session_participants',
+          filter: `session_name=eq.${lesson.session_name}`
+        },
+        (payload: any) => {
+          if (payload.new?.is_unmuted && !payload.old?.is_unmuted) {
+            if (isRecording && !isPaused) {
+              pauseRecording();
+              toast({
+                title: "Student Speaking",
+                description: `${payload.new.display_name} has the floor. Your microphone was paused.`,
+              });
+            }
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [lesson?.session_name, isRecording, isPaused]);
+
+  const loadLessonAndInitialize = async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        navigate("/auth");
+        return;
+      }
+
+      // Get teacher name
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('full_name')
+        .eq('id', session.user.id)
+        .single();
+      
+      if (profile?.full_name) {
+        setTeacherName(profile.full_name);
+      }
+
+      // Load lesson details
+      const { data: lessonData, error: lessonError } = await supabase
+        .from('lessons')
+        .select('*')
+        .eq('id', lessonId)
+        .eq('teacher_id', session.user.id)
+        .single();
+
+      if (lessonError || !lessonData) {
+        toast({
+          title: "Lesson not found",
+          description: "Could not load the lesson or you don't have access.",
+          variant: "destructive",
+        });
+        navigate("/teacher");
+        return;
+      }
+
+      setLesson(lessonData);
+
+      // Get or create live transcription session for this lesson
+      const { data: existingSession } = await supabase
+        .from('live_transcription')
+        .select('*')
+        .eq('session_name', lessonData.session_name)
+        .single();
+
+      if (existingSession) {
+        setSessionId(existingSession.id);
+        setTranscript(existingSession.transcription_text || "");
+        transcriptRef.current = existingSession.transcription_text || "";
+      } else {
+        // Create new transcription session for this lesson
+        const { data: newSession, error: createError } = await supabase
+          .from('live_transcription')
+          .insert({
+            session_name: lessonData.session_name,
+            transcription_text: "",
+            is_active: false,
+            language: lessonData.language || 'en'
+          })
+          .select()
+          .single();
+
+        if (createError) {
+          console.error("Error creating session:", createError);
+        } else if (newSession) {
+          setSessionId(newSession.id);
+        }
+      }
+    } catch (error) {
+      console.error("Error initializing:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const startSilenceTimer = () => {
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+    }
+    
+    silenceTimerRef.current = setTimeout(() => {
+      if (isRecordingRef.current && !isPausedRef.current) {
+        pauseRecording();
+        toast({
+          title: "Auto-Paused",
+          description: "Broadcasting paused due to 15 seconds of silence.",
+        });
+      }
+    }, 15000);
+  };
+
+  const startRecording = async () => {
+    if (!lesson) return;
+
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    
+    if (!SpeechRecognition) {
+      toast({
+        title: "Not Supported",
+        description: "Speech recognition is not supported in this browser.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = lesson.language === 'en' ? 'en-US' : lesson.language;
+    recognition.maxAlternatives = 1;
+
+    shouldRestartRef.current = true;
+    lastFinalTranscriptRef.current = "";
+
+    recognition.onstart = () => {
+      isRecordingRef.current = true;
+      isPausedRef.current = false;
+      setIsRecording(true);
+      setIsPaused(false);
+      lastSpeechTimeRef.current = Date.now();
+      startSilenceTimer();
+      updateSessionStatus(true);
+      
+      // Send push notifications to enrolled students
+      if (!notificationSentRef.current) {
+        notificationSentRef.current = true;
+        sendNotificationToEnrolledStudents();
+      }
+      
+      toast({
+        title: "Broadcasting Started",
+        description: `Students can now join "${lesson.title}"`,
+      });
+    };
+
+    recognition.onresult = async (event: any) => {
+      let finalTranscript = '';
+
+      lastSpeechTimeRef.current = Date.now();
+      startSilenceTimer();
+
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcriptPiece = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          finalTranscript = transcriptPiece;
+        }
+      }
+
+      if (finalTranscript) {
+        const trimmed = finalTranscript.trim().toLowerCase();
+        const lastTrimmed = lastFinalTranscriptRef.current.trim().toLowerCase();
+        
+        if (trimmed === lastTrimmed || 
+            lastTrimmed.includes(trimmed) || 
+            (trimmed.includes(lastTrimmed) && trimmed.length < lastTrimmed.length + 5)) {
+          return;
+        }
+        
+        lastFinalTranscriptRef.current = finalTranscript;
+
+        let punctuatedTranscript = finalTranscript.trim();
+        if (punctuatedTranscript && !/[.!?]$/.test(punctuatedTranscript)) {
+          punctuatedTranscript += '.';
+        }
+
+        await updateTranscript(punctuatedTranscript);
+      }
+    };
+
+    recognition.onerror = (event: any) => {
+      if (event.error === 'no-speech' || event.error === 'aborted') return;
+      
+      toast({
+        title: "Recognition Error",
+        description: "There was an issue with speech recognition.",
+        variant: "destructive",
+      });
+      isRecordingRef.current = false;
+      isPausedRef.current = false;
+      setIsRecording(false);
+      setIsPaused(false);
+    };
+
+    recognition.onend = () => {
+      if (shouldRestartRef.current && isRecordingRef.current && !isPausedRef.current) {
+        if (isMobile) {
+          isPausedRef.current = true;
+          setIsPaused(true);
+          if (silenceTimerRef.current) {
+            clearTimeout(silenceTimerRef.current);
+          }
+          return;
+        }
+        
+        setTimeout(() => {
+          if (shouldRestartRef.current && isRecordingRef.current && !isPausedRef.current) {
+            try {
+              recognition.start();
+            } catch (e) {
+              console.error('Failed to restart recognition:', e);
+            }
+          }
+        }, 100);
+      }
+    };
+
+    recognitionRef.current = recognition;
+    recognition.start();
+  };
+
+  const sendNotificationToEnrolledStudents = async () => {
+    if (!lesson) return;
+    
+    try {
+      // Get students enrolled in this lesson
+      const { data: enrollments } = await supabase
+        .from('lesson_assignments')
+        .select('student_id')
+        .eq('lesson_id', lesson.id);
+
+      if (!enrollments?.length) return;
+
+      const studentIds = enrollments.map(e => e.student_id);
+
+      // Get push subscriptions for these students
+      const { data: subscriptions } = await supabase
+        .from('push_subscriptions')
+        .select('*')
+        .in('user_id', studentIds);
+
+      if (!subscriptions?.length) return;
+
+      // Send notifications via edge function
+      await supabase.functions.invoke('send-push-notification', {
+        body: {
+          subscriptions,
+          title: `${lesson.title} - Live Now!`,
+          body: `${teacherName} has started the class. Join now!`,
+          data: { sessionName: lesson.session_name }
+        }
+      });
+    } catch (error) {
+      console.error('Error sending notifications:', error);
+    }
+  };
+
+  const pauseRecording = () => {
+    if (recognitionRef.current && isRecordingRef.current) {
+      shouldRestartRef.current = false;
+      isPausedRef.current = true;
+      recognitionRef.current.stop();
+      setIsPaused(true);
+      if (silenceTimerRef.current) {
+        clearTimeout(silenceTimerRef.current);
+      }
+      toast({
+        title: "Broadcasting Paused",
+        description: "Click Resume to continue",
+      });
+    }
+  };
+
+  const resumeRecording = () => {
+    if (recognitionRef.current && isPausedRef.current) {
+      shouldRestartRef.current = true;
+      isPausedRef.current = false;
+      setIsPaused(false);
+      lastSpeechTimeRef.current = Date.now();
+      lastFinalTranscriptRef.current = "";
+      startSilenceTimer();
+      try {
+        recognitionRef.current.start();
+      } catch (e) {
+        console.error('Failed to resume recognition:', e);
+      }
+      toast({
+        title: "Broadcasting Resumed",
+        description: "Students can hear you now",
+      });
+    }
+  };
+
+  const stopRecording = () => {
+    if (recognitionRef.current) {
+      shouldRestartRef.current = false;
+      isRecordingRef.current = false;
+      isPausedRef.current = false;
+      recognitionRef.current.stop();
+      setIsRecording(false);
+      setIsPaused(false);
+      if (silenceTimerRef.current) {
+        clearTimeout(silenceTimerRef.current);
+      }
+      updateSessionStatus(false);
+      notificationSentRef.current = false;
+      toast({
+        title: "Broadcasting Stopped",
+        description: "Live transcription has been stopped",
+      });
+    }
+  };
+
+  const updateTranscript = async (segment: string) => {
+    if (!sessionId || !lesson) return;
+
+    const now = new Date();
+    const timestamp = now.toLocaleTimeString('en-US', { 
+      hour: 'numeric', 
+      minute: '2-digit',
+      hour12: true 
+    });
+    
+    const speakerLabel = "[Teacher]: ";
+    const messageWithTimestamp = `${speakerLabel}${segment} | ${timestamp}`;
+    const updatedText = transcriptRef.current
+      ? `${transcriptRef.current}\n${messageWithTimestamp}`
+      : messageWithTimestamp;
+
+    transcriptRef.current = updatedText;
+    setTranscript(updatedText);
+    saveTranscriptToCache(updatedText);
+    
+    if (isOnline) {
+      const { error } = await supabase
+        .from('live_transcription')
+        .update({
+          transcription_text: updatedText,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', sessionId);
+
+      if (error) {
+        console.error("Error updating transcript:", error);
+        syncPendingRef.current = true;
+      }
+    } else {
+      syncPendingRef.current = true;
+    }
+  };
+
+  const updateSessionStatus = async (active: boolean) => {
+    if (!sessionId) return;
+
+    await supabase
+      .from('live_transcription')
+      .update({ is_active: active })
+      .eq('id', sessionId);
+  };
+
+  const saveTranscriptToLibrary = async () => {
+    if (!transcript || !lesson) {
+      toast({
+        title: "No Content",
+        description: "There's no transcript to save",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const title = prompt("Enter a title for this transcript:", `${lesson.title} - ${new Date().toLocaleDateString()}`);
+    if (!title) return;
+
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+
+    const { error } = await supabase
+      .from('saved_transcripts')
+      .insert({
+        title,
+        transcript_text: transcript,
+        session_name: lesson.session_name,
+        saved_by: user.id,
+        language: lesson.language
+      });
+
+    if (error) {
+      toast({
+        title: "Error",
+        description: "Failed to save transcript",
+        variant: "destructive",
+      });
+    } else {
+      toast({
+        title: "Saved!",
+        description: "Transcript saved to your library",
+      });
+    }
+  };
+
+  const clearTranscript = async () => {
+    if (!sessionId) return;
+
+    const confirmed = confirm("Are you sure you want to clear the transcript? This cannot be undone.");
+    if (!confirmed) return;
+
+    transcriptRef.current = "";
+    setTranscript("");
+    
+    await supabase
+      .from('live_transcription')
+      .update({ transcription_text: "" })
+      .eq('id', sessionId);
+
+    toast({
+      title: "Cleared",
+      description: "Transcript has been cleared",
+    });
+  };
+
+  const formatTime = (time: string) => {
+    return new Date(`2000-01-01T${time}`).toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true
+    });
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background flex items-center justify-center">
+        <p className="text-muted-foreground">Loading lesson...</p>
+      </div>
+    );
+  }
+
+  if (!lesson) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background flex items-center justify-center">
+        <Card className="p-8 text-center">
+          <p className="text-muted-foreground mb-4">Lesson not found</p>
+          <Button onClick={() => navigate("/teacher")}>Back to Dashboard</Button>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background">
+      <div className="container mx-auto px-4 py-6">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-4">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => navigate("/teacher")}
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <div>
+              <div className="flex items-center gap-3">
+                <h1 className="text-2xl font-bold">{lesson.title}</h1>
+                {isRecording && (
+                  <Badge className="bg-red-500 hover:bg-red-600 animate-pulse">
+                    <Radio className="mr-1 h-3 w-3" />
+                    LIVE
+                  </Badge>
+                )}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {formatTime(lesson.start_time)} - {formatTime(lesson.end_time)}
+              </p>
+            </div>
+          </div>
+          
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 text-sm">
+              <Users className="h-4 w-4" />
+              <span>{connectedStudents} connected</span>
+            </div>
+            <SyncStatusIndicator />
+            {isOnline ? (
+              <Wifi className="h-4 w-4 text-green-500" />
+            ) : (
+              <WifiOff className="h-4 w-4 text-red-500" />
+            )}
+          </div>
+        </div>
+
+        <div className="grid lg:grid-cols-4 gap-6">
+          {/* Main Content */}
+          <div className="lg:col-span-3 space-y-4">
+            {/* Controls */}
+            <Card className="p-4">
+              <div className="flex flex-wrap gap-3">
+                {!isRecording ? (
+                  <Button onClick={startRecording} className="flex-1 sm:flex-none">
+                    <Mic className="mr-2 h-4 w-4" />
+                    Start Broadcasting
+                  </Button>
+                ) : (
+                  <>
+                    {isPaused ? (
+                      <Button onClick={resumeRecording} variant="default" className="flex-1 sm:flex-none">
+                        <Play className="mr-2 h-4 w-4" />
+                        Resume
+                      </Button>
+                    ) : (
+                      <Button onClick={pauseRecording} variant="secondary" className="flex-1 sm:flex-none">
+                        <Pause className="mr-2 h-4 w-4" />
+                        Pause
+                      </Button>
+                    )}
+                    <Button onClick={stopRecording} variant="destructive" className="flex-1 sm:flex-none">
+                      <Square className="mr-2 h-4 w-4" />
+                      End Broadcast
+                    </Button>
+                  </>
+                )}
+                
+                <div className="flex gap-2 ml-auto">
+                  <Button onClick={saveTranscriptToLibrary} variant="outline" size="icon">
+                    <Save className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            </Card>
+
+            {/* Transcript Display */}
+            <Card className="p-4">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="font-semibold">Live Transcript</h2>
+                <Button variant="ghost" size="sm" onClick={clearTranscript}>
+                  Clear
+                </Button>
+              </div>
+              
+              <div className="h-[50vh] overflow-y-auto bg-muted/30 rounded-lg p-4">
+                {transcript ? (
+                  <div className="space-y-2">
+                    {transcript.split('\n').map((line, index) => (
+                      <TranscriptMessage key={index} message={line} />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground text-center py-8">
+                    {isRecording 
+                      ? "Listening... Start speaking to see the transcript" 
+                      : "Click 'Start Broadcasting' to begin the lesson"}
+                  </p>
+                )}
+              </div>
+            </Card>
+          </div>
+
+          {/* Sidebar */}
+          <div className="lg:col-span-1">
+            <SessionParticipantsPanel sessionName={lesson.session_name} />
+          </div>
+        </div>
+      </div>
+      <Footer />
+    </div>
+  );
+};
+
+export default Broadcast;
