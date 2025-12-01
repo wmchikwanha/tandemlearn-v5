@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Mail, Send, Clock, CheckCircle, XCircle, RefreshCw, Trash2, UserPlus } from "lucide-react";
+import { Mail, Send, Clock, CheckCircle, XCircle, RefreshCw, Trash2, UserPlus, Copy, Check, Link2 } from "lucide-react";
 
 interface Invitation {
   id: string;
@@ -14,6 +14,7 @@ interface Invitation {
   status: string;
   created_at: string;
   expires_at: string;
+  invitation_token: string;
 }
 
 interface InviteStudentDialogProps {
@@ -30,11 +31,14 @@ export const InviteStudentDialog = ({ open, onOpenChange, onInviteSent }: Invite
   const [loadingInvitations, setLoadingInvitations] = useState(false);
   const [teacherName, setTeacherName] = useState("");
   const [teacherId, setTeacherId] = useState("");
+  const [lastCreatedLink, setLastCreatedLink] = useState<{ email: string; url: string } | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       loadTeacherInfo();
       loadInvitations();
+      setLastCreatedLink(null);
     }
   }, [open]);
 
@@ -60,7 +64,7 @@ export const InviteStudentDialog = ({ open, onOpenChange, onInviteSent }: Invite
     try {
       const { data, error } = await supabase
         .from("student_invitations")
-        .select("*")
+        .select("id, invited_email, status, created_at, expires_at, invitation_token")
         .order("created_at", { ascending: false });
 
       if (error) throw error;
@@ -72,11 +76,35 @@ export const InviteStudentDialog = ({ open, onOpenChange, onInviteSent }: Invite
     }
   };
 
+  const buildInviteUrl = (token: string) => {
+    return `${window.location.origin}/auth?invite=${token}`;
+  };
+
+  const copyToClipboard = async (text: string, id: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      toast({
+        title: "Link copied!",
+        description: "The invitation link has been copied to your clipboard.",
+      });
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch (error) {
+      toast({
+        title: "Failed to copy",
+        description: "Please copy the link manually.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const sendInvitation = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim()) return;
 
     setLoading(true);
+    setLastCreatedLink(null);
+    
     try {
       const { data, error } = await supabase.functions.invoke("send-student-invitation", {
         body: {
@@ -89,9 +117,19 @@ export const InviteStudentDialog = ({ open, onOpenChange, onInviteSent }: Invite
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
+      // Store the created link for display
+      if (data?.signupUrl) {
+        setLastCreatedLink({
+          email: email.trim().toLowerCase(),
+          url: data.signupUrl,
+        });
+      }
+
       toast({
-        title: "Invitation sent!",
-        description: `An invitation email has been sent to ${email}`,
+        title: data?.emailSent ? "Invitation sent!" : "Invitation created!",
+        description: data?.emailSent 
+          ? `An invitation email has been sent to ${email}`
+          : `Copy the link below to share with ${email}`,
       });
 
       setEmail("");
@@ -154,9 +192,17 @@ export const InviteStudentDialog = ({ open, onOpenChange, onInviteSent }: Invite
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
+      // Store the created link for display
+      if (data?.signupUrl) {
+        setLastCreatedLink({
+          email: invitedEmail,
+          url: data.signupUrl,
+        });
+      }
+
       toast({
         title: "Invitation resent!",
-        description: `A new invitation has been sent to ${invitedEmail}`,
+        description: `A new invitation has been created for ${invitedEmail}`,
       });
 
       loadInvitations();
@@ -221,7 +267,7 @@ export const InviteStudentDialog = ({ open, onOpenChange, onInviteSent }: Invite
             Invite Students
           </DialogTitle>
           <DialogDescription>
-            Send email invitations to students to join your classroom
+            Send invitations to students to join your classroom
           </DialogDescription>
         </DialogHeader>
 
@@ -248,6 +294,42 @@ export const InviteStudentDialog = ({ open, onOpenChange, onInviteSent }: Invite
             </div>
           </div>
         </form>
+
+        {/* Show newly created invitation link */}
+        {lastCreatedLink && (
+          <div className="p-4 rounded-lg bg-primary/5 border border-primary/20 space-y-3">
+            <div className="flex items-center gap-2 text-primary">
+              <CheckCircle className="h-4 w-4" />
+              <span className="font-medium text-sm">Invitation created for {lastCreatedLink.email}</span>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-xs text-muted-foreground">Share this link with your student:</Label>
+              <div className="flex gap-2">
+                <Input
+                  readOnly
+                  value={lastCreatedLink.url}
+                  className="text-xs bg-background"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => copyToClipboard(lastCreatedLink.url, "new-link")}
+                  className="shrink-0"
+                >
+                  {copiedId === "new-link" ? (
+                    <Check className="h-4 w-4 text-green-500" />
+                  ) : (
+                    <Copy className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Note: Email delivery requires domain verification. Share this link manually for now.
+              </p>
+            </div>
+          </div>
+        )}
 
         <div className="flex-1 overflow-y-auto space-y-3 py-4">
           <div className="flex items-center justify-between">
@@ -281,6 +363,7 @@ export const InviteStudentDialog = ({ open, onOpenChange, onInviteSent }: Invite
                 const isExpired = new Date(invitation.expires_at) < new Date();
                 const canResend = invitation.status === "pending" && isExpired;
                 const canCancel = invitation.status === "pending" && !isExpired;
+                const canCopyLink = invitation.status === "pending" && !isExpired && invitation.invitation_token;
 
                 return (
                   <div
@@ -293,14 +376,29 @@ export const InviteStudentDialog = ({ open, onOpenChange, onInviteSent }: Invite
                         Sent {formatDate(invitation.created_at)}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2 ml-2">
+                    <div className="flex items-center gap-1 ml-2">
                       {getStatusBadge(invitation.status, invitation.expires_at)}
+                      {canCopyLink && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => copyToClipboard(buildInviteUrl(invitation.invitation_token), invitation.id)}
+                          title="Copy invitation link"
+                        >
+                          {copiedId === invitation.id ? (
+                            <Check className="h-3 w-3 text-green-500" />
+                          ) : (
+                            <Link2 className="h-3 w-3" />
+                          )}
+                        </Button>
+                      )}
                       {canResend && (
                         <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => resendInvitation(invitation.invited_email)}
                           disabled={loading}
+                          title="Resend invitation"
                         >
                           <RefreshCw className="h-3 w-3" />
                         </Button>
@@ -311,6 +409,7 @@ export const InviteStudentDialog = ({ open, onOpenChange, onInviteSent }: Invite
                           size="sm"
                           onClick={() => cancelInvitation(invitation.id)}
                           className="text-destructive hover:text-destructive"
+                          title="Cancel invitation"
                         >
                           <Trash2 className="h-3 w-3" />
                         </Button>
