@@ -11,3 +11,6 @@ verify_jwt = true
 
 [functions.send-student-invitation]
 verify_jwt = true
+
+[functions.bulk-create-students]
+verify_jwt = true

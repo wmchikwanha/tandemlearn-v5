@@ -144,6 +144,57 @@ const Help = () => {
                     </AccordionContent>
                   </AccordionItem>
 
+                  <AccordionItem value="item-bulk-1">
+                    <AccordionTrigger>How do I add multiple students at once?</AccordionTrigger>
+                    <AccordionContent>
+                      Use the Bulk Add feature to register many students quickly:
+                      <ol className="list-decimal list-inside space-y-2 text-muted-foreground mt-2">
+                        <li>Go to Teacher Dashboard → Manage Lessons → My Students tab</li>
+                        <li>Click "Invite Students" and select the "Bulk Add" tab</li>
+                        <li>Paste data from Excel or upload a CSV file with Name and School ID columns</li>
+                        <li>Preview the students and click "Create Accounts"</li>
+                        <li>Download the credential sheet (CSV or printable cards)</li>
+                        <li>Distribute credentials to students or parents</li>
+                      </ol>
+                      <p className="mt-2 text-muted-foreground">
+                        <strong>Important:</strong> Save the credential sheet immediately - passwords cannot be retrieved later!
+                      </p>
+                    </AccordionContent>
+                  </AccordionItem>
+
+                  <AccordionItem value="item-bulk-2">
+                    <AccordionTrigger>What are school-generated student credentials?</AccordionTrigger>
+                    <AccordionContent>
+                      <p className="text-muted-foreground mb-2">
+                        When bulk-adding students, the system generates unique login credentials:
+                      </p>
+                      <ul className="list-disc list-inside space-y-1 text-muted-foreground ml-4">
+                        <li><strong>Username:</strong> Based on the School ID you provide (e.g., stu001@tandemlearn.school)</li>
+                        <li><strong>Password:</strong> A memorable auto-generated password (e.g., happy-tiger-42)</li>
+                      </ul>
+                      <p className="mt-2 text-muted-foreground">
+                        Students use these credentials to log in. This is ideal for young students (Grade 1+) or 
+                        institutional settings where students may not have email addresses.
+                      </p>
+                    </AccordionContent>
+                  </AccordionItem>
+
+                  <AccordionItem value="item-bulk-3">
+                    <AccordionTrigger>How do I distribute login credentials to students/parents?</AccordionTrigger>
+                    <AccordionContent>
+                      After bulk-creating accounts, you can:
+                      <ul className="list-disc list-inside space-y-2 text-muted-foreground mt-2 ml-4">
+                        <li><strong>Download CSV:</strong> Get a spreadsheet with all credentials for your records</li>
+                        <li><strong>Print Cards:</strong> Generate printable credential cards to cut and distribute</li>
+                        <li><strong>Copy All:</strong> Copy credentials as text to paste into emails or messages</li>
+                      </ul>
+                      <p className="mt-2 text-muted-foreground">
+                        For young students, send printed cards home with parents. Each card shows the student's name, 
+                        username, password, and the login URL.
+                      </p>
+                    </AccordionContent>
+                  </AccordionItem>
+
                   <AccordionItem value="item-8">
                     <AccordionTrigger>What file types can I upload as lesson materials?</AccordionTrigger>
                     <AccordionContent>
@@ -289,6 +340,33 @@ const Help = () => {
                     <li>• Understanding sign icons</li>
                     <li>• Customizing sign preferences</li>
                     <li>• Best practices for deaf education</li>
+                  </ul>
+                  <Button className="w-full mt-4" variant="outline">
+                    <Video className="h-4 w-4 mr-2" />
+                    Watch Tutorial (Coming Soon)
+                  </Button>
+                </CardContent>
+              </Card>
+
+              <Card className="border-secondary/20">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Play className="h-5 w-5 text-secondary" />
+                    Bulk Adding Students
+                  </CardTitle>
+                  <CardDescription>
+                    Add entire classes of students with auto-generated credentials
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <p className="text-sm text-muted-foreground">
+                    This tutorial covers:
+                  </p>
+                  <ul className="text-sm text-muted-foreground space-y-1 ml-4">
+                    <li>• Preparing your student list (CSV or paste)</li>
+                    <li>• Understanding auto-generated credentials</li>
+                    <li>• Downloading and printing credential cards</li>
+                    <li>• Distributing login info to parents/guardians</li>
                   </ul>
                   <Button className="w-full mt-4" variant="outline">
                     <Video className="h-4 w-4 mr-2" />
