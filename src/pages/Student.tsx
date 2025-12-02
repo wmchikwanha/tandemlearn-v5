@@ -565,6 +565,11 @@ const Student = () => {
 
     const newHandRaisedState = !handRaised;
     
+    // Stop recording when lowering hand
+    if (!newHandRaisedState && isRecording) {
+      stopStudentRecording();
+    }
+    
     const { error } = await supabase
       .from('session_participants')
       .update({ 
@@ -746,34 +751,26 @@ const Student = () => {
               </Button>
             )}
             
-            {/* Type/Send UI - Always visible for deaf students when hand raised or unmuted */}
-            {(handRaised || isUnmuted) && (
-              <div className="flex items-center gap-2">
-                <Input
-                  value={typedMessage}
-                  onChange={(e) => setTypedMessage(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && sendTypedMessage()}
-                  placeholder={isUnmuted ? "Or type your contribution..." : "Type your message..."}
-                  className="w-64"
-                />
-                <Button
-                  onClick={sendTypedMessage}
-                  variant="secondary"
-                  size="sm"
-                  disabled={!typedMessage.trim()}
-                  className="gap-2"
-                >
-                  <Send className="h-4 w-4" />
-                  Send
-                </Button>
-              </div>
-            )}
-            
-            {!isUnmuted && !handRaised && (
-              <p className="text-sm text-muted-foreground">
-                💡 Deaf/mute students: Raise your hand to type messages
-              </p>
-            )}
+            {/* Type/Send UI - Always visible for deaf/mute students */}
+            <div className="flex items-center gap-2">
+              <Input
+                value={typedMessage}
+                onChange={(e) => setTypedMessage(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && sendTypedMessage()}
+                placeholder="Type your message..."
+                className="w-64"
+              />
+              <Button
+                onClick={sendTypedMessage}
+                variant="secondary"
+                size="sm"
+                disabled={!typedMessage.trim()}
+                className="gap-2"
+              >
+                <Send className="h-4 w-4" />
+                Send
+              </Button>
+            </div>
             
             {/* Sign Language Toggle */}
             <div className="flex items-center gap-2">
