@@ -24,7 +24,13 @@ const Index = () => {
           .maybeSingle();
 
         if (roleData) {
-          navigate(roleData.role === 'teacher' ? '/teacher' : '/student/timetable');
+          if (roleData.role === 'admin') {
+            navigate('/admin');
+          } else if (roleData.role === 'teacher') {
+            navigate('/teacher');
+          } else {
+            navigate('/student/timetable');
+          }
           return;
         } else {
           navigate('/role-selection');
