@@ -68,19 +68,23 @@ serve(async (req) => {
 
     const teacherId = user.id;
 
-    // Verify user is a teacher
+    // Verify user is a teacher or admin
     const { data: roleData, error: roleError } = await supabaseAdmin
       .from('user_roles')
       .select('role')
       .eq('user_id', teacherId)
-      .eq('role', 'teacher')
+      .in('role', ['teacher', 'admin'])
       .maybeSingle();
 
     if (roleError || !roleData) {
-      throw new Error('Only teachers can bulk create students');
+      throw new Error('Only teachers or admins can bulk create students');
     }
 
-    const { students, schoolCode } = await req.json();
+    const isAdmin = roleData.role === 'admin';
+    const { students, schoolCode, targetTeacherId } = await req.json();
+
+    // If admin provides a target teacher, use that; otherwise use their own ID
+    const assignToTeacherId = isAdmin && targetTeacherId ? targetTeacherId : teacherId;
 
     if (!students || !Array.isArray(students) || students.length === 0) {
       throw new Error('No students provided');
@@ -186,15 +190,15 @@ serve(async (req) => {
           role: 'student'
         });
 
-        // Link to teacher
+        // Link to teacher (target teacher for admins, or self)
         await supabaseAdmin.from('teacher_students').insert({
-          teacher_id: teacherId,
+          teacher_id: assignToTeacherId,
           student_id: newUserId
         });
 
         // Store pre-registered record with temp password
         await supabaseAdmin.from('pre_registered_students').insert({
-          teacher_id: teacherId,
+          teacher_id: assignToTeacherId,
           student_name: name,
           student_identifier: identifier,
           login_username: username,

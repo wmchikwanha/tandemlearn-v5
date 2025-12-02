@@ -19,6 +19,7 @@ import Transcripts from "./pages/Transcripts";
 import Help from "./pages/Help";
 import Install from "./pages/Install";
 import NotFound from "./pages/NotFound";
+import AdminDashboard from "./pages/admin/Dashboard";
 
 const queryClient = new QueryClient();
 
@@ -33,6 +34,7 @@ const App = () => (
           <Route path="/" element={<Index />} />
           <Route path="/auth" element={<Auth />} />
           <Route path="/role-selection" element={<RoleSelection />} />
+          <Route path="/admin" element={<AdminDashboard />} />
           <Route path="/teacher" element={<TeacherDashboard />} />
           <Route path="/teacher/broadcast/:lessonId" element={<TeacherBroadcast />} />
           <Route path="/teacher/lessons" element={<TeacherLessons />} />

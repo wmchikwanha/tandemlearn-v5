@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,12 +15,25 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 interface ParsedStudent {
   name: string;
   identifier: string;
   valid: boolean;
   error?: string;
+}
+
+interface Teacher {
+  id: string;
+  email: string;
+  full_name: string | null;
 }
 
 interface BulkAddStudentsTabProps {
@@ -34,6 +47,9 @@ export function BulkAddStudentsTab({ onSuccess }: BulkAddStudentsTabProps) {
   const [parsedStudents, setParsedStudents] = useState<ParsedStudent[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [selectedTeacherId, setSelectedTeacherId] = useState<string>("");
   const { toast } = useToast();
 
   const parseCSVContent = (content: string): ParsedStudent[] => {
@@ -118,6 +134,42 @@ export function BulkAddStudentsTab({ onSuccess }: BulkAddStudentsTabProps) {
   const validStudents = parsedStudents.filter(s => s.valid);
   const invalidStudents = parsedStudents.filter(s => !s.valid);
 
+  // Check if current user is admin and load teachers
+  useEffect(() => {
+    const checkAdminAndLoadTeachers = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data: roleData } = await supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', user.id)
+        .maybeSingle();
+
+      if (roleData?.role === 'admin') {
+        setIsAdmin(true);
+        
+        // Load teachers for admin
+        const { data: teacherRoles } = await supabase
+          .from('user_roles')
+          .select('user_id')
+          .eq('role', 'teacher');
+
+        if (teacherRoles?.length) {
+          const teacherIds = teacherRoles.map(r => r.user_id);
+          const { data: profiles } = await supabase
+            .from('profiles')
+            .select('id, email, full_name')
+            .in('id', teacherIds);
+
+          setTeachers(profiles || []);
+        }
+      }
+    };
+
+    checkAdminAndLoadTeachers();
+  }, []);
+
   const handleCreateAccounts = async () => {
     if (validStudents.length === 0) {
       toast({
@@ -137,7 +189,8 @@ export function BulkAddStudentsTab({ onSuccess }: BulkAddStudentsTabProps) {
             name: s.name,
             identifier: s.identifier
           })),
-          schoolCode: schoolCode || undefined
+          schoolCode: schoolCode || undefined,
+          targetTeacherId: isAdmin && selectedTeacherId ? selectedTeacherId : undefined
         }
       });
 
@@ -166,6 +219,28 @@ export function BulkAddStudentsTab({ onSuccess }: BulkAddStudentsTabProps) {
 
   return (
     <div className="space-y-4">
+      {/* Admin: Teacher Selection */}
+      {isAdmin && teachers.length > 0 && (
+        <div className="space-y-2 p-4 border rounded-lg bg-muted/50">
+          <Label htmlFor="targetTeacher">Assign students to teacher</Label>
+          <Select value={selectedTeacherId} onValueChange={setSelectedTeacherId}>
+            <SelectTrigger>
+              <SelectValue placeholder="Select a teacher (or leave empty for yourself)" />
+            </SelectTrigger>
+            <SelectContent>
+              {teachers.map((teacher) => (
+                <SelectItem key={teacher.id} value={teacher.id}>
+                  {teacher.full_name || teacher.email}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            As an admin, you can create students for any teacher
+          </p>
+        </div>
+      )}
+
       {/* School Code (optional) */}
       <div className="space-y-2">
         <Label htmlFor="schoolCode">School Code (optional)</Label>
