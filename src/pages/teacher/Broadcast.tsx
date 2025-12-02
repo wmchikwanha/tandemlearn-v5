@@ -17,7 +17,8 @@ import {
   WifiOff, 
   Wifi,
   Square,
-  LogOut
+  LogOut,
+  UserPlus
 } from "lucide-react";
 import {
   AlertDialog,
@@ -37,6 +38,7 @@ import { TranscriptMessage } from "@/components/TranscriptMessage";
 import { SyncStatusIndicator } from "@/components/SyncStatusIndicator";
 import { useOfflineSync } from "@/hooks/useOfflineSync";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
+import { QuickAssignStudentDialog } from "@/components/lessons/QuickAssignStudentDialog";
 
 interface Lesson {
   id: string;
@@ -65,6 +67,7 @@ const Broadcast = () => {
   const [teacherName, setTeacherName] = useState<string>("Teacher");
   const [connectedStudents, setConnectedStudents] = useState(0);
   const [showEndLessonDialog, setShowEndLessonDialog] = useState(false);
+  const [showQuickAssignDialog, setShowQuickAssignDialog] = useState(false);
   
   const recognitionRef = useRef<any>(null);
   const transcriptRef = useRef<string>("");
@@ -724,6 +727,15 @@ const Broadcast = () => {
           </div>
           
           <div className="flex items-center gap-4">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowQuickAssignDialog(true)}
+              className="hidden sm:flex"
+            >
+              <UserPlus className="h-4 w-4 mr-2" />
+              Assign Students
+            </Button>
             <div className="flex items-center gap-2 text-sm">
               <Users className="h-4 w-4" />
               <span>{connectedStudents} connected</span>
@@ -814,7 +826,17 @@ const Broadcast = () => {
 
           {/* Sidebar */}
           <div className="lg:col-span-1">
-            <SessionParticipantsPanel sessionName={lesson.session_name} />
+            <div className="space-y-4">
+              <Button
+                variant="outline"
+                onClick={() => setShowQuickAssignDialog(true)}
+                className="w-full sm:hidden"
+              >
+                <UserPlus className="h-4 w-4 mr-2" />
+                Assign Students
+              </Button>
+              <SessionParticipantsPanel sessionName={lesson.session_name} />
+            </div>
           </div>
         </div>
       </div>
@@ -850,6 +872,19 @@ const Broadcast = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Quick Assign Students Dialog */}
+      {lesson && (
+        <QuickAssignStudentDialog
+          open={showQuickAssignDialog}
+          onOpenChange={setShowQuickAssignDialog}
+          lessonId={lesson.id}
+          lessonTitle={lesson.title}
+          onStudentAssigned={() => {
+            // Refresh participant count if needed
+          }}
+        />
+      )}
     </div>
   );
 };

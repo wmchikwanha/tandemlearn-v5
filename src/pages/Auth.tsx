@@ -8,8 +8,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
+import { PasswordInput } from "@/components/ui/password-input";
 import { useToast } from "@/hooks/use-toast";
-import { LogIn, UserPlus, Mail, Eye, EyeOff, KeyRound } from "lucide-react";
+import { LogIn, UserPlus, Mail, KeyRound } from "lucide-react";
 import Footer from "@/components/Footer";
 import { AboutDialog } from "@/components/AboutDialog";
 
@@ -38,7 +39,6 @@ const Auth = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [invitationToken, setInvitationToken] = useState<string | null>(null);
   const [invitationData, setInvitationData] = useState<InvitationData | null>(null);
@@ -96,7 +96,11 @@ const Auth = () => {
       .maybeSingle();
 
     if (roleData) {
-      navigate(roleData.role === 'teacher' ? '/teacher' : '/student/timetable');
+      if (roleData.role === 'admin') {
+        navigate('/admin');
+      } else {
+        navigate(roleData.role === 'teacher' ? '/teacher' : '/student/timetable');
+      }
     } else {
       navigate('/role-selection');
     }
@@ -450,7 +454,11 @@ const Auth = () => {
         }
 
         if (roleData) {
-          navigate(roleData.role === 'teacher' ? '/teacher' : '/student/timetable');
+          if (roleData.role === 'admin') {
+            navigate('/admin');
+          } else {
+            navigate(roleData.role === 'teacher' ? '/teacher' : '/student/timetable');
+          }
         } else {
           navigate('/role-selection');
         }
@@ -566,33 +574,6 @@ const Auth = () => {
     }
   };
 
-  const PasswordInput = ({ id, value, onChange, placeholder }: { 
-    id: string; 
-    value: string; 
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-    placeholder?: string;
-  }) => (
-    <div className="relative">
-      <Input
-        id={id}
-        type={showPassword ? "text" : "password"}
-        placeholder={placeholder || "••••••••"}
-        value={value}
-        onChange={onChange}
-        required
-        minLength={MIN_PASSWORD_LENGTH}
-        className="pr-10"
-      />
-      <button
-        type="button"
-        onClick={() => setShowPassword(!showPassword)}
-        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-      >
-        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-      </button>
-    </div>
-  );
-
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background flex items-center justify-center p-4">
       <AboutDialog />
@@ -701,6 +682,9 @@ const Auth = () => {
                     id="invite-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
+                    required
+                    minLength={MIN_PASSWORD_LENGTH}
+                    placeholder="••••••••"
                   />
                   <p className="text-xs text-muted-foreground">
                     Minimum {MIN_PASSWORD_LENGTH} characters
@@ -766,6 +750,9 @@ const Auth = () => {
                     id="lesson-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
+                    required
+                    minLength={MIN_PASSWORD_LENGTH}
+                    placeholder="••••••••"
                   />
                   <p className="text-xs text-muted-foreground">
                     Minimum {MIN_PASSWORD_LENGTH} characters
@@ -826,6 +813,8 @@ const Auth = () => {
                       id="signin-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
+                      required
+                      placeholder="••••••••"
                     />
                   </div>
                   <div className="flex items-center space-x-2">
@@ -875,6 +864,9 @@ const Auth = () => {
                       id="signup-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
+                      required
+                      minLength={MIN_PASSWORD_LENGTH}
+                      placeholder="••••••••"
                     />
                     <p className="text-xs text-muted-foreground">
                       Minimum {MIN_PASSWORD_LENGTH} characters

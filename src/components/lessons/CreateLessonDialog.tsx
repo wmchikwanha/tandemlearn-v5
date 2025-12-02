@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 
 const AUTOSAVE_KEY = "lesson_draft_autosave";
@@ -47,7 +48,7 @@ export const CreateLessonDialog = ({ open, onOpenChange, lesson, onSuccess }: Cr
   const [formData, setFormData] = useState({
     title: "",
     description: "",
-    day_of_week: "1",
+    days_of_week: ["1"] as string[],
     start_time: "09:00",
     end_time: "10:00",
     session_name: "",
@@ -56,17 +57,18 @@ export const CreateLessonDialog = ({ open, onOpenChange, lesson, onSuccess }: Cr
     is_active: true,
   });
   const autosaveTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const isEditing = !!lesson;
 
   // Restore autosaved data when dialog opens (only for new lessons)
   useEffect(() => {
     if (!open) return;
     
     if (lesson) {
-      // Editing existing lesson - load lesson data
+      // Editing existing lesson - load lesson data (single day mode)
       setFormData({
         title: lesson.title,
         description: lesson.description || "",
-        day_of_week: lesson.day_of_week.toString(),
+        days_of_week: [lesson.day_of_week.toString()],
         start_time: lesson.start_time,
         end_time: lesson.end_time,
         session_name: lesson.session_name,
@@ -93,7 +95,7 @@ export const CreateLessonDialog = ({ open, onOpenChange, lesson, onSuccess }: Cr
         setFormData({
           title: "",
           description: "",
-          day_of_week: "1",
+          days_of_week: ["1"],
           start_time: "09:00",
           end_time: "10:00",
           session_name: "",
@@ -130,10 +132,23 @@ export const CreateLessonDialog = ({ open, onOpenChange, lesson, onSuccess }: Cr
     };
   }, [formData, lesson, open]);
 
-  const generateSessionName = () => {
+  const generateSessionName = (dayValue: string) => {
     const title = formData.title.toLowerCase().replace(/\s+/g, '_');
-    const day = dayOptions.find(d => d.value === formData.day_of_week)?.label.toLowerCase();
+    const day = dayOptions.find(d => d.value === dayValue)?.label.toLowerCase();
     return `${title}_${day}`;
+  };
+
+  const toggleDay = (dayValue: string) => {
+    setFormData(prev => {
+      const current = prev.days_of_week;
+      if (current.includes(dayValue)) {
+        // Don't allow removing all days
+        if (current.length === 1) return prev;
+        return { ...prev, days_of_week: current.filter(d => d !== dayValue) };
+      } else {
+        return { ...prev, days_of_week: [...current, dayValue] };
+      }
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -144,22 +159,22 @@ export const CreateLessonDialog = ({ open, onOpenChange, lesson, onSuccess }: Cr
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error("Not authenticated");
 
-      const sessionName = formData.session_name || generateSessionName();
-
-      const lessonData = {
-        title: formData.title,
-        description: formData.description || null,
-        day_of_week: parseInt(formData.day_of_week),
-        start_time: formData.start_time,
-        end_time: formData.end_time,
-        session_name: sessionName,
-        language: formData.language,
-        is_recurring: formData.is_recurring,
-        is_active: formData.is_active,
-        teacher_id: session.user.id,
-      };
-
       if (lesson) {
+        // Editing: update single lesson
+        const sessionName = formData.session_name || generateSessionName(formData.days_of_week[0]);
+        const lessonData = {
+          title: formData.title,
+          description: formData.description || null,
+          day_of_week: parseInt(formData.days_of_week[0]),
+          start_time: formData.start_time,
+          end_time: formData.end_time,
+          session_name: sessionName,
+          language: formData.language,
+          is_recurring: formData.is_recurring,
+          is_active: formData.is_active,
+          teacher_id: session.user.id,
+        };
+
         const { error } = await supabase
           .from('lessons')
           .update(lessonData)
@@ -172,15 +187,38 @@ export const CreateLessonDialog = ({ open, onOpenChange, lesson, onSuccess }: Cr
           description: "Your lesson has been updated successfully.",
         });
       } else {
+        // Creating: create one lesson per selected day
+        const lessonsToCreate = formData.days_of_week.map(day => {
+          const sessionName = formData.session_name 
+            ? `${formData.session_name}_${dayOptions.find(d => d.value === day)?.label.toLowerCase()}`
+            : generateSessionName(day);
+          
+          return {
+            title: formData.title,
+            description: formData.description || null,
+            day_of_week: parseInt(day),
+            start_time: formData.start_time,
+            end_time: formData.end_time,
+            session_name: sessionName,
+            language: formData.language,
+            is_recurring: formData.is_recurring,
+            is_active: formData.is_active,
+            teacher_id: session.user.id,
+          };
+        });
+
         const { error } = await supabase
           .from('lessons')
-          .insert(lessonData);
+          .insert(lessonsToCreate);
 
         if (error) throw error;
 
+        const dayCount = formData.days_of_week.length;
         toast({
-          title: "Lesson created",
-          description: "Your lesson has been created successfully.",
+          title: dayCount > 1 ? "Lessons created" : "Lesson created",
+          description: dayCount > 1 
+            ? `${dayCount} lessons have been created for different days.`
+            : "Your lesson has been created successfully.",
         });
       }
 
@@ -206,7 +244,9 @@ export const CreateLessonDialog = ({ open, onOpenChange, lesson, onSuccess }: Cr
         <DialogHeader>
           <DialogTitle>{lesson ? "Edit Lesson" : "Create New Lesson"}</DialogTitle>
           <DialogDescription>
-            {lesson ? "Update the lesson details below." : "Fill in the details to create a new lesson."}
+            {lesson 
+              ? "Update the lesson details below." 
+              : "Fill in the details to create a new lesson. Select multiple days to create the same lesson on different days."}
           </DialogDescription>
         </DialogHeader>
 
@@ -233,23 +273,42 @@ export const CreateLessonDialog = ({ open, onOpenChange, lesson, onSuccess }: Cr
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="day">Day of Week *</Label>
-              <Select value={formData.day_of_week} onValueChange={(value) => setFormData({ ...formData, day_of_week: value })}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {dayOptions.map((day) => (
-                    <SelectItem key={day.value} value={day.value}>
-                      {day.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+          <div className="space-y-2">
+            <Label>Days of Week *</Label>
+            {isEditing && (
+              <p className="text-xs text-muted-foreground mb-2">
+                Note: When editing, only the selected day can be changed
+              </p>
+            )}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {dayOptions.map((day) => (
+                <div 
+                  key={day.value} 
+                  className="flex items-center space-x-2"
+                >
+                  <Checkbox
+                    id={`day-${day.value}`}
+                    checked={formData.days_of_week.includes(day.value)}
+                    onCheckedChange={() => toggleDay(day.value)}
+                    disabled={isEditing && formData.days_of_week[0] !== day.value}
+                  />
+                  <Label 
+                    htmlFor={`day-${day.value}`} 
+                    className="text-sm font-normal cursor-pointer"
+                  >
+                    {day.label}
+                  </Label>
+                </div>
+              ))}
             </div>
+            {!isEditing && formData.days_of_week.length > 1 && (
+              <p className="text-xs text-muted-foreground mt-2">
+                {formData.days_of_week.length} lessons will be created
+              </p>
+            )}
+          </div>
 
+          <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="language">Language</Label>
               <Select value={formData.language} onValueChange={(value) => setFormData({ ...formData, language: value })}>
@@ -290,15 +349,15 @@ export const CreateLessonDialog = ({ open, onOpenChange, lesson, onSuccess }: Cr
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="session_name">Session Name</Label>
+            <Label htmlFor="session_name">Session Name (Optional)</Label>
             <Input
               id="session_name"
               value={formData.session_name}
               onChange={(e) => setFormData({ ...formData, session_name: e.target.value })}
-              placeholder={generateSessionName()}
+              placeholder="Auto-generated from title and day"
             />
             <p className="text-xs text-muted-foreground">
-              Leave blank to auto-generate from lesson title and day
+              Leave blank to auto-generate. Day suffix will be added automatically.
             </p>
           </div>
 
@@ -331,7 +390,14 @@ export const CreateLessonDialog = ({ open, onOpenChange, lesson, onSuccess }: Cr
               Cancel
             </Button>
             <Button type="submit" disabled={loading}>
-              {loading ? "Saving..." : lesson ? "Update Lesson" : "Create Lesson"}
+              {loading 
+                ? "Saving..." 
+                : lesson 
+                  ? "Update Lesson" 
+                  : formData.days_of_week.length > 1 
+                    ? `Create ${formData.days_of_week.length} Lessons`
+                    : "Create Lesson"
+              }
             </Button>
           </DialogFooter>
         </form>
