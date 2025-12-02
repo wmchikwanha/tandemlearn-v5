@@ -16,8 +16,19 @@ import {
   Users,
   WifiOff, 
   Wifi,
-  Square
+  Square,
+  LogOut
 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { SessionParticipantsPanel } from "@/components/SessionParticipantsPanel";
 import Footer from "@/components/Footer";
 import { useNetworkStatus } from "@/hooks/use-network-status";
@@ -53,6 +64,7 @@ const Broadcast = () => {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [teacherName, setTeacherName] = useState<string>("Teacher");
   const [connectedStudents, setConnectedStudents] = useState(0);
+  const [showEndLessonDialog, setShowEndLessonDialog] = useState(false);
   
   const recognitionRef = useRef<any>(null);
   const transcriptRef = useRef<string>("");
@@ -490,7 +502,11 @@ const Broadcast = () => {
     }
   };
 
-  const endLesson = () => {
+  const handleEndLessonClick = () => {
+    setShowEndLessonDialog(true);
+  };
+
+  const endLessonWithoutSave = () => {
     // Stop recording if active
     if (recognitionRef.current) {
       shouldRestartRef.current = false;
@@ -503,6 +519,7 @@ const Broadcast = () => {
     }
     updateSessionStatus(false);
     notificationSentRef.current = false;
+    setShowEndLessonDialog(false);
     
     toast({
       title: "Lesson Ended",
@@ -510,6 +527,37 @@ const Broadcast = () => {
     });
     
     navigate("/teacher");
+  };
+
+  const endLessonWithSave = async () => {
+    if (!transcript || !lesson) {
+      endLessonWithoutSave();
+      return;
+    }
+
+    const title = `${lesson.title} - ${new Date().toLocaleDateString()}`;
+    const { data: { user } } = await supabase.auth.getUser();
+    
+    if (user) {
+      const { error } = await supabase
+        .from('saved_transcripts')
+        .insert({
+          title,
+          transcript_text: transcript,
+          session_name: lesson.session_name,
+          saved_by: user.id,
+          language: lesson.language
+        });
+
+      if (!error) {
+        toast({
+          title: "Transcript Saved",
+          description: "Your transcript has been saved to your library.",
+        });
+      }
+    }
+
+    endLessonWithoutSave();
   };
 
   const updateTranscript = async (segment: string) => {
@@ -721,11 +769,11 @@ const Broadcast = () => {
                 )}
                 
                 <Button 
-                  onClick={endLesson} 
+                  onClick={handleEndLessonClick} 
                   variant="destructive" 
                   className="flex-1 sm:flex-none"
                 >
-                  <ArrowLeft className="mr-2 h-4 w-4" />
+                  <LogOut className="mr-2 h-4 w-4" />
                   End Lesson
                 </Button>
                 
@@ -771,6 +819,37 @@ const Broadcast = () => {
         </div>
       </div>
       <Footer />
+
+      {/* End Lesson Confirmation Dialog */}
+      <AlertDialog open={showEndLessonDialog} onOpenChange={setShowEndLessonDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>End Lesson?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {transcript 
+                ? "Would you like to save the transcript before ending?"
+                : "Are you sure you want to end this lesson?"}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-col sm:flex-row gap-2">
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            {transcript ? (
+              <>
+                <AlertDialogAction onClick={endLessonWithoutSave} className="bg-muted text-muted-foreground hover:bg-muted/80">
+                  End Without Saving
+                </AlertDialogAction>
+                <AlertDialogAction onClick={endLessonWithSave}>
+                  Save & End
+                </AlertDialogAction>
+              </>
+            ) : (
+              <AlertDialogAction onClick={endLessonWithoutSave}>
+                End Lesson
+              </AlertDialogAction>
+            )}
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
