@@ -443,6 +443,12 @@ const Auth = () => {
           .eq('user_id', data.user.id)
           .maybeSingle();
 
+        // If signing in via lesson link, process enrollment for existing student
+        if (lessonEnrollment && roleData?.role === 'student') {
+          await processLessonEnrollmentForExistingStudent(data.user.id);
+          return;
+        }
+
         if (roleData) {
           navigate(roleData.role === 'teacher' ? '/teacher' : '/student/timetable');
         } else {
@@ -457,6 +463,69 @@ const Auth = () => {
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const processLessonEnrollmentForExistingStudent = async (userId: string) => {
+    if (!lessonEnrollment) return;
+
+    try {
+      // Check if already enrolled
+      const { data: existingEnrollment } = await supabase
+        .from("lesson_assignments")
+        .select("id")
+        .eq("lesson_id", lessonEnrollment.lessonId)
+        .eq("student_id", userId)
+        .maybeSingle();
+
+      if (existingEnrollment) {
+        toast({
+          title: "Already enrolled",
+          description: `You're already enrolled in "${lessonEnrollment.lessonTitle}".`,
+        });
+        navigate("/student/timetable");
+        return;
+      }
+
+      // Create teacher-student link if not exists
+      const { error: linkError } = await supabase
+        .from("teacher_students")
+        .insert({
+          teacher_id: lessonEnrollment.teacherId,
+          student_id: userId,
+        });
+
+      if (linkError && !linkError.message.includes("duplicate")) {
+        console.error("Teacher-student link error:", linkError);
+      }
+
+      // Enroll in the lesson
+      const { error: enrollError } = await supabase
+        .from("lesson_assignments")
+        .insert({
+          lesson_id: lessonEnrollment.lessonId,
+          student_id: userId,
+        });
+
+      if (enrollError) {
+        console.error("Lesson enrollment error:", enrollError);
+        throw new Error("Failed to enroll in lesson");
+      }
+
+      toast({
+        title: "Enrolled successfully!",
+        description: `You've been enrolled in "${lessonEnrollment.lessonTitle}".`,
+      });
+
+      navigate("/student/timetable");
+    } catch (error: any) {
+      console.error("Error enrolling in lesson:", error);
+      toast({
+        title: "Enrollment failed",
+        description: "There was an issue enrolling in the lesson. Please try again or contact your teacher.",
+        variant: "destructive",
+      });
+      navigate("/student/timetable");
     }
   };
 
