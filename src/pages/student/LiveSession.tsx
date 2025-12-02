@@ -16,8 +16,10 @@ import {
   Mic, 
   MicOff, 
   Hand,
-  Radio
+  Radio,
+  Send
 } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { SignLanguagePanel } from "@/components/SignLanguagePanel";
 import { detectSignKeyword } from "@/utils/signLanguageDetector";
 import { TextToSpeech } from "@/components/TextToSpeech";
@@ -53,6 +55,7 @@ const LiveSession = () => {
   const [studentName, setStudentName] = useState("");
   const [handRaised, setHandRaised] = useState(false);
   const [participantId, setParticipantId] = useState<string | null>(null);
+  const [typedMessage, setTypedMessage] = useState("");
   
   const transcriptEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
@@ -253,6 +256,11 @@ const LiveSession = () => {
     const newHandRaised = !handRaised;
     setHandRaised(newHandRaised);
 
+    // Stop recording when lowering hand
+    if (!newHandRaised && isRecording) {
+      stopStudentRecording();
+    }
+
     await supabase
       .from('session_participants')
       .update({ 
@@ -266,6 +274,18 @@ const LiveSession = () => {
       description: newHandRaised 
         ? "The teacher will see your request to speak" 
         : "Your hand has been lowered",
+    });
+  };
+
+  const sendTypedMessage = async () => {
+    if (!typedMessage.trim()) return;
+
+    await updateTranscriptWithStudent(typedMessage.trim());
+    setTypedMessage("");
+    
+    toast({
+      title: "Message Sent",
+      description: "Your contribution has been added to the transcript",
     });
   };
 
@@ -494,7 +514,7 @@ const LiveSession = () => {
           {/* Main Content */}
           <div className="lg:col-span-2 space-y-4">
             {/* Controls */}
-            <Card className="p-4">
+            <Card className="p-4 space-y-4">
               <div className="flex flex-wrap items-center gap-4">
                 <Button 
                   onClick={toggleHandRaise}
@@ -526,6 +546,29 @@ const LiveSession = () => {
 
                 <Button onClick={saveTranscript} variant="outline" size="icon">
                   <Download className="h-4 w-4" />
+                </Button>
+              </div>
+
+              {/* Text input for deaf/mute students - always visible */}
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Type your message here..."
+                  value={typedMessage}
+                  onChange={(e) => setTypedMessage(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      sendTypedMessage();
+                    }
+                  }}
+                  className="flex-1"
+                />
+                <Button 
+                  onClick={sendTypedMessage}
+                  disabled={!typedMessage.trim()}
+                  size="icon"
+                >
+                  <Send className="h-4 w-4" />
                 </Button>
               </div>
             </Card>
