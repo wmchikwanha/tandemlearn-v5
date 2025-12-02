@@ -8,8 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Mail, Send, Clock, CheckCircle, XCircle, RefreshCw, Trash2, UserPlus, Copy, Check, Link2, Users, Search } from "lucide-react";
-
+import { Mail, Send, Clock, CheckCircle, XCircle, RefreshCw, Trash2, UserPlus, Copy, Check, Link2, Users, Search, Upload } from "lucide-react";
+import { BulkAddStudentsTab } from "./BulkAddStudentsTab";
+import { CredentialsDownloadDialog } from "./CredentialsDownloadDialog";
 interface Invitation {
   id: string;
   invited_email: string;
@@ -48,6 +49,10 @@ export const InviteStudentDialog = ({ open, onOpenChange, onInviteSent }: Invite
   const [selectedStudents, setSelectedStudents] = useState<Set<string>>(new Set());
   const [linkingStudents, setLinkingStudents] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+
+  // Bulk add state
+  const [showCredentialsDialog, setShowCredentialsDialog] = useState(false);
+  const [bulkResults, setBulkResults] = useState<{ batchId: string; results: any[]; summary: any } | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -400,19 +405,23 @@ export const InviteStudentDialog = ({ open, onOpenChange, onInviteSent }: Invite
         </DialogHeader>
 
         <Tabs defaultValue="invite" className="flex-1 flex flex-col overflow-hidden">
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="invite" className="flex items-center gap-2">
               <Mail className="h-4 w-4" />
-              Invite New
+              Invite
             </TabsTrigger>
             <TabsTrigger value="link" className="flex items-center gap-2">
               <Users className="h-4 w-4" />
-              Link Existing
+              Link
               {unlinkedStudents.length > 0 && (
                 <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">
                   {unlinkedStudents.length}
                 </Badge>
               )}
+            </TabsTrigger>
+            <TabsTrigger value="bulk" className="flex items-center gap-2">
+              <Upload className="h-4 w-4" />
+              Bulk Add
             </TabsTrigger>
           </TabsList>
 
@@ -647,6 +656,23 @@ export const InviteStudentDialog = ({ open, onOpenChange, onInviteSent }: Invite
               </div>
             )}
           </TabsContent>
+
+          <TabsContent value="bulk" className="flex-1 overflow-auto mt-4">
+            <BulkAddStudentsTab
+              onSuccess={(batchId, results) => {
+                const created = results.filter(r => r.status === 'created').length;
+                const failed = results.filter(r => r.status === 'failed').length;
+                setBulkResults({
+                  batchId,
+                  results,
+                  summary: { total: results.length, created, failed }
+                });
+                setShowCredentialsDialog(true);
+                loadUnlinkedStudents();
+                onInviteSent?.();
+              }}
+            />
+          </TabsContent>
         </Tabs>
 
         <DialogFooter>
@@ -655,6 +681,17 @@ export const InviteStudentDialog = ({ open, onOpenChange, onInviteSent }: Invite
           </Button>
         </DialogFooter>
       </DialogContent>
+
+      {/* Credentials Download Dialog */}
+      {bulkResults && (
+        <CredentialsDownloadDialog
+          open={showCredentialsDialog}
+          onOpenChange={setShowCredentialsDialog}
+          batchId={bulkResults.batchId}
+          results={bulkResults.results}
+          summary={bulkResults.summary}
+        />
+      )}
     </Dialog>
   );
 };

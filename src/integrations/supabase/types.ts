@@ -159,6 +159,51 @@ export type Database = {
         }
         Relationships: []
       }
+      pre_registered_students: {
+        Row: {
+          activated_at: string | null
+          batch_id: string
+          created_at: string | null
+          error_message: string | null
+          id: string
+          login_username: string
+          status: string | null
+          student_identifier: string
+          student_name: string
+          teacher_id: string
+          temp_password: string | null
+          user_id: string | null
+        }
+        Insert: {
+          activated_at?: string | null
+          batch_id: string
+          created_at?: string | null
+          error_message?: string | null
+          id?: string
+          login_username: string
+          status?: string | null
+          student_identifier: string
+          student_name: string
+          teacher_id: string
+          temp_password?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          activated_at?: string | null
+          batch_id?: string
+          created_at?: string | null
+          error_message?: string | null
+          id?: string
+          login_username?: string
+          status?: string | null
+          student_identifier?: string
+          student_name?: string
+          teacher_id?: string
+          temp_password?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string | null
