@@ -7,6 +7,7 @@ type AppRole = 'teacher' | 'student' | 'admin';
 
 interface UseRoleProtectionOptions {
   requiredRole: AppRole;
+  allowAdmin?: boolean; // Admin can access teacher pages by default
   redirectTo?: string;
 }
 
@@ -19,6 +20,7 @@ interface UseRoleProtectionResult {
 
 export const useRoleProtection = ({ 
   requiredRole, 
+  allowAdmin = true,
   redirectTo = "/auth" 
 }: UseRoleProtectionOptions): UseRoleProtectionResult => {
   const navigate = useNavigate();
@@ -61,9 +63,20 @@ export const useRoleProtection = ({
 
         setUserRole(roleData.role as AppRole);
 
+        // Admin can access teacher pages if allowAdmin is true
+        if (roleData.role === 'admin' && requiredRole === 'teacher' && allowAdmin) {
+          setIsAuthorized(true);
+          return;
+        }
+
         // Check if user has the required role
         if (roleData.role !== requiredRole) {
-          const oppositeRoute = roleData.role === 'teacher' ? '/teacher' : '/student/timetable';
+          let redirectRoute = '/student/timetable';
+          if (roleData.role === 'teacher') {
+            redirectRoute = '/teacher';
+          } else if (roleData.role === 'admin') {
+            redirectRoute = '/admin';
+          }
           
           toast({
             title: "Access denied",
@@ -71,7 +84,7 @@ export const useRoleProtection = ({
             variant: "destructive",
           });
           
-          navigate(oppositeRoute);
+          navigate(redirectRoute);
           return;
         }
 
@@ -85,7 +98,7 @@ export const useRoleProtection = ({
     };
 
     checkAuthorization();
-  }, [navigate, redirectTo, requiredRole, toast]);
+  }, [navigate, redirectTo, requiredRole, allowAdmin, toast]);
 
   return { isAuthorized, isLoading, userId, userRole };
 };
