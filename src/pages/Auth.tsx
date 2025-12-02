@@ -257,11 +257,23 @@ const Auth = () => {
           // If this is a lesson enrollment link, process the enrollment
           await processLessonEnrollment(data.user.id);
         } else {
-          toast({
-            title: "Account created!",
-            description: "Please select your role to continue.",
-          });
-          navigate("/role-selection");
+          // Check if email is in admin whitelist
+          const { data: whitelistEntry } = await supabase
+            .from("admin_whitelist")
+            .select("id")
+            .eq("email", email.toLowerCase())
+            .maybeSingle();
+
+          if (whitelistEntry) {
+            // Process as admin signup
+            await processAdminSignup(data.user.id);
+          } else {
+            toast({
+              title: "Account created!",
+              description: "Please select your role to continue.",
+            });
+            navigate("/role-selection");
+          }
         }
       }
     } catch (error: any) {
@@ -414,6 +426,51 @@ const Auth = () => {
       toast({
         title: "Account created",
         description: "Your account was created but there was an issue enrolling in the lesson. Please contact your teacher.",
+        variant: "default",
+      });
+      navigate("/role-selection");
+    }
+  };
+
+  const processAdminSignup = async (userId: string) => {
+    try {
+      // 1. Create profile
+      const { error: profileError } = await supabase
+        .from("profiles")
+        .insert({
+          id: userId,
+          email: email.toLowerCase(),
+          full_name: fullName,
+        });
+
+      if (profileError && !profileError.message.includes("duplicate")) {
+        console.error("Profile creation error:", profileError);
+      }
+
+      // 2. Assign admin role
+      const { error: roleError } = await supabase
+        .from("user_roles")
+        .insert({
+          user_id: userId,
+          role: "admin",
+        });
+
+      if (roleError) {
+        console.error("Role assignment error:", roleError);
+        throw new Error("Failed to assign admin role");
+      }
+
+      toast({
+        title: "Welcome, Admin!",
+        description: "Your admin account has been created.",
+      });
+
+      navigate("/admin");
+    } catch (error: any) {
+      console.error("Error processing admin signup:", error);
+      toast({
+        title: "Account created",
+        description: "Your account was created but there was an issue assigning admin role. Please contact support.",
         variant: "default",
       });
       navigate("/role-selection");
