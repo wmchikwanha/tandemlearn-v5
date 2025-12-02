@@ -1,7 +1,8 @@
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Edit, Trash2, Users, Clock, FileText } from "lucide-react";
+import { Edit, Trash2, Users, Clock, FileText, Link2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { StudentAssignmentDialog } from "./StudentAssignmentDialog";
 import { LessonMaterialsList } from "./LessonMaterialsList";
@@ -23,6 +24,7 @@ interface Lesson {
 
 interface LessonCardProps {
   lesson: Lesson;
+  studentCount?: number;
   onEdit: (lesson: Lesson) => void;
   onDelete: (lessonId: string) => void;
 }
@@ -39,10 +41,28 @@ const dayColors: Record<number, string> = {
 
 const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-export const LessonCard = ({ lesson, onEdit, onDelete }: LessonCardProps) => {
+export const LessonCard = ({ lesson, studentCount = 0, onEdit, onDelete }: LessonCardProps) => {
+  const { toast } = useToast();
   const [isAssignmentDialogOpen, setIsAssignmentDialogOpen] = useState(false);
   const [isMaterialsDialogOpen, setIsMaterialsDialogOpen] = useState(false);
   const [refreshMaterials, setRefreshMaterials] = useState(0);
+
+  const copyInviteLink = async () => {
+    const inviteUrl = `${window.location.origin}/auth?lesson=${lesson.id}`;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      toast({
+        title: "Link Copied!",
+        description: "Share this link with students to invite them to this lesson.",
+      });
+    } catch (error) {
+      toast({
+        title: "Copy Failed",
+        description: "Please copy the link manually: " + inviteUrl,
+        variant: "destructive",
+      });
+    }
+  };
 
   const formatTime = (time: string) => {
     return new Date(`2000-01-01T${time}`).toLocaleTimeString('en-US', {
@@ -85,43 +105,51 @@ export const LessonCard = ({ lesson, onEdit, onDelete }: LessonCardProps) => {
           )}
         </CardContent>
 
-        <CardFooter className="flex gap-2">
+        <CardFooter className="flex flex-wrap gap-2">
           <Button
             variant="outline"
             size="sm"
-            className="flex-1"
             onClick={() => setIsAssignmentDialogOpen(true)}
           >
             <Users className="mr-2 h-4 w-4" />
-            Students
+            Students {studentCount > 0 && `(${studentCount})`}
           </Button>
           <Button
             variant="outline"
             size="sm"
-            className="flex-1"
             onClick={() => setIsMaterialsDialogOpen(true)}
           >
             <FileText className="mr-2 h-4 w-4" />
             Materials
           </Button>
           <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => onEdit(lesson)}
+            variant="outline"
+            size="sm"
+            onClick={copyInviteLink}
           >
-            <Edit className="h-4 w-4" />
+            <Link2 className="mr-2 h-4 w-4" />
+            Copy Link
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => {
-              if (confirm("Are you sure you want to delete this lesson?")) {
-                onDelete(lesson.id);
-              }
-            }}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
+          <div className="flex gap-1 ml-auto">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => onEdit(lesson)}
+            >
+              <Edit className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => {
+                if (confirm("Are you sure you want to delete this lesson?")) {
+                  onDelete(lesson.id);
+                }
+              }}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
         </CardFooter>
       </Card>
 

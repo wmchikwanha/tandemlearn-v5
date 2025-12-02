@@ -27,6 +27,10 @@ interface Lesson {
   created_at: string;
 }
 
+interface LessonWithCount extends Lesson {
+  studentCount: number;
+}
+
 interface LinkedStudent {
   id: string;
   student_id: string;
@@ -52,7 +56,7 @@ const Lessons = () => {
     requiredRole: 'teacher' 
   });
   
-  const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [lessons, setLessons] = useState<LessonWithCount[]>([]);
   const [loading, setLoading] = useState(true);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
@@ -81,7 +85,20 @@ const Lessons = () => {
         .order('start_time', { ascending: true });
 
       if (error) throw error;
-      setLessons(data || []);
+
+      // Fetch student counts for each lesson
+      const lessonsWithCounts: LessonWithCount[] = await Promise.all(
+        (data || []).map(async (lesson) => {
+          const { count } = await supabase
+            .from('lesson_assignments')
+            .select('*', { count: 'exact', head: true })
+            .eq('lesson_id', lesson.id);
+          
+          return { ...lesson, studentCount: count || 0 };
+        })
+      );
+
+      setLessons(lessonsWithCounts);
     } catch (error: any) {
       toast({
         title: "Error loading lessons",
@@ -280,6 +297,7 @@ const Lessons = () => {
                   <LessonCard
                     key={lesson.id}
                     lesson={lesson}
+                    studentCount={lesson.studentCount}
                     onEdit={handleEditLesson}
                     onDelete={handleDeleteLesson}
                   />
