@@ -21,6 +21,13 @@ interface InvitationData {
   teacherName?: string;
 }
 
+interface LessonEnrollmentData {
+  lessonId: string;
+  lessonTitle: string;
+  teacherName: string;
+  teacherId: string;
+}
+
 const MIN_PASSWORD_LENGTH = 8;
 
 const Auth = () => {
@@ -38,6 +45,7 @@ const Auth = () => {
   const [validatingInvite, setValidatingInvite] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [resetEmailSent, setResetEmailSent] = useState(false);
+  const [lessonEnrollment, setLessonEnrollment] = useState<LessonEnrollmentData | null>(null);
 
   useEffect(() => {
     // Check for invitation token in URL
@@ -45,6 +53,12 @@ const Auth = () => {
     if (invite) {
       setInvitationToken(invite);
       validateInvitation(invite);
+    }
+
+    // Check for lesson enrollment link
+    const lessonId = searchParams.get("lesson");
+    if (lessonId && !invite) {
+      validateLessonEnrollment(lessonId);
     }
 
     // Load remembered email
@@ -148,6 +162,53 @@ const Auth = () => {
     }
   };
 
+  const validateLessonEnrollment = async (lessonId: string) => {
+    setValidatingInvite(true);
+    try {
+      // Fetch lesson details
+      const { data: lesson, error } = await supabase
+        .from("lessons")
+        .select("id, title, teacher_id")
+        .eq("id", lessonId)
+        .eq("is_active", true)
+        .maybeSingle();
+
+      if (error) throw error;
+
+      if (!lesson) {
+        toast({
+          title: "Invalid lesson link",
+          description: "This lesson link is invalid or the lesson is no longer active.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Get teacher name
+      const { data: teacherProfile } = await supabase
+        .from("profiles")
+        .select("full_name, email")
+        .eq("id", lesson.teacher_id)
+        .single();
+
+      setLessonEnrollment({
+        lessonId: lesson.id,
+        lessonTitle: lesson.title,
+        teacherId: lesson.teacher_id,
+        teacherName: teacherProfile?.full_name || teacherProfile?.email || "the teacher",
+      });
+    } catch (error: any) {
+      console.error("Error validating lesson:", error);
+      toast({
+        title: "Error",
+        description: "Failed to validate lesson link. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setValidatingInvite(false);
+    }
+  };
+
   const validatePassword = (pwd: string): string | null => {
     if (pwd.length < MIN_PASSWORD_LENGTH) {
       return `Password must be at least ${MIN_PASSWORD_LENGTH} characters long`;
@@ -188,6 +249,9 @@ const Auth = () => {
         // If this is an invited student, process the invitation
         if (invitationData) {
           await processInvitation(data.user.id);
+        } else if (lessonEnrollment) {
+          // If this is a lesson enrollment link, process the enrollment
+          await processLessonEnrollment(data.user.id);
         } else {
           toast({
             title: "Account created!",
@@ -273,6 +337,79 @@ const Auth = () => {
       toast({
         title: "Account created",
         description: "Your account was created but there was an issue with the invitation. Please contact your teacher.",
+        variant: "default",
+      });
+      navigate("/role-selection");
+    }
+  };
+
+  const processLessonEnrollment = async (userId: string) => {
+    if (!lessonEnrollment) return;
+
+    try {
+      // 1. Create profile
+      const { error: profileError } = await supabase
+        .from("profiles")
+        .insert({
+          id: userId,
+          email: email.toLowerCase(),
+          full_name: fullName,
+        });
+
+      if (profileError && !profileError.message.includes("duplicate")) {
+        console.error("Profile creation error:", profileError);
+      }
+
+      // 2. Assign student role
+      const { error: roleError } = await supabase
+        .from("user_roles")
+        .insert({
+          user_id: userId,
+          role: "student",
+        });
+
+      if (roleError) {
+        console.error("Role assignment error:", roleError);
+        throw new Error("Failed to assign student role");
+      }
+
+      // 3. Create teacher-student link
+      const { error: linkError } = await supabase
+        .from("teacher_students")
+        .insert({
+          teacher_id: lessonEnrollment.teacherId,
+          student_id: userId,
+        });
+
+      if (linkError && !linkError.message.includes("duplicate")) {
+        console.error("Teacher-student link error:", linkError);
+      }
+
+      // 4. Enroll in the lesson
+      const { error: enrollError } = await supabase
+        .from("lesson_assignments")
+        .insert({
+          lesson_id: lessonEnrollment.lessonId,
+          student_id: userId,
+        });
+
+      if (enrollError) {
+        console.error("Lesson enrollment error:", enrollError);
+        throw new Error("Failed to enroll in lesson");
+      }
+
+      toast({
+        title: "Welcome to TandemLearn!",
+        description: `You've been enrolled in "${lessonEnrollment.lessonTitle}" by ${lessonEnrollment.teacherName}.`,
+      });
+
+      // Navigate to student dashboard
+      navigate("/student/timetable");
+    } catch (error: any) {
+      console.error("Error processing lesson enrollment:", error);
+      toast({
+        title: "Account created",
+        description: "Your account was created but there was an issue enrolling in the lesson. Please contact your teacher.",
         variant: "default",
       });
       navigate("/role-selection");
@@ -400,7 +537,9 @@ const Auth = () => {
               ? "Reset your password"
               : invitationData 
                 ? "Complete your signup to join the classroom"
-                : "Sign in or create an account to get started"
+                : lessonEnrollment
+                  ? `Sign up to join "${lessonEnrollment.lessonTitle}"`
+                  : "Sign in or create an account to get started"
             }
           </CardDescription>
         </CardHeader>
@@ -516,6 +655,69 @@ const Auth = () => {
                   className="text-sm text-muted-foreground hover:text-primary underline"
                 >
                   Sign in with a different account
+                </button>
+              </div>
+            </div>
+          ) : lessonEnrollment ? (
+            // Lesson enrollment signup flow
+            <div className="space-y-4">
+              <Alert className="bg-primary/10 border-primary/20">
+                <UserPlus className="h-4 w-4" />
+                <AlertDescription>
+                  Sign up to join <strong>"{lessonEnrollment.lessonTitle}"</strong> by {lessonEnrollment.teacherName}
+                </AlertDescription>
+              </Alert>
+
+              <form onSubmit={handleSignUp} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="lesson-name">Full Name</Label>
+                  <Input
+                    id="lesson-name"
+                    type="text"
+                    placeholder="Your name"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="lesson-email">Email</Label>
+                  <Input
+                    id="lesson-email"
+                    type="email"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="lesson-password">Create Password</Label>
+                  <PasswordInput
+                    id="lesson-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Minimum {MIN_PASSWORD_LENGTH} characters
+                  </p>
+                </div>
+                <Button type="submit" className="w-full" disabled={loading}>
+                  <UserPlus className="mr-2 h-4 w-4" />
+                  {loading ? "Creating account..." : "Sign Up & Join Lesson"}
+                </Button>
+              </form>
+
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLessonEnrollment(null);
+                    navigate("/auth", { replace: true });
+                  }}
+                  className="text-sm text-muted-foreground hover:text-primary underline"
+                >
+                  Sign in with existing account
                 </button>
               </div>
             </div>
