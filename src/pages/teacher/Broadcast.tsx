@@ -490,6 +490,28 @@ const Broadcast = () => {
     }
   };
 
+  const endLesson = () => {
+    // Stop recording if active
+    if (recognitionRef.current) {
+      shouldRestartRef.current = false;
+      isRecordingRef.current = false;
+      isPausedRef.current = false;
+      recognitionRef.current.stop();
+    }
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+    }
+    updateSessionStatus(false);
+    notificationSentRef.current = false;
+    
+    toast({
+      title: "Lesson Ended",
+      description: "Returning to dashboard",
+    });
+    
+    navigate("/teacher");
+  };
+
   const updateTranscript = async (segment: string) => {
     if (!sessionId || !lesson) return;
 
@@ -691,12 +713,21 @@ const Broadcast = () => {
                         Pause
                       </Button>
                     )}
-                    <Button onClick={stopRecording} variant="destructive" className="flex-1 sm:flex-none">
+                    <Button onClick={stopRecording} variant="outline" className="flex-1 sm:flex-none">
                       <Square className="mr-2 h-4 w-4" />
-                      End Broadcast
+                      Stop Mic
                     </Button>
                   </>
                 )}
+                
+                <Button 
+                  onClick={endLesson} 
+                  variant="destructive" 
+                  className="flex-1 sm:flex-none"
+                >
+                  <ArrowLeft className="mr-2 h-4 w-4" />
+                  End Lesson
+                </Button>
                 
                 <div className="flex gap-2 ml-auto">
                   <Button onClick={saveTranscriptToLibrary} variant="outline" size="icon">
