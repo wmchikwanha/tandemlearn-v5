@@ -17,7 +17,9 @@ import {
   MicOff, 
   Hand,
   Radio,
-  Send
+  Send,
+  Save,
+  BookOpen
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { SignLanguagePanel } from "@/components/SignLanguagePanel";
@@ -471,6 +473,46 @@ const LiveSession = () => {
     });
   };
 
+  const saveTranscriptToLibrary = async () => {
+    if (!transcript) {
+      toast({
+        title: "No Content",
+        description: "There's no transcript to save yet",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const title = prompt("Enter a title for this transcript:", lesson?.title || "Lesson Transcript");
+    if (!title) return;
+
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { error } = await supabase.from('saved_transcripts').insert({
+        saved_by: user.id,
+        session_name: sessionName || 'live_class',
+        title: title,
+        transcript_text: transcript,
+        language: lesson?.language || 'en'
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "Saved to Library",
+        description: "Transcript saved successfully",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to save transcript",
+        variant: "destructive",
+      });
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background">
       <div className="container mx-auto px-4 py-6">
@@ -544,8 +586,19 @@ const LiveSession = () => {
                   </Label>
                 </div>
 
-                <Button onClick={saveTranscript} variant="outline" size="icon">
-                  <Download className="h-4 w-4" />
+                <Button onClick={saveTranscriptToLibrary} variant="outline" size="sm">
+                  <Save className="mr-2 h-4 w-4" />
+                  Save to Library
+                </Button>
+
+                <Button onClick={saveTranscript} variant="outline" size="sm">
+                  <Download className="mr-2 h-4 w-4" />
+                  Export
+                </Button>
+
+                <Button onClick={() => navigate('/transcripts')} variant="outline" size="sm">
+                  <BookOpen className="mr-2 h-4 w-4" />
+                  My Transcripts
                 </Button>
               </div>
 

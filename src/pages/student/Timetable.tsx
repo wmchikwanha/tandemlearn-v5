@@ -6,11 +6,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useRoleProtection } from "@/hooks/useRoleProtection";
-import { ArrowLeft, Calendar, Clock, Radio, BookOpen, LogOut, User } from "lucide-react";
+import { ArrowLeft, Calendar, Clock, Radio, BookOpen, User } from "lucide-react";
 import { UpcomingLessonCard } from "@/components/timetable/UpcomingLessonCard";
 import { WeeklyTimetable } from "@/components/timetable/WeeklyTimetable";
 import { TodaySchedule } from "@/components/timetable/TodaySchedule";
 import Footer from "@/components/Footer";
+import { UserProfileMenu } from "@/components/UserProfileMenu";
 
 interface Lesson {
   id: string;
@@ -230,15 +231,12 @@ const StudentTimetable = () => {
               </p>
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
             <Button variant="outline" onClick={() => navigate("/student/dashboard")}>
               <User className="mr-2 h-4 w-4" />
               Dashboard
             </Button>
-            <Button variant="ghost" onClick={handleLogout}>
-              <LogOut className="mr-2 h-4 w-4" />
-              Logout
-            </Button>
+            <UserProfileMenu userName={studentName} userRole="student" />
           </div>
         </div>
 
