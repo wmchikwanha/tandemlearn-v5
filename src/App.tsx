@@ -20,6 +20,7 @@ import Help from "./pages/Help";
 import Install from "./pages/Install";
 import NotFound from "./pages/NotFound";
 import AdminDashboard from "./pages/admin/Dashboard";
+import Profile from "./pages/Profile";
 
 const queryClient = new QueryClient();
 
@@ -44,6 +45,7 @@ const App = () => (
           <Route path="/student/dashboard" element={<StudentDashboard />} />
           <Route path="/student/live/:sessionName" element={<StudentLiveSession />} />
           <Route path="/transcripts" element={<Transcripts />} />
+          <Route path="/profile" element={<Profile />} />
           <Route path="/help" element={<Help />} />
           <Route path="/install" element={<Install />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

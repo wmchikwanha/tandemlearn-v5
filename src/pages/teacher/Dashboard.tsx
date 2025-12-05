@@ -19,6 +19,7 @@ import {
   LogOut
 } from "lucide-react";
 import Footer from "@/components/Footer";
+import { UserProfileMenu } from "@/components/UserProfileMenu";
 
 interface Lesson {
   id: string;
@@ -252,7 +253,7 @@ const TeacherDashboard = () => {
               </p>
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
             <Button variant="outline" onClick={() => navigate("/teacher/lessons")}>
               <BookOpen className="mr-2 h-4 w-4" />
               Manage Lessons
@@ -261,10 +262,7 @@ const TeacherDashboard = () => {
               <FileText className="mr-2 h-4 w-4" />
               Transcripts
             </Button>
-            <Button variant="ghost" onClick={handleLogout}>
-              <LogOut className="mr-2 h-4 w-4" />
-              Logout
-            </Button>
+            <UserProfileMenu userName={teacherName} userRole="teacher" />
           </div>
         </div>
 
