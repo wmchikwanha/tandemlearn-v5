@@ -18,8 +18,10 @@ import {
   Wifi,
   Square,
   LogOut,
-  UserPlus
+  UserPlus,
+  Send
 } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -68,6 +70,7 @@ const Broadcast = () => {
   const [connectedStudents, setConnectedStudents] = useState(0);
   const [showEndLessonDialog, setShowEndLessonDialog] = useState(false);
   const [showQuickAssignDialog, setShowQuickAssignDialog] = useState(false);
+  const [typedMessage, setTypedMessage] = useState("");
   
   const recognitionRef = useRef<any>(null);
   const transcriptRef = useRef<string>("");
@@ -610,6 +613,52 @@ const Broadcast = () => {
       .eq('id', sessionId);
   };
 
+  const sendTypedMessage = async () => {
+    if (!typedMessage.trim() || !sessionId || !lesson) return;
+
+    const now = new Date();
+    const timestamp = now.toLocaleTimeString('en-US', { 
+      hour: 'numeric', 
+      minute: '2-digit',
+      hour12: true 
+    });
+    
+    const speakerLabel = "[Teacher]: ";
+    const messageWithTimestamp = `${speakerLabel}${typedMessage.trim()} | ${timestamp}`;
+    const updatedText = transcriptRef.current
+      ? `${transcriptRef.current}\n${messageWithTimestamp}`
+      : messageWithTimestamp;
+
+    transcriptRef.current = updatedText;
+    setTranscript(updatedText);
+    setTypedMessage("");
+    saveTranscriptToCache(updatedText);
+    
+    if (isOnline) {
+      const { error } = await supabase
+        .from('live_transcription')
+        .update({
+          transcription_text: updatedText,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', sessionId);
+
+      if (error) {
+        console.error("Error updating transcript:", error);
+        syncPendingRef.current = true;
+      }
+    } else {
+      syncPendingRef.current = true;
+    }
+  };
+
+  const handleTypedMessageKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendTypedMessage();
+    }
+  };
+
   const saveTranscriptToLibrary = async () => {
     if (!transcript || !lesson) {
       toast({
@@ -753,7 +802,7 @@ const Broadcast = () => {
           {/* Main Content */}
           <div className="lg:col-span-3 space-y-4">
             {/* Controls */}
-            <Card className="p-4">
+            <Card className="p-4 space-y-4">
               <div className="flex flex-wrap gap-3">
                 {!isRecording ? (
                   <Button onClick={startRecording} className="flex-1 sm:flex-none">
@@ -794,6 +843,24 @@ const Broadcast = () => {
                     <Save className="h-4 w-4" />
                   </Button>
                 </div>
+              </div>
+
+              {/* Text Broadcast Input */}
+              <div className="flex gap-2">
+                <Input
+                  value={typedMessage}
+                  onChange={(e) => setTypedMessage(e.target.value)}
+                  onKeyDown={handleTypedMessageKeyDown}
+                  placeholder="Type a message to broadcast..."
+                  className="flex-1"
+                />
+                <Button 
+                  onClick={sendTypedMessage} 
+                  disabled={!typedMessage.trim()}
+                  size="icon"
+                >
+                  <Send className="h-4 w-4" />
+                </Button>
               </div>
             </Card>
 
