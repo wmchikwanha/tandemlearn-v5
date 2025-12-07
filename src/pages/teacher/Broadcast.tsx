@@ -19,7 +19,8 @@ import {
   Square,
   LogOut,
   UserPlus,
-  Send
+  Send,
+  Share2
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
@@ -71,6 +72,7 @@ const Broadcast = () => {
   const [showEndLessonDialog, setShowEndLessonDialog] = useState(false);
   const [showQuickAssignDialog, setShowQuickAssignDialog] = useState(false);
   const [typedMessage, setTypedMessage] = useState("");
+  const [isSharing, setIsSharing] = useState(false);
   
   const recognitionRef = useRef<any>(null);
   const transcriptRef = useRef<string>("");
@@ -719,6 +721,69 @@ const Broadcast = () => {
     });
   };
 
+  const shareWithClass = async () => {
+    if (!transcript || !lesson) {
+      toast({
+        title: "No Content",
+        description: "There's no transcript to share",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSharing(true);
+
+    try {
+      // Get all students enrolled in this lesson
+      const { data: enrollments, error: enrollError } = await supabase
+        .from('lesson_assignments')
+        .select('student_id')
+        .eq('lesson_id', lesson.id);
+
+      if (enrollError) throw enrollError;
+
+      if (!enrollments || enrollments.length === 0) {
+        toast({
+          title: "No Students",
+          description: "No students are enrolled in this lesson",
+          variant: "destructive",
+        });
+        setIsSharing(false);
+        return;
+      }
+
+      const title = `${lesson.title} - ${new Date().toLocaleDateString()}`;
+      const studentIds = enrollments.map(e => e.student_id);
+
+      // Insert transcript for each student
+      const insertPromises = studentIds.map(studentId => 
+        supabase.from('saved_transcripts').insert({
+          title,
+          transcript_text: transcript,
+          session_name: lesson.session_name,
+          saved_by: studentId,
+          language: lesson.language
+        })
+      );
+
+      await Promise.all(insertPromises);
+
+      toast({
+        title: "Shared with Class!",
+        description: `Transcript sent to ${studentIds.length} student${studentIds.length > 1 ? 's' : ''}'s library`,
+      });
+    } catch (error) {
+      console.error("Error sharing transcript:", error);
+      toast({
+        title: "Error",
+        description: "Failed to share transcript with class",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSharing(false);
+    }
+  };
+
   const formatTime = (time: string) => {
     return new Date(`2000-01-01T${time}`).toLocaleTimeString('en-US', {
       hour: 'numeric',
@@ -839,7 +904,17 @@ const Broadcast = () => {
                 </Button>
                 
                 <div className="flex gap-2 ml-auto">
-                  <Button onClick={saveTranscriptToLibrary} variant="outline" size="icon">
+                  <Button 
+                    onClick={shareWithClass} 
+                    variant="outline" 
+                    size="sm"
+                    disabled={!transcript || isSharing}
+                    title="Share transcript with all enrolled students"
+                  >
+                    <Share2 className="h-4 w-4 mr-2" />
+                    {isSharing ? 'Sharing...' : 'Share with Class'}
+                  </Button>
+                  <Button onClick={saveTranscriptToLibrary} variant="outline" size="icon" title="Save to your library">
                     <Save className="h-4 w-4" />
                   </Button>
                 </div>

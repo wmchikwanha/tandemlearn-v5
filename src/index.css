@@ -113,11 +113,37 @@ All colors MUST be HSL.
 }
 
 @layer base {
+  :root {
+    --font-size-multiplier: 1;
+  }
+
   * {
     @apply border-border;
   }
 
   body {
     @apply bg-background text-foreground;
+  }
+
+  /* Accessibility: Font size scaling */
+  [data-font-size="large"] {
+    font-size: 112.5%; /* 18px base */
+  }
+
+  [data-font-size="extra-large"] {
+    font-size: 125%; /* 20px base */
+  }
+
+  /* Ensure transcript and important content scales */
+  [data-font-size="large"] .transcript-content,
+  [data-font-size="large"] .card-content {
+    font-size: 1.125rem;
+    line-height: 1.75;
+  }
+
+  [data-font-size="extra-large"] .transcript-content,
+  [data-font-size="extra-large"] .card-content {
+    font-size: 1.25rem;
+    line-height: 1.85;
   }
 }
