@@ -11,15 +11,23 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { User, Settings, LogOut, ChevronDown } from "lucide-react";
+import { User, Settings, LogOut, ChevronDown, Type, Check } from "lucide-react";
+import { useAccessibility } from "@/contexts/AccessibilityContext";
 
 interface UserProfileMenuProps {
   userName?: string;
   userRole?: string;
 }
 
+const fontSizeOptions = [
+  { value: 'normal' as const, label: 'A', title: 'Normal' },
+  { value: 'large' as const, label: 'A', title: 'Large' },
+  { value: 'extra-large' as const, label: 'A', title: 'Extra Large' },
+];
+
 export const UserProfileMenu = ({ userName, userRole }: UserProfileMenuProps) => {
   const navigate = useNavigate();
+  const { fontSize, setFontSize } = useAccessibility();
   const [name, setName] = useState(userName || "");
   const [email, setEmail] = useState("");
 
@@ -98,6 +106,28 @@ export const UserProfileMenu = ({ userName, userRole }: UserProfileMenuProps) =>
           <Settings className="mr-2 h-4 w-4" />
           Help & Settings
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel className="text-xs text-muted-foreground flex items-center gap-2">
+          <Type className="h-3 w-3" />
+          Text Size
+        </DropdownMenuLabel>
+        <div className="flex items-center justify-between px-2 py-1.5">
+          {fontSizeOptions.map((option, index) => (
+            <button
+              key={option.value}
+              onClick={() => setFontSize(option.value)}
+              className={`flex items-center justify-center w-8 h-8 rounded transition-colors ${
+                fontSize === option.value 
+                  ? 'bg-primary text-primary-foreground' 
+                  : 'hover:bg-muted'
+              }`}
+              style={{ fontSize: index === 0 ? '14px' : index === 1 ? '18px' : '22px' }}
+              title={option.title}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive">
           <LogOut className="mr-2 h-4 w-4" />

@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { AccessibilityProvider } from "@/contexts/AccessibilityContext";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import RoleSelection from "./pages/RoleSelection";
@@ -25,6 +26,7 @@ import Profile from "./pages/Profile";
 const queryClient = new QueryClient();
 
 const App = () => (
+  <AccessibilityProvider>
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <OfflineBanner />
@@ -54,6 +56,7 @@ const App = () => (
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
+  </AccessibilityProvider>
 );
 
 export default App;
