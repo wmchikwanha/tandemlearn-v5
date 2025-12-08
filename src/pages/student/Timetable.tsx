@@ -236,6 +236,10 @@ const StudentTimetable = () => {
               <User className="mr-2 h-4 w-4" />
               Dashboard
             </Button>
+            <Button variant="outline" onClick={() => navigate("/transcripts")}>
+              <BookOpen className="mr-2 h-4 w-4" />
+              My Transcripts
+            </Button>
             <UserProfileMenu userName={studentName} userRole="student" />
           </div>
         </div>
