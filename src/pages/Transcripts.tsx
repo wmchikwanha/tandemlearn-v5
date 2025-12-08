@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, MessageSquare, Download, Trash2, BookOpen, Search, Filter } from "lucide-react";
+import { ArrowLeft, MessageSquare, Download, Trash2, BookOpen, Search, Filter, Share2, Users } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -43,10 +43,27 @@ const Transcripts = () => {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [dateFilter, setDateFilter] = useState("all");
+  const [isTeacher, setIsTeacher] = useState(false);
+  const [sharingTranscriptId, setSharingTranscriptId] = useState<string | null>(null);
 
   useEffect(() => {
     loadTranscripts();
+    checkIfTeacher();
   }, []);
+
+  const checkIfTeacher = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+
+    const { data: roles } = await supabase
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', user.id);
+
+    if (roles?.some(r => r.role === 'teacher' || r.role === 'admin')) {
+      setIsTeacher(true);
+    }
+  };
 
   const loadTranscripts = async () => {
     const { data, error } = await supabase
@@ -68,6 +85,80 @@ const Transcripts = () => {
     }
 
     setTranscripts(data as any || []);
+  };
+
+  const shareWithClass = async (transcript: SavedTranscript) => {
+    setSharingTranscriptId(transcript.id);
+
+    try {
+      // Find lessons that match this session name and get their students
+      const { data: lessons, error: lessonsError } = await supabase
+        .from('lessons')
+        .select('id')
+        .eq('session_name', transcript.session_name);
+
+      if (lessonsError) throw lessonsError;
+
+      if (!lessons || lessons.length === 0) {
+        toast({
+          title: "No lesson found",
+          description: "Could not find a lesson matching this transcript's session.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      const lessonIds = lessons.map(l => l.id);
+
+      // Get all students assigned to these lessons
+      const { data: assignments, error: assignmentsError } = await supabase
+        .from('lesson_assignments')
+        .select('student_id')
+        .in('lesson_id', lessonIds);
+
+      if (assignmentsError) throw assignmentsError;
+
+      if (!assignments || assignments.length === 0) {
+        toast({
+          title: "No students enrolled",
+          description: "No students are currently enrolled in this lesson.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Get unique student IDs
+      const studentIds = [...new Set(assignments.map(a => a.student_id))];
+
+      // Create transcript entries for each student
+      const transcriptsToInsert = studentIds.map(studentId => ({
+        title: transcript.title,
+        session_name: transcript.session_name,
+        transcript_text: transcript.transcript_text,
+        saved_by: studentId,
+        language: transcript.language || 'en'
+      }));
+
+      const { error: insertError } = await supabase
+        .from('saved_transcripts')
+        .insert(transcriptsToInsert);
+
+      if (insertError) throw insertError;
+
+      toast({
+        title: "Shared successfully!",
+        description: `Transcript sent to ${studentIds.length} student${studentIds.length !== 1 ? 's' : ''}.`,
+      });
+    } catch (error: any) {
+      console.error("Error sharing transcript:", error);
+      toast({
+        title: "Error sharing",
+        description: error.message || "Failed to share transcript with class",
+        variant: "destructive",
+      });
+    } finally {
+      setSharingTranscriptId(null);
+    }
   };
 
   const deleteTranscript = async (id: string) => {
@@ -288,6 +379,18 @@ const Transcripts = () => {
                         <MessageSquare className="h-4 w-4" />
                         Ask AI
                       </Button>
+                      {isTeacher && (
+                        <Button
+                          onClick={() => shareWithClass(transcript)}
+                          variant="outline"
+                          size="sm"
+                          disabled={sharingTranscriptId === transcript.id}
+                          className="gap-2"
+                        >
+                          <Users className="h-4 w-4" />
+                          {sharingTranscriptId === transcript.id ? 'Sharing...' : 'Share'}
+                        </Button>
+                      )}
                       <Button
                         onClick={() => downloadTranscript(transcript)}
                         variant="outline"
