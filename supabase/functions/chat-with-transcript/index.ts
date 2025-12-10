@@ -19,48 +19,73 @@ serve(async (req) => {
       throw new Error("LOVABLE_API_KEY is not configured");
     }
 
+    console.log('=== Chat with Transcript Request ===');
+    console.log('Question:', question);
+    console.log('File URL:', fileUrl);
+    console.log('File Type:', fileType);
+    console.log('File Name:', fileName);
+    console.log('Has transcript:', !!transcript);
+    console.log('Conversation history length:', conversationHistory?.length || 0);
+
     // Extract PDF text if it's a PDF file
     let pdfText = '';
+    let pdfExtractionError = '';
     if (fileUrl && fileType === 'application/pdf') {
       try {
-        console.log('Extracting text from PDF:', fileName);
+        console.log('Attempting to fetch PDF from:', fileUrl);
         
         // Fetch the PDF file
         const pdfResponse = await fetch(fileUrl);
-        const pdfBuffer = await pdfResponse.arrayBuffer();
+        console.log('PDF fetch status:', pdfResponse.status);
         
-        // Load the PDF document
-        const loadingTask = pdfjs.getDocument({ data: new Uint8Array(pdfBuffer) });
-        const pdfDocument = await loadingTask.promise;
-        
-        // Extract text from all pages
-        const numPages = pdfDocument.numPages;
-        const textPromises = [];
-        
-        for (let i = 1; i <= numPages; i++) {
-          textPromises.push(
-            pdfDocument.getPage(i).then(async (page) => {
-              const textContent = await page.getTextContent();
-              return textContent.items.map((item: any) => item.str).join(' ');
-            })
-          );
+        if (!pdfResponse.ok) {
+          pdfExtractionError = `Failed to fetch PDF: HTTP ${pdfResponse.status}`;
+          console.error(pdfExtractionError);
+        } else {
+          const pdfBuffer = await pdfResponse.arrayBuffer();
+          console.log('PDF buffer size:', pdfBuffer.byteLength, 'bytes');
+          
+          // Load the PDF document
+          const loadingTask = pdfjs.getDocument({ data: new Uint8Array(pdfBuffer) });
+          const pdfDocument = await loadingTask.promise;
+          
+          // Extract text from all pages
+          const numPages = pdfDocument.numPages;
+          console.log('PDF pages:', numPages);
+          
+          const textPromises = [];
+          
+          for (let i = 1; i <= numPages; i++) {
+            textPromises.push(
+              pdfDocument.getPage(i).then(async (page) => {
+                const textContent = await page.getTextContent();
+                return textContent.items.map((item: any) => item.str).join(' ');
+              })
+            );
+          }
+          
+          const pageTexts = await Promise.all(textPromises);
+          pdfText = pageTexts.join('\n\n');
+          
+          console.log(`Successfully extracted ${pdfText.length} characters from ${numPages} pages`);
+          
+          if (pdfText.length < 50) {
+            console.warn('Warning: Very little text extracted from PDF. It may be image-based or encrypted.');
+            pdfExtractionError = 'The PDF appears to contain very little readable text. It may be an image-based PDF.';
+          }
         }
-        
-        const pageTexts = await Promise.all(textPromises);
-        pdfText = pageTexts.join('\n\n');
-        
-        console.log(`Extracted ${pdfText.length} characters from ${numPages} pages`);
       } catch (error) {
-        console.error('Error extracting PDF text:', error);
-        pdfText = 'Failed to extract text from PDF. You can still ask general questions about the document.';
+        pdfExtractionError = `Error extracting PDF text: ${error instanceof Error ? error.message : 'Unknown error'}`;
+        console.error('PDF extraction error:', error);
       }
     }
 
     // Build system message based on whether it's a file or transcript
     let systemContent = '';
     if (fileUrl) {
-      if (fileType === 'application/pdf' && pdfText) {
-        systemContent = `You are an educational AI assistant helping students understand lesson materials. The PDF document "${fileName}" has been provided below. Answer questions clearly, explain concepts in multiple ways if needed, and help students learn at their own pace.
+      if (fileType === 'application/pdf') {
+        if (pdfText && pdfText.length > 50) {
+          systemContent = `You are an educational AI assistant helping students understand lesson materials. The PDF document "${fileName}" has been provided below. Answer questions clearly, explain concepts in multiple ways if needed, and help students learn at their own pace.
 
 PDF CONTENT:
 ${pdfText}
@@ -71,15 +96,34 @@ Your role:
 - Generate practice questions or summaries based on the content
 - Help students understand difficult topics
 - Be encouraging and supportive`;
-      } else {
-        systemContent = `You are an educational AI assistant helping students understand lesson materials. A ${fileType} file named "${fileName}" has been shared. Answer questions clearly, explain concepts in multiple ways if needed, and help students learn at their own pace.
+        } else {
+          // PDF extraction failed or returned empty
+          systemContent = `You are an educational AI assistant. The student is trying to ask about a PDF file named "${fileName}", but I was unable to extract the text content from it. ${pdfExtractionError}
+
+Please let the student know that:
+1. You cannot access the content of this PDF file
+2. They should try downloading and reading the PDF directly
+3. If they have specific questions, they can type out the relevant text and you can help with that
+
+Be helpful and suggest alternatives.`;
+        }
+      } else if (fileType?.startsWith('image/')) {
+        systemContent = `You are an educational AI assistant helping students understand lesson materials. An image file named "${fileName}" has been shared. Analyze the image and answer questions about it clearly, explain concepts in multiple ways if needed, and help students learn at their own pace.
 
 Your role:
-- Answer questions about the content in the file
+- Answer questions about what you see in the image
 - Explain concepts in simpler terms when asked
-- Generate practice questions or summaries
 - Help students understand difficult topics
 - Be encouraging and supportive`;
+      } else {
+        systemContent = `You are an educational AI assistant helping students understand lesson materials. A ${fileType} file named "${fileName}" has been shared. Unfortunately, I cannot directly read the content of this file type.
+
+Please let the student know that:
+1. You cannot access the content of this particular file type
+2. They should try opening the file directly on their device
+3. If they have specific questions, they can describe or type out the relevant content
+
+Be helpful and suggest alternatives.`;
       }
     } else {
       systemContent = `You are an educational AI assistant helping students understand their classroom lesson. The lesson transcript is provided below. Answer questions clearly, explain concepts in multiple ways if needed, and help students learn at their own pace.
@@ -115,11 +159,12 @@ Your role:
     // Build messages array with full context
     const messages = [
       { role: "system", content: systemContent },
-      ...conversationHistory,
+      ...(conversationHistory || []),
       userMessage
     ];
 
-    console.log('Calling Lovable AI with question:', question);
+    console.log('Calling Lovable AI...');
+    console.log('System prompt length:', systemContent.length);
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -164,6 +209,7 @@ Your role:
     }
 
     console.log('AI response generated successfully');
+    console.log('Response length:', aiResponse.length);
 
     return new Response(
       JSON.stringify({ response: aiResponse }),
