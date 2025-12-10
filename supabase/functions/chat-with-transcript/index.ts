@@ -1,9 +1,25 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import * as pdfjs from "https://esm.sh/pdfjs-dist@4.0.379/legacy/build/pdf.mjs";
+import mammoth from "https://esm.sh/mammoth@1.6.0";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
+
+// Helper to detect text-based file types
+const isTextFile = (fileType: string, fileName: string): boolean => {
+  const textMimeTypes = ['text/plain', 'text/markdown', 'text/csv'];
+  const textExtensions = ['.txt', '.md', '.markdown', '.csv'];
+  
+  if (textMimeTypes.includes(fileType)) return true;
+  return textExtensions.some(ext => fileName?.toLowerCase().endsWith(ext));
+};
+
+// Helper to detect DOCX files
+const isDocxFile = (fileType: string, fileName: string): boolean => {
+  return fileType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+         fileName?.toLowerCase().endsWith('.docx');
 };
 
 serve(async (req) => {
@@ -27,87 +43,131 @@ serve(async (req) => {
     console.log('Has transcript:', !!transcript);
     console.log('Conversation history length:', conversationHistory?.length || 0);
 
-    // Extract PDF text if it's a PDF file
-    let pdfText = '';
-    let pdfExtractionError = '';
-    if (fileUrl && fileType === 'application/pdf') {
-      try {
-        console.log('Attempting to fetch PDF from:', fileUrl);
-        
-        // Fetch the PDF file
-        const pdfResponse = await fetch(fileUrl);
-        console.log('PDF fetch status:', pdfResponse.status);
-        
-        if (!pdfResponse.ok) {
-          pdfExtractionError = `Failed to fetch PDF: HTTP ${pdfResponse.status}`;
-          console.error(pdfExtractionError);
-        } else {
-          const pdfBuffer = await pdfResponse.arrayBuffer();
-          console.log('PDF buffer size:', pdfBuffer.byteLength, 'bytes');
+    let extractedText = '';
+    let extractionError = '';
+    let extractionSource = '';
+
+    // Extract content based on file type
+    if (fileUrl) {
+      // PDF extraction
+      if (fileType === 'application/pdf') {
+        extractionSource = 'PDF';
+        try {
+          console.log('Attempting to fetch PDF from:', fileUrl);
+          const pdfResponse = await fetch(fileUrl);
+          console.log('PDF fetch status:', pdfResponse.status);
           
-          // Load the PDF document
-          const loadingTask = pdfjs.getDocument({ data: new Uint8Array(pdfBuffer) });
-          const pdfDocument = await loadingTask.promise;
-          
-          // Extract text from all pages
-          const numPages = pdfDocument.numPages;
-          console.log('PDF pages:', numPages);
-          
-          const textPromises = [];
-          
-          for (let i = 1; i <= numPages; i++) {
-            textPromises.push(
-              pdfDocument.getPage(i).then(async (page) => {
-                const textContent = await page.getTextContent();
-                return textContent.items.map((item: any) => item.str).join(' ');
-              })
-            );
+          if (!pdfResponse.ok) {
+            extractionError = `Failed to fetch PDF: HTTP ${pdfResponse.status}`;
+            console.error(extractionError);
+          } else {
+            const pdfBuffer = await pdfResponse.arrayBuffer();
+            console.log('PDF buffer size:', pdfBuffer.byteLength, 'bytes');
+            
+            const loadingTask = pdfjs.getDocument({ data: new Uint8Array(pdfBuffer) });
+            const pdfDocument = await loadingTask.promise;
+            const numPages = pdfDocument.numPages;
+            console.log('PDF pages:', numPages);
+            
+            const textPromises = [];
+            for (let i = 1; i <= numPages; i++) {
+              textPromises.push(
+                pdfDocument.getPage(i).then(async (page) => {
+                  const textContent = await page.getTextContent();
+                  return textContent.items.map((item: any) => item.str).join(' ');
+                })
+              );
+            }
+            
+            const pageTexts = await Promise.all(textPromises);
+            extractedText = pageTexts.join('\n\n');
+            console.log(`Successfully extracted ${extractedText.length} characters from ${numPages} PDF pages`);
+            
+            if (extractedText.length < 50) {
+              console.warn('Warning: Very little text extracted from PDF');
+              extractionError = 'The PDF appears to contain very little readable text. It may be an image-based PDF.';
+            }
           }
-          
-          const pageTexts = await Promise.all(textPromises);
-          pdfText = pageTexts.join('\n\n');
-          
-          console.log(`Successfully extracted ${pdfText.length} characters from ${numPages} pages`);
-          
-          if (pdfText.length < 50) {
-            console.warn('Warning: Very little text extracted from PDF. It may be image-based or encrypted.');
-            pdfExtractionError = 'The PDF appears to contain very little readable text. It may be an image-based PDF.';
-          }
+        } catch (error) {
+          extractionError = `Error extracting PDF text: ${error instanceof Error ? error.message : 'Unknown error'}`;
+          console.error('PDF extraction error:', error);
         }
-      } catch (error) {
-        pdfExtractionError = `Error extracting PDF text: ${error instanceof Error ? error.message : 'Unknown error'}`;
-        console.error('PDF extraction error:', error);
+      }
+      // DOCX extraction
+      else if (isDocxFile(fileType, fileName)) {
+        extractionSource = 'DOCX';
+        try {
+          console.log('Attempting to fetch DOCX from:', fileUrl);
+          const docxResponse = await fetch(fileUrl);
+          console.log('DOCX fetch status:', docxResponse.status);
+          
+          if (!docxResponse.ok) {
+            extractionError = `Failed to fetch DOCX: HTTP ${docxResponse.status}`;
+            console.error(extractionError);
+          } else {
+            const docxBuffer = await docxResponse.arrayBuffer();
+            console.log('DOCX buffer size:', docxBuffer.byteLength, 'bytes');
+            
+            const result = await mammoth.extractRawText({ arrayBuffer: docxBuffer });
+            extractedText = result.value;
+            console.log(`Successfully extracted ${extractedText.length} characters from DOCX`);
+            
+            if (result.messages && result.messages.length > 0) {
+              console.log('Mammoth warnings:', result.messages);
+            }
+            
+            if (extractedText.length < 10) {
+              extractionError = 'The Word document appears to be empty or contains no readable text.';
+            }
+          }
+        } catch (error) {
+          extractionError = `Error extracting DOCX text: ${error instanceof Error ? error.message : 'Unknown error'}`;
+          console.error('DOCX extraction error:', error);
+        }
+      }
+      // Plain text file extraction
+      else if (isTextFile(fileType, fileName)) {
+        extractionSource = 'Text';
+        try {
+          console.log('Attempting to fetch text file from:', fileUrl);
+          const textResponse = await fetch(fileUrl);
+          console.log('Text file fetch status:', textResponse.status);
+          
+          if (!textResponse.ok) {
+            extractionError = `Failed to fetch text file: HTTP ${textResponse.status}`;
+            console.error(extractionError);
+          } else {
+            extractedText = await textResponse.text();
+            console.log(`Successfully read ${extractedText.length} characters from text file`);
+          }
+        } catch (error) {
+          extractionError = `Error reading text file: ${error instanceof Error ? error.message : 'Unknown error'}`;
+          console.error('Text file read error:', error);
+        }
       }
     }
 
-    // Build system message based on whether it's a file or transcript
+    // Build system message based on content type
     let systemContent = '';
+    
     if (fileUrl) {
-      if (fileType === 'application/pdf') {
-        if (pdfText && pdfText.length > 50) {
-          systemContent = `You are an educational AI assistant helping students understand lesson materials. The PDF document "${fileName}" has been provided below. Answer questions clearly, explain concepts in multiple ways if needed, and help students learn at their own pace.
+      const hasExtractedContent = extractedText && extractedText.length > 10;
+      
+      if (hasExtractedContent) {
+        // Successfully extracted content from document
+        systemContent = `You are an educational AI assistant helping students understand lesson materials. The document "${fileName}" has been provided below. Answer questions clearly, explain concepts in multiple ways if needed, and help students learn at their own pace.
 
-PDF CONTENT:
-${pdfText}
+DOCUMENT CONTENT (extracted from ${extractionSource}):
+${extractedText}
 
 Your role:
-- Answer questions about the content in the PDF
+- Answer questions about the content in this document
 - Explain concepts in simpler terms when asked
 - Generate practice questions or summaries based on the content
 - Help students understand difficult topics
 - Be encouraging and supportive`;
-        } else {
-          // PDF extraction failed or returned empty
-          systemContent = `You are an educational AI assistant. The student is trying to ask about a PDF file named "${fileName}", but I was unable to extract the text content from it. ${pdfExtractionError}
-
-Please let the student know that:
-1. You cannot access the content of this PDF file
-2. They should try downloading and reading the PDF directly
-3. If they have specific questions, they can type out the relevant text and you can help with that
-
-Be helpful and suggest alternatives.`;
-        }
       } else if (fileType?.startsWith('image/')) {
+        // Image file - use multimodal
         systemContent = `You are an educational AI assistant helping students understand lesson materials. An image file named "${fileName}" has been shared. Analyze the image and answer questions about it clearly, explain concepts in multiple ways if needed, and help students learn at their own pace.
 
 Your role:
@@ -116,16 +176,22 @@ Your role:
 - Help students understand difficult topics
 - Be encouraging and supportive`;
       } else {
-        systemContent = `You are an educational AI assistant helping students understand lesson materials. A ${fileType} file named "${fileName}" has been shared. Unfortunately, I cannot directly read the content of this file type.
+        // Extraction failed or unsupported file type
+        const reason = extractionError || `This file type (${fileType}) is not currently supported for content extraction`;
+        systemContent = `You are an educational AI assistant. The student is trying to ask about a file named "${fileName}", but I was unable to extract the text content from it.
+
+Reason: ${reason}
 
 Please let the student know that:
-1. You cannot access the content of this particular file type
-2. They should try opening the file directly on their device
-3. If they have specific questions, they can describe or type out the relevant content
+1. You cannot access the content of this file
+2. They should try downloading and opening the file directly on their device
+3. If they have specific questions, they can copy/paste the relevant text and you can help with that
+4. For PDFs, image-based documents may not work - they need text-based PDFs
 
-Be helpful and suggest alternatives.`;
+Be helpful, apologetic, and suggest alternatives.`;
       }
     } else {
+      // Transcript mode
       systemContent = `You are an educational AI assistant helping students understand their classroom lesson. The lesson transcript is provided below. Answer questions clearly, explain concepts in multiple ways if needed, and help students learn at their own pace.
 
 LESSON TRANSCRIPT:
@@ -165,6 +231,7 @@ Your role:
 
     console.log('Calling Lovable AI...');
     console.log('System prompt length:', systemContent.length);
+    console.log('Extracted content length:', extractedText.length);
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
