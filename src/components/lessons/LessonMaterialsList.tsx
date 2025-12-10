@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { Download, Trash2, FileText, Image, Video, File, MessageSquare } from "lucide-react";
+import { Download, Trash2, FileText, Image, Video, File, MessageSquare, Link2, Youtube, FolderOpen, ExternalLink } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -22,6 +22,8 @@ interface Material {
   file_type: string;
   file_size: number | null;
   uploaded_at: string | null;
+  link_url?: string | null;
+  material_type?: string;
 }
 
 interface LessonMaterialsListProps {
@@ -61,14 +63,41 @@ export const LessonMaterialsList = ({ lessonId, canDelete = false, refreshTrigge
     }
   };
 
-  const getFileIcon = (type: string) => {
+  const getFileIcon = (material: Material) => {
+    if (material.material_type === 'link' || material.link_url) {
+      const url = material.link_url || '';
+      if (url.includes('youtube.com') || url.includes('youtu.be')) {
+        return <Youtube className="h-4 w-4 text-red-500" />;
+      }
+      if (url.includes('drive.google.com')) {
+        return <FolderOpen className="h-4 w-4 text-yellow-500" />;
+      }
+      return <Link2 className="h-4 w-4 text-blue-500" />;
+    }
+    
+    const type = material.file_type;
     if (type.startsWith('image/')) return <Image className="h-4 w-4" />;
     if (type.startsWith('video/')) return <Video className="h-4 w-4" />;
     if (type === 'application/pdf') return <FileText className="h-4 w-4" />;
     return <File className="h-4 w-4" />;
   };
 
+  const isLink = (material: Material) => {
+    return material.material_type === 'link' || !!material.link_url;
+  };
+
+  const openLink = (material: Material) => {
+    if (material.link_url) {
+      window.open(material.link_url, '_blank', 'noopener,noreferrer');
+    }
+  };
+
   const downloadFile = async (material: Material) => {
+    if (isLink(material)) {
+      openLink(material);
+      return;
+    }
+
     try {
       const { data, error } = await supabase.storage
         .from('lesson_materials')
@@ -204,30 +233,35 @@ export const LessonMaterialsList = ({ lessonId, canDelete = false, refreshTrigge
               className="flex items-center justify-between p-3 bg-muted rounded-md hover:bg-muted/80 transition-colors"
             >
               <div className="flex items-center gap-2 flex-1 min-w-0">
-                {getFileIcon(material.file_type)}
+                {getFileIcon(material)}
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">{material.file_name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {material.file_size ? `${(material.file_size / 1024 / 1024).toFixed(2)} MB` : 'Unknown size'}
+                    {isLink(material) 
+                      ? (material.link_url?.substring(0, 40) + '...')
+                      : (material.file_size ? `${(material.file_size / 1024 / 1024).toFixed(2)} MB` : 'Unknown size')
+                    }
                   </p>
                 </div>
               </div>
               <div className="flex gap-1 ml-2">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => openAIChat(material)}
-                  title="Ask AI"
-                >
-                  <MessageSquare className="h-4 w-4" />
-                </Button>
+                {!isLink(material) && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => openAIChat(material)}
+                    title="Ask AI"
+                  >
+                    <MessageSquare className="h-4 w-4" />
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   size="icon"
                   onClick={() => downloadFile(material)}
-                  title="Download"
+                  title={isLink(material) ? "Open Link" : "Download"}
                 >
-                  <Download className="h-4 w-4" />
+                  {isLink(material) ? <ExternalLink className="h-4 w-4" /> : <Download className="h-4 w-4" />}
                 </Button>
                 {canDelete && (
                   <Button

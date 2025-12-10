@@ -72,6 +72,8 @@ export type Database = {
           file_type: string
           id: string
           lesson_id: string
+          link_url: string | null
+          material_type: string | null
           uploaded_at: string | null
           uploaded_by: string
         }
@@ -82,6 +84,8 @@ export type Database = {
           file_type: string
           id?: string
           lesson_id: string
+          link_url?: string | null
+          material_type?: string | null
           uploaded_at?: string | null
           uploaded_by: string
         }
@@ -92,6 +96,8 @@ export type Database = {
           file_type?: string
           id?: string
           lesson_id?: string
+          link_url?: string | null
+          material_type?: string | null
           uploaded_at?: string | null
           uploaded_by?: string
         }
