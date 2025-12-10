@@ -607,16 +607,38 @@ const Broadcast = () => {
   };
 
   const updateSessionStatus = async (active: boolean) => {
-    if (!sessionId) return;
-
-    await supabase
-      .from('live_transcription')
-      .update({ is_active: active })
-      .eq('id', sessionId);
+    // Try by session ID first
+    if (sessionId) {
+      const { error } = await supabase
+        .from('live_transcription')
+        .update({ is_active: active, updated_at: new Date().toISOString() })
+        .eq('id', sessionId);
+      
+      if (error) {
+        console.error("Error updating session status by ID:", error);
+      } else {
+        console.log(`Session ${sessionId} is_active set to ${active}`);
+        return;
+      }
+    }
+    
+    // Fallback: update by session_name if sessionId not available yet
+    if (lesson?.session_name) {
+      const { error } = await supabase
+        .from('live_transcription')
+        .update({ is_active: active, updated_at: new Date().toISOString() })
+        .eq('session_name', lesson.session_name);
+      
+      if (error) {
+        console.error("Error updating session status by session_name:", error);
+      } else {
+        console.log(`Session ${lesson.session_name} is_active set to ${active}`);
+      }
+    }
   };
 
   const sendTypedMessage = async () => {
-    if (!typedMessage.trim() || !sessionId || !lesson) return;
+    if (!typedMessage.trim() || !lesson) return;
 
     const now = new Date();
     const timestamp = now.toLocaleTimeString('en-US', { 
@@ -636,14 +658,18 @@ const Broadcast = () => {
     setTypedMessage("");
     saveTranscriptToCache(updatedText);
     
+    // Ensure session is marked as active when sending messages
+    await updateSessionStatus(true);
+    
     if (isOnline) {
       const { error } = await supabase
         .from('live_transcription')
         .update({
           transcription_text: updatedText,
+          is_active: true,
           updated_at: new Date().toISOString(),
         })
-        .eq('id', sessionId);
+        .eq('session_name', lesson.session_name);
 
       if (error) {
         console.error("Error updating transcript:", error);
