@@ -504,6 +504,30 @@ const Auth = () => {
           .eq('user_id', data.user.id)
           .maybeSingle();
 
+        // Check if user is in admin whitelist and needs role upgrade
+        const { data: whitelistEntry } = await supabase
+          .from("admin_whitelist")
+          .select("id")
+          .eq("email", email.toLowerCase())
+          .maybeSingle();
+
+        if (whitelistEntry && roleData?.role !== 'admin') {
+          // Upgrade to admin role
+          const { error: upgradeError } = await supabase
+            .from("user_roles")
+            .update({ role: 'admin' })
+            .eq('user_id', data.user.id);
+
+          if (!upgradeError) {
+            toast({
+              title: "Admin access granted",
+              description: "Your account has been upgraded to admin.",
+            });
+            navigate('/admin');
+            return;
+          }
+        }
+
         // If signing in via lesson link, process enrollment for existing student
         if (lessonEnrollment && roleData?.role === 'student') {
           await processLessonEnrollmentForExistingStudent(data.user.id);
