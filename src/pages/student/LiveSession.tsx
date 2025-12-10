@@ -543,6 +543,19 @@ const LiveSession = () => {
           </div>
           
           <div className="flex items-center gap-4">
+            <Button 
+              variant="outline" 
+              size="sm"
+              onClick={() => {
+                if (confirm("Are you sure you want to leave this lesson?")) {
+                  if (isRecording) stopStudentRecording();
+                  navigate("/student/timetable");
+                }
+              }}
+              className="text-destructive border-destructive hover:bg-destructive hover:text-destructive-foreground"
+            >
+              Leave Lesson
+            </Button>
             <SyncStatusIndicator />
             {isOnline ? (
               <Wifi className="h-4 w-4 text-green-500" />

@@ -249,25 +249,30 @@ const StudentTimetable = () => {
           <section className="mb-8">
             <Card className="border-green-500 bg-green-500/5">
               <CardHeader className="pb-2">
-                <div className="flex items-center gap-2">
-                  <Radio className="h-5 w-5 text-green-500 animate-pulse" />
-                  <CardTitle className="text-green-600">Live Classes Now</CardTitle>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Radio className="h-5 w-5 text-green-500 animate-pulse" />
+                    <CardTitle className="text-green-600">Live Classes Now</CardTitle>
+                  </div>
+                  {liveLessons.length > 2 && (
+                    <Badge variant="secondary">{liveLessons.length} classes</Badge>
+                  )}
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="grid md:grid-cols-2 gap-4">
+                <div className="max-h-64 overflow-y-auto space-y-3">
                   {liveLessons.map((lesson) => (
                     <Card key={lesson.id} className="border-green-500/50">
                       <CardContent className="py-4">
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <h3 className="font-semibold">{lesson.title}</h3>
-                            <p className="text-sm text-muted-foreground">
+                        <div className="flex items-center justify-between gap-4">
+                          <div className="min-w-0 flex-1">
+                            <h3 className="font-semibold truncate">{lesson.title}</h3>
+                            <p className="text-sm text-muted-foreground truncate">
                               with {lesson.teacher_name}
                             </p>
                           </div>
                           <Button 
-                            className="bg-green-600 hover:bg-green-700"
+                            className="bg-green-600 hover:bg-green-700 shrink-0"
                             onClick={() => joinLiveSession(lesson.session_name)}
                           >
                             <Radio className="mr-2 h-4 w-4" />
