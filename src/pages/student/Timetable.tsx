@@ -38,7 +38,7 @@ const StudentTimetable = () => {
   });
   
   const [lessons, setLessons] = useState<Lesson[]>([]);
-  const [liveSessions, setLiveSessions] = useState<Map<string, boolean>>(new Map());
+  const [liveSessions, setLiveSessions] = useState<Map<string, { isActive: boolean; updatedAt: string }>>(new Map());
   const [loading, setLoading] = useState(true);
   const [studentName, setStudentName] = useState("");
 
@@ -128,11 +128,14 @@ const StudentTimetable = () => {
   const loadLiveSessions = async () => {
     const { data } = await supabase
       .from('live_transcription')
-      .select('session_name, is_active');
+      .select('session_name, is_active, updated_at');
 
     if (data) {
-      const sessionMap = new Map<string, boolean>();
-      data.forEach(s => sessionMap.set(s.session_name, s.is_active || false));
+      const sessionMap = new Map<string, { isActive: boolean; updatedAt: string }>();
+      data.forEach(s => sessionMap.set(s.session_name, { 
+        isActive: s.is_active || false, 
+        updatedAt: s.updated_at || '' 
+      }));
       setLiveSessions(sessionMap);
     }
   };
@@ -151,7 +154,10 @@ const StudentTimetable = () => {
           if (payload.new) {
             setLiveSessions(prev => {
               const newMap = new Map(prev);
-              newMap.set(payload.new.session_name, payload.new.is_active || false);
+              newMap.set(payload.new.session_name, { 
+                isActive: payload.new.is_active || false,
+                updatedAt: payload.new.updated_at || ''
+              });
               return newMap;
             });
           }
@@ -165,7 +171,12 @@ const StudentTimetable = () => {
   };
 
   const isLessonLive = (sessionName: string) => {
-    return liveSessions.get(sessionName) || false;
+    const sessionInfo = liveSessions.get(sessionName);
+    if (!sessionInfo || !sessionInfo.isActive) return false;
+    
+    // Only consider live if updated within last 2 hours (prevents stale sessions)
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    return new Date(sessionInfo.updatedAt) > twoHoursAgo;
   };
 
   const joinLiveSession = (sessionName: string) => {
