@@ -215,7 +215,16 @@ const Broadcast = () => {
         return;
       }
 
-      // Get teacher name
+      // Check if user is admin
+      const { data: roleData } = await supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', session.user.id)
+        .single();
+
+      const isAdmin = roleData?.role === 'admin';
+
+      // Get broadcaster name (admin or teacher)
       const { data: profile } = await supabase
         .from('profiles')
         .select('full_name')
@@ -226,13 +235,18 @@ const Broadcast = () => {
         setTeacherName(profile.full_name);
       }
 
-      // Load lesson details
-      const { data: lessonData, error: lessonError } = await supabase
+      // Load lesson details - admin can access any lesson
+      let lessonQuery = supabase
         .from('lessons')
         .select('*')
-        .eq('id', lessonId)
-        .eq('teacher_id', session.user.id)
-        .single();
+        .eq('id', lessonId);
+
+      // Only filter by teacher_id if not admin
+      if (!isAdmin) {
+        lessonQuery = lessonQuery.eq('teacher_id', session.user.id);
+      }
+
+      const { data: lessonData, error: lessonError } = await lessonQuery.single();
 
       if (lessonError || !lessonData) {
         toast({
@@ -240,7 +254,7 @@ const Broadcast = () => {
           description: "Could not load the lesson or you don't have access.",
           variant: "destructive",
         });
-        navigate("/teacher");
+        navigate(isAdmin ? "/admin" : "/teacher");
         return;
       }
 

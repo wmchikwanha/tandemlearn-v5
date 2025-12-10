@@ -1,12 +1,36 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { BookOpen, Clock, Users, User, FileText } from "lucide-react";
+import { 
+  BookOpen, 
+  Clock, 
+  Users, 
+  User, 
+  FileText, 
+  Play, 
+  XCircle, 
+  Radio,
+  RotateCcw,
+  AlertTriangle
+} from "lucide-react";
 import { LessonMaterialsList } from "@/components/lessons/LessonMaterialsList";
 import { LessonMaterialsUpload } from "@/components/lessons/LessonMaterialsUpload";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Textarea } from "@/components/ui/textarea";
 
 interface LessonWithTeacher {
   id: string;
@@ -20,6 +44,9 @@ interface LessonWithTeacher {
   teacher_name: string | null;
   teacher_email: string;
   student_count: number;
+  is_cancelled: boolean | null;
+  cancelled_message: string | null;
+  is_live: boolean;
 }
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -29,11 +56,16 @@ interface AllLessonsViewProps {
 }
 
 export function AllLessonsView({ refreshKey }: AllLessonsViewProps) {
+  const navigate = useNavigate();
+  const { toast } = useToast();
   const [lessons, setLessons] = useState<LessonWithTeacher[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedLesson, setSelectedLesson] = useState<LessonWithTeacher | null>(null);
   const [isMaterialsDialogOpen, setIsMaterialsDialogOpen] = useState(false);
   const [refreshMaterials, setRefreshMaterials] = useState(0);
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [lessonToCancel, setLessonToCancel] = useState<LessonWithTeacher | null>(null);
+  const [cancelMessage, setCancelMessage] = useState("");
 
   useEffect(() => {
     loadLessons();
@@ -67,6 +99,14 @@ export function AllLessonsView({ refreshKey }: AllLessonsViewProps) {
         .from('lesson_assignments')
         .select('lesson_id');
 
+      // Check live sessions
+      const { data: liveSessions } = await supabase
+        .from('live_transcription')
+        .select('session_name, is_active')
+        .eq('is_active', true);
+
+      const liveSessionNames = new Set(liveSessions?.map(s => s.session_name) || []);
+
       const lessonsWithTeachers: LessonWithTeacher[] = lessonsData.map(lesson => {
         const teacher = profiles?.find(p => p.id === lesson.teacher_id);
         return {
@@ -80,7 +120,10 @@ export function AllLessonsView({ refreshKey }: AllLessonsViewProps) {
           teacher_id: lesson.teacher_id,
           teacher_name: teacher?.full_name || null,
           teacher_email: teacher?.email || 'Unknown',
-          student_count: assignments?.filter(a => a.lesson_id === lesson.id).length || 0
+          student_count: assignments?.filter(a => a.lesson_id === lesson.id).length || 0,
+          is_cancelled: lesson.is_cancelled,
+          cancelled_message: lesson.cancelled_message,
+          is_live: liveSessionNames.has(lesson.session_name)
         };
       });
 
@@ -103,6 +146,92 @@ export function AllLessonsView({ refreshKey }: AllLessonsViewProps) {
   const openMaterialsDialog = (lesson: LessonWithTeacher) => {
     setSelectedLesson(lesson);
     setIsMaterialsDialogOpen(true);
+  };
+
+  const handleStartBroadcast = (lessonId: string) => {
+    navigate(`/teacher/broadcast/${lessonId}`);
+  };
+
+  const handleCancelLesson = (lesson: LessonWithTeacher) => {
+    setLessonToCancel(lesson);
+    setCancelMessage("");
+    setCancelDialogOpen(true);
+  };
+
+  const confirmCancelLesson = async () => {
+    if (!lessonToCancel) return;
+
+    try {
+      const { error } = await supabase
+        .from('lessons')
+        .update({ 
+          is_cancelled: true, 
+          cancelled_message: cancelMessage || 'This lesson has been cancelled.' 
+        })
+        .eq('id', lessonToCancel.id);
+
+      if (error) throw error;
+
+      // Send push notifications to enrolled students
+      const { data: enrollments } = await supabase
+        .from('lesson_assignments')
+        .select('student_id')
+        .eq('lesson_id', lessonToCancel.id);
+
+      if (enrollments?.length) {
+        const studentIds = enrollments.map(e => e.student_id);
+        const { data: subscriptions } = await supabase
+          .from('push_subscriptions')
+          .select('*')
+          .in('user_id', studentIds);
+
+        if (subscriptions?.length) {
+          await supabase.functions.invoke('send-push-notification', {
+            body: {
+              subscriptions,
+              title: `${lessonToCancel.title} - Cancelled`,
+              body: cancelMessage || 'This lesson has been cancelled.',
+              data: { lessonId: lessonToCancel.id }
+            }
+          });
+        }
+      }
+
+      toast({
+        title: "Lesson Cancelled",
+        description: "Students have been notified.",
+      });
+
+      setCancelDialogOpen(false);
+      loadLessons();
+    } catch (error) {
+      console.error('Error cancelling lesson:', error);
+      toast({
+        title: "Error",
+        description: "Failed to cancel lesson.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleRestoreLesson = async (lessonId: string) => {
+    try {
+      const { error } = await supabase
+        .from('lessons')
+        .update({ is_cancelled: false, cancelled_message: null })
+        .eq('id', lessonId);
+
+      if (error) throw error;
+
+      toast({
+        title: "Lesson Restored",
+        description: "The lesson is now active again.",
+      });
+
+      loadLessons();
+    } catch (error) {
+      console.error('Error restoring lesson:', error);
+    }
   };
 
   if (isLoading) {
@@ -150,27 +279,69 @@ export function AllLessonsView({ refreshKey }: AllLessonsViewProps) {
                   {dayLessons.map((lesson) => (
                     <div
                       key={lesson.id}
-                      className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors"
+                      className={`flex flex-col md:flex-row md:items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors gap-3 ${lesson.is_cancelled ? 'opacity-60' : ''}`}
                     >
                       <div className="flex-1">
-                        <div className="flex items-center gap-2">
-                          <p className="font-medium">{lesson.title}</p>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className={`font-medium ${lesson.is_cancelled ? 'line-through' : ''}`}>
+                            {lesson.title}
+                          </p>
                           <Badge variant="outline" className="text-xs flex items-center gap-1">
                             <User className="h-3 w-3" />
                             {lesson.teacher_name || lesson.teacher_email}
                           </Badge>
+                          {lesson.is_live && (
+                            <Badge variant="destructive" className="animate-pulse">
+                              <Radio className="h-3 w-3 mr-1" />
+                              Live
+                            </Badge>
+                          )}
+                          {lesson.is_cancelled && (
+                            <Badge variant="outline" className="text-destructive">
+                              Cancelled
+                            </Badge>
+                          )}
                         </div>
                         {lesson.description && (
                           <p className="text-sm text-muted-foreground mt-1">{lesson.description}</p>
                         )}
                       </div>
-                      <div className="flex items-center gap-4">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {lesson.is_cancelled ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleRestoreLesson(lesson.id)}
+                          >
+                            <RotateCcw className="h-4 w-4 mr-1" />
+                            Restore
+                          </Button>
+                        ) : (
+                          <>
+                            <Button
+                              variant="default"
+                              size="sm"
+                              onClick={() => handleStartBroadcast(lesson.id)}
+                            >
+                              <Play className="h-4 w-4 mr-1" />
+                              Broadcast
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleCancelLesson(lesson)}
+                            >
+                              <XCircle className="h-4 w-4 mr-1" />
+                              Cancel
+                            </Button>
+                          </>
+                        )}
                         <Button
                           variant="outline"
                           size="sm"
                           onClick={() => openMaterialsDialog(lesson)}
                         >
-                          <FileText className="mr-2 h-4 w-4" />
+                          <FileText className="h-4 w-4 mr-1" />
                           Materials
                         </Button>
                         <div className="flex items-center gap-1 text-sm text-muted-foreground">
@@ -216,6 +387,39 @@ export function AllLessonsView({ refreshKey }: AllLessonsViewProps) {
           )}
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-destructive" />
+              Cancel Lesson
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This will cancel "{lessonToCancel?.title}" and notify all enrolled students.
+              The lesson will remain in the schedule but marked as cancelled.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="py-4">
+            <label className="text-sm font-medium">Message to students (optional)</label>
+            <Textarea
+              placeholder="e.g., Teacher is unwell today. Class will resume next week."
+              value={cancelMessage}
+              onChange={(e) => setCancelMessage(e.target.value)}
+              className="mt-2"
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep Lesson</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmCancelLesson}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Cancel & Notify Students
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

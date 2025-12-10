@@ -113,12 +113,14 @@ export type Database = {
       }
       lessons: {
         Row: {
+          cancelled_message: string | null
           created_at: string | null
           day_of_week: number
           description: string | null
           end_time: string
           id: string
           is_active: boolean | null
+          is_cancelled: boolean | null
           is_recurring: boolean | null
           language: string | null
           session_name: string
@@ -128,12 +130,14 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
+          cancelled_message?: string | null
           created_at?: string | null
           day_of_week: number
           description?: string | null
           end_time: string
           id?: string
           is_active?: boolean | null
+          is_cancelled?: boolean | null
           is_recurring?: boolean | null
           language?: string | null
           session_name: string
@@ -143,12 +147,14 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          cancelled_message?: string | null
           created_at?: string | null
           day_of_week?: number
           description?: string | null
           end_time?: string
           id?: string
           is_active?: boolean | null
+          is_cancelled?: boolean | null
           is_recurring?: boolean | null
           language?: string | null
           session_name?: string
