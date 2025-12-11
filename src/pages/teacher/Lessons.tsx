@@ -177,6 +177,23 @@ const Lessons = () => {
 
   const handleDeleteLesson = async (lessonId: string) => {
     try {
+      // Delete lesson assignments first
+      const { error: assignmentsError } = await supabase
+        .from('lesson_assignments')
+        .delete()
+        .eq('lesson_id', lessonId);
+
+      if (assignmentsError) throw assignmentsError;
+
+      // Delete lesson materials
+      const { error: materialsError } = await supabase
+        .from('lesson_materials')
+        .delete()
+        .eq('lesson_id', lessonId);
+
+      if (materialsError) throw materialsError;
+
+      // Delete the lesson
       const { error } = await supabase
         .from('lessons')
         .delete()
@@ -186,7 +203,7 @@ const Lessons = () => {
 
       toast({
         title: "Lesson deleted",
-        description: "The lesson has been removed.",
+        description: "The lesson and all associated data has been removed.",
       });
       loadLessons();
     } catch (error: any) {
