@@ -8,6 +8,16 @@ import { StudentAssignmentDialog } from "./StudentAssignmentDialog";
 import { LessonMaterialsList } from "./LessonMaterialsList";
 import { LessonMaterialsUpload } from "./LessonMaterialsUpload";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface Lesson {
   id: string;
@@ -46,6 +56,7 @@ export const LessonCard = ({ lesson, studentCount = 0, onEdit, onDelete }: Lesso
   const [isAssignmentDialogOpen, setIsAssignmentDialogOpen] = useState(false);
   const [isMaterialsDialogOpen, setIsMaterialsDialogOpen] = useState(false);
   const [refreshMaterials, setRefreshMaterials] = useState(0);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
   const copyInviteLink = async () => {
     const inviteUrl = `${window.location.origin}/auth?lesson=${lesson.id}`;
@@ -141,13 +152,9 @@ export const LessonCard = ({ lesson, studentCount = 0, onEdit, onDelete }: Lesso
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => {
-                if (confirm("Are you sure you want to delete this lesson?")) {
-                  onDelete(lesson.id);
-                }
-              }}
+              onClick={() => setIsDeleteDialogOpen(true)}
             >
-              <Trash2 className="h-4 w-4" />
+              <Trash2 className="h-4 w-4 text-destructive" />
             </Button>
           </div>
         </CardFooter>
@@ -178,6 +185,26 @@ export const LessonCard = ({ lesson, studentCount = 0, onEdit, onDelete }: Lesso
           </div>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Lesson</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to permanently delete "{lesson.title}"? This will also remove all student assignments and materials. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => onDelete(lesson.id)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 };
