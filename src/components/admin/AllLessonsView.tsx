@@ -17,7 +17,8 @@ import {
   Radio,
   RotateCcw,
   AlertTriangle,
-  Pencil
+  Pencil,
+  Trash2
 } from "lucide-react";
 import { LessonMaterialsList } from "@/components/lessons/LessonMaterialsList";
 import { LessonMaterialsUpload } from "@/components/lessons/LessonMaterialsUpload";
@@ -55,9 +56,10 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 interface AllLessonsViewProps {
   refreshKey?: number;
   onEditLesson?: (lesson: LessonWithTeacher) => void;
+  onLessonDeleted?: () => void;
 }
 
-export function AllLessonsView({ refreshKey, onEditLesson }: AllLessonsViewProps) {
+export function AllLessonsView({ refreshKey, onEditLesson, onLessonDeleted }: AllLessonsViewProps) {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [lessons, setLessons] = useState<LessonWithTeacher[]>([]);
@@ -68,6 +70,8 @@ export function AllLessonsView({ refreshKey, onEditLesson }: AllLessonsViewProps
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [lessonToCancel, setLessonToCancel] = useState<LessonWithTeacher | null>(null);
   const [cancelMessage, setCancelMessage] = useState("");
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [lessonToDelete, setLessonToDelete] = useState<LessonWithTeacher | null>(null);
 
   useEffect(() => {
     loadLessons();
@@ -236,6 +240,54 @@ export function AllLessonsView({ refreshKey, onEditLesson }: AllLessonsViewProps
     }
   };
 
+  const handleDeleteClick = (lesson: LessonWithTeacher) => {
+    setLessonToDelete(lesson);
+    setDeleteDialogOpen(true);
+  };
+
+  const confirmDeleteLesson = async () => {
+    if (!lessonToDelete) return;
+
+    try {
+      // Delete lesson assignments first
+      await supabase
+        .from('lesson_assignments')
+        .delete()
+        .eq('lesson_id', lessonToDelete.id);
+
+      // Delete lesson materials
+      await supabase
+        .from('lesson_materials')
+        .delete()
+        .eq('lesson_id', lessonToDelete.id);
+
+      // Delete the lesson
+      const { error } = await supabase
+        .from('lessons')
+        .delete()
+        .eq('id', lessonToDelete.id);
+
+      if (error) throw error;
+
+      toast({
+        title: "Lesson Deleted",
+        description: `"${lessonToDelete.title}" has been permanently removed.`,
+      });
+
+      setDeleteDialogOpen(false);
+      setLessonToDelete(null);
+      loadLessons();
+      onLessonDeleted?.();
+    } catch (error) {
+      console.error('Error deleting lesson:', error);
+      toast({
+        title: "Error",
+        description: "Failed to delete lesson.",
+        variant: "destructive",
+      });
+    }
+  };
+
   if (isLoading) {
     return (
       <Card>
@@ -351,6 +403,15 @@ export function AllLessonsView({ refreshKey, onEditLesson }: AllLessonsViewProps
                         <Button
                           variant="outline"
                           size="sm"
+                          onClick={() => handleDeleteClick(lesson)}
+                          className="text-destructive hover:text-destructive"
+                        >
+                          <Trash2 className="h-4 w-4 mr-1" />
+                          Delete
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
                           onClick={() => openMaterialsDialog(lesson)}
                         >
                           <FileText className="h-4 w-4 mr-1" />
@@ -428,6 +489,27 @@ export function AllLessonsView({ refreshKey, onEditLesson }: AllLessonsViewProps
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               Cancel & Notify Students
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Lesson</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to permanently delete "{lessonToDelete?.title}"? 
+              This will also remove all student enrollments and materials. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDeleteLesson}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete Permanently
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
