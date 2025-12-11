@@ -277,6 +277,7 @@ export default function AdminDashboard() {
                 setLessonToEdit(lesson);
                 setShowCreateLesson(true);
               }}
+              onLessonDeleted={handleRefresh}
             />
           </TabsContent>
 
@@ -292,6 +293,7 @@ export default function AdminDashboard() {
                 setLessonToEdit(lesson);
                 setShowCreateLesson(true);
               }}
+              onLessonDeleted={handleRefresh}
             />
           </TabsContent>
         </Tabs>
