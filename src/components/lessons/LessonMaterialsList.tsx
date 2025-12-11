@@ -280,12 +280,12 @@ export const LessonMaterialsList = ({ lessonId, canDelete = false, refreshTrigge
       </Card>
 
       <Dialog open={isChatOpen} onOpenChange={setIsChatOpen}>
-        <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
+        <DialogContent className="max-w-2xl h-[70vh] flex flex-col">
           <DialogHeader>
             <DialogTitle>Ask AI about {selectedMaterial?.file_name}</DialogTitle>
           </DialogHeader>
           
-          <ScrollArea className="flex-1 pr-4">
+          <div className="flex-1 min-h-0 overflow-y-auto pr-4">
             <div className="space-y-4">
               {chatMessages.map((message, index) => (
                 <div
@@ -316,7 +316,7 @@ export const LessonMaterialsList = ({ lessonId, canDelete = false, refreshTrigge
                 </div>
               )}
             </div>
-          </ScrollArea>
+          </div>
 
           <div className="flex gap-2 pt-4 border-t">
             <Input

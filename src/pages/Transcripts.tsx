@@ -432,7 +432,7 @@ const Transcripts = () => {
             </div>
           )}
           
-          <ScrollArea className="flex-1 pr-4">
+          <div className="flex-1 min-h-0 overflow-y-auto pr-4">
             <div className="space-y-4">
               {chatMessages.map((message, index) => (
                 <div
@@ -465,7 +465,7 @@ const Transcripts = () => {
                 </div>
               )}
             </div>
-          </ScrollArea>
+          </div>
 
           <div className="flex gap-2 pt-4 border-t">
             <Input
