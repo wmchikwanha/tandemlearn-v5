@@ -16,7 +16,8 @@ import {
   XCircle, 
   Radio,
   RotateCcw,
-  AlertTriangle
+  AlertTriangle,
+  Pencil
 } from "lucide-react";
 import { LessonMaterialsList } from "@/components/lessons/LessonMaterialsList";
 import { LessonMaterialsUpload } from "@/components/lessons/LessonMaterialsUpload";
@@ -53,9 +54,10 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 
 interface AllLessonsViewProps {
   refreshKey?: number;
+  onEditLesson?: (lesson: LessonWithTeacher) => void;
 }
 
-export function AllLessonsView({ refreshKey }: AllLessonsViewProps) {
+export function AllLessonsView({ refreshKey, onEditLesson }: AllLessonsViewProps) {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [lessons, setLessons] = useState<LessonWithTeacher[]>([]);
@@ -335,6 +337,16 @@ export function AllLessonsView({ refreshKey }: AllLessonsViewProps) {
                               Cancel
                             </Button>
                           </>
+                        )}
+                        {onEditLesson && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onEditLesson(lesson)}
+                          >
+                            <Pencil className="h-4 w-4 mr-1" />
+                            Edit
+                          </Button>
                         )}
                         <Button
                           variant="outline"

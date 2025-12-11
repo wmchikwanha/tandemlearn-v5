@@ -33,6 +33,7 @@ export default function AdminDashboard() {
     liveSessions: 0
   });
   const [showCreateLesson, setShowCreateLesson] = useState(false);
+  const [lessonToEdit, setLessonToEdit] = useState<any>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -270,7 +271,13 @@ export default function AdminDashboard() {
           </TabsContent>
 
           <TabsContent value="lessons">
-            <AllLessonsView key={`lessons-${refreshKey}`} />
+            <AllLessonsView 
+              key={`lessons-${refreshKey}`} 
+              onEditLesson={(lesson) => {
+                setLessonToEdit(lesson);
+                setShowCreateLesson(true);
+              }}
+            />
           </TabsContent>
 
           <TabsContent value="students">
@@ -278,15 +285,25 @@ export default function AdminDashboard() {
           </TabsContent>
 
           <TabsContent value="my-teaching">
-            <AdminOwnLessons key={`own-${refreshKey}`} onCreateLesson={() => setShowCreateLesson(true)} />
+            <AdminOwnLessons 
+              key={`own-${refreshKey}`} 
+              onCreateLesson={() => setShowCreateLesson(true)} 
+              onEditLesson={(lesson) => {
+                setLessonToEdit(lesson);
+                setShowCreateLesson(true);
+              }}
+            />
           </TabsContent>
         </Tabs>
       </main>
 
       <CreateLessonDialog
         open={showCreateLesson}
-        onOpenChange={setShowCreateLesson}
-        lesson={null}
+        onOpenChange={(open) => {
+          setShowCreateLesson(open);
+          if (!open) setLessonToEdit(null);
+        }}
+        lesson={lessonToEdit}
         onSuccess={handleRefresh}
       />
 
