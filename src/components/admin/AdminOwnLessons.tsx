@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { BookOpen, Plus, Radio, Clock, Users } from "lucide-react";
+import { BookOpen, Plus, Radio, Clock, Users, Pencil } from "lucide-react";
 
 interface Lesson {
   id: string;
@@ -15,15 +15,19 @@ interface Lesson {
   end_time: string;
   session_name: string;
   student_count: number;
+  is_recurring?: boolean | null;
+  is_active?: boolean | null;
+  language?: string | null;
 }
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 interface AdminOwnLessonsProps {
   onCreateLesson: () => void;
+  onEditLesson: (lesson: Lesson) => void;
 }
 
-export function AdminOwnLessons({ onCreateLesson }: AdminOwnLessonsProps) {
+export function AdminOwnLessons({ onCreateLesson, onEditLesson }: AdminOwnLessonsProps) {
   const navigate = useNavigate();
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -68,7 +72,10 @@ export function AdminOwnLessons({ onCreateLesson }: AdminOwnLessonsProps) {
         start_time: lesson.start_time,
         end_time: lesson.end_time,
         session_name: lesson.session_name,
-        student_count: assignments?.filter(a => a.lesson_id === lesson.id).length || 0
+        student_count: assignments?.filter(a => a.lesson_id === lesson.id).length || 0,
+        is_recurring: lesson.is_recurring,
+        is_active: lesson.is_active,
+        language: lesson.language
       }));
 
       setLessons(lessonsWithCounts);
@@ -144,11 +151,18 @@ export function AdminOwnLessons({ onCreateLesson }: AdminOwnLessonsProps) {
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
                   <Badge variant="secondary" className="flex items-center gap-1">
                     <Users className="h-3 w-3" />
                     {lesson.student_count}
                   </Badge>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onEditLesson(lesson)}
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </Button>
                   <Button
                     size="sm"
                     onClick={() => handleStartBroadcast(lesson.id)}
