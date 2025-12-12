@@ -314,7 +314,7 @@ const StudentTimetable = () => {
             {/* Main Content - 2 columns */}
             <div className="lg:col-span-2 space-y-6">
               {/* Upcoming Lesson */}
-              <UpcomingLessonCard lessons={lessons} />
+              <UpcomingLessonCard lessons={lessons} isLessonLive={isLessonLive} onJoinSession={joinLiveSession} />
 
               {/* Weekly Timetable */}
               <div className="space-y-4">
@@ -325,7 +325,7 @@ const StudentTimetable = () => {
 
             {/* Sidebar - 1 column */}
             <div className="space-y-6">
-              <TodaySchedule lessons={lessons} />
+              <TodaySchedule lessons={lessons} isLessonLive={isLessonLive} onJoinSession={joinLiveSession} />
             </div>
           </div>
         )}

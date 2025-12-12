@@ -8,13 +8,16 @@ interface Lesson {
   day_of_week: number;
   start_time: string;
   end_time: string;
+  session_name: string;
 }
 
 interface TodayScheduleProps {
   lessons: Lesson[];
+  isLessonLive?: (sessionName: string) => boolean;
+  onJoinSession?: (sessionName: string) => void;
 }
 
-export const TodaySchedule = ({ lessons }: TodayScheduleProps) => {
+export const TodaySchedule = ({ lessons, isLessonLive, onJoinSession }: TodayScheduleProps) => {
   const today = new Date().getDay();
   const currentTime = new Date().getHours() * 60 + new Date().getMinutes();
 
@@ -31,6 +34,11 @@ export const TodaySchedule = ({ lessons }: TodayScheduleProps) => {
   };
 
   const getLessonStatus = (lesson: Lesson) => {
+    // Check actual database live status first
+    if (isLessonLive && isLessonLive(lesson.session_name)) {
+      return { status: "live", label: "Live Now", color: "bg-green-500 animate-pulse", isLive: true };
+    }
+
     const [startHour, startMinute] = lesson.start_time.split(':').map(Number);
     const startTime = startHour * 60 + startMinute;
     
@@ -38,11 +46,11 @@ export const TodaySchedule = ({ lessons }: TodayScheduleProps) => {
     const endTime = endHour * 60 + endMinute;
 
     if (currentTime < startTime - 5) {
-      return { status: "upcoming", label: "Upcoming", color: "bg-blue-500" };
+      return { status: "upcoming", label: "Upcoming", color: "bg-blue-500", isLive: false };
     } else if (currentTime >= startTime - 5 && currentTime <= endTime) {
-      return { status: "live", label: "Live Now", color: "bg-green-500 animate-pulse" };
+      return { status: "live", label: "Live Now", color: "bg-green-500 animate-pulse", isLive: false };
     } else {
-      return { status: "ended", label: "Ended", color: "bg-gray-500" };
+      return { status: "ended", label: "Ended", color: "bg-gray-500", isLive: false };
     }
   };
 
@@ -93,10 +101,13 @@ export const TodaySchedule = ({ lessons }: TodayScheduleProps) => {
                 </div>
 
                 {/* Lesson card */}
-                <div className="bg-muted/50 rounded-lg p-3 space-y-2">
+                <div 
+                  className={`bg-muted/50 rounded-lg p-3 space-y-2 ${lessonStatus.isLive ? 'cursor-pointer hover:bg-muted/70 border border-green-500/50' : ''}`}
+                  onClick={() => lessonStatus.isLive && onJoinSession && onJoinSession(lesson.session_name)}
+                >
                   <div className="flex items-start justify-between gap-2">
                     <h4 className="font-medium text-sm line-clamp-2">{lesson.title}</h4>
-                    <Badge variant="outline" className="text-xs shrink-0">
+                    <Badge variant={lessonStatus.isLive ? "default" : "outline"} className={`text-xs shrink-0 ${lessonStatus.isLive ? 'bg-green-500' : ''}`}>
                       {lessonStatus.label}
                     </Badge>
                   </div>
@@ -107,6 +118,10 @@ export const TodaySchedule = ({ lessons }: TodayScheduleProps) => {
                     <span>-</span>
                     <span>{formatTime(lesson.end_time)}</span>
                   </div>
+                  
+                  {lessonStatus.isLive && (
+                    <p className="text-xs text-green-600 font-medium">Click to join</p>
+                  )}
                 </div>
               </div>
             );
