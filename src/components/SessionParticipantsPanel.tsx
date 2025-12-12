@@ -81,13 +81,21 @@ export const SessionParticipantsPanel = ({ sessionName = 'live_class' }: Session
   };
 
   const toggleUnmute = async (participant: Participant) => {
-    const updates: any = { is_unmuted: !participant.is_unmuted };
+    const newUnmutedState = !participant.is_unmuted;
+    const updates: any = { is_unmuted: newUnmutedState };
     
     // Automatically lower hand when unmuted
-    if (!participant.is_unmuted) {
+    if (newUnmutedState) {
       updates.hand_raised = false;
       updates.hand_raised_at = null;
     }
+
+    // Optimistically update local state immediately
+    setParticipants(prev => prev.map(p => 
+      p.id === participant.id 
+        ? { ...p, is_unmuted: newUnmutedState, ...(newUnmutedState ? { hand_raised: false, hand_raised_at: null } : {}) }
+        : p
+    ));
 
     const { error } = await supabase
       .from('session_participants')
@@ -95,6 +103,8 @@ export const SessionParticipantsPanel = ({ sessionName = 'live_class' }: Session
       .eq('id', participant.id);
 
     if (error) {
+      // Revert on error
+      loadParticipants();
       toast({
         title: "Error",
         description: "Failed to update participant status",
@@ -104,12 +114,20 @@ export const SessionParticipantsPanel = ({ sessionName = 'live_class' }: Session
     }
 
     toast({
-      title: participant.is_unmuted ? "Student Muted" : "Student Unmuted",
-      description: `${participant.display_name} can ${!participant.is_unmuted ? 'now' : 'no longer'} contribute`,
+      title: newUnmutedState ? "Student Unmuted" : "Student Muted",
+      description: `${participant.display_name} can ${newUnmutedState ? 'now' : 'no longer'} contribute`,
     });
   };
 
   const lowerHand = async (participant: Participant) => {
+    // Optimistically update local state immediately
+    setParticipants(prev => prev.map(p => 
+      p.id === participant.id 
+        ? { ...p, hand_raised: false, hand_raised_at: null }
+        : p
+    ));
+    setRaisedHandCount(prev => Math.max(0, prev - 1));
+
     const { error } = await supabase
       .from('session_participants')
       .update({ 
@@ -119,6 +137,8 @@ export const SessionParticipantsPanel = ({ sessionName = 'live_class' }: Session
       .eq('id', participant.id);
 
     if (error) {
+      // Revert on error
+      loadParticipants();
       toast({
         title: "Error",
         description: "Failed to lower hand",
