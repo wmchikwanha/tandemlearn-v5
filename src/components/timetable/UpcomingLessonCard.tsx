@@ -19,16 +19,22 @@ interface Lesson {
 
 interface UpcomingLessonCardProps {
   lessons: Lesson[];
+  isLessonLive?: (sessionName: string) => boolean;
+  onJoinSession?: (sessionName: string) => void;
 }
 
 const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-export const UpcomingLessonCard = ({ lessons }: UpcomingLessonCardProps) => {
+export const UpcomingLessonCard = ({ lessons, isLessonLive, onJoinSession }: UpcomingLessonCardProps) => {
   const navigate = useNavigate();
   const [nextLesson, setNextLesson] = useState<Lesson | null>(null);
   const [timeUntil, setTimeUntil] = useState<string>("");
   const [status, setStatus] = useState<"not_yet" | "join_now" | "in_progress" | "ended">("not_yet");
   const [isMaterialsDialogOpen, setIsMaterialsDialogOpen] = useState(false);
+
+  // Check if the current next lesson is actually live via database
+  const isActuallyLive = nextLesson && isLessonLive ? isLessonLive(nextLesson.session_name) : false;
+  const effectiveStatus = isActuallyLive ? "join_now" : status;
 
   useEffect(() => {
     const findNextLesson = () => {
@@ -137,7 +143,7 @@ export const UpcomingLessonCard = ({ lessons }: UpcomingLessonCardProps) => {
   };
 
   const getStatusBadge = () => {
-    switch (status) {
+    switch (effectiveStatus) {
       case "join_now":
         return <Badge className="bg-green-500 hover:bg-green-600 animate-pulse">🔴 Live Now</Badge>;
       case "in_progress":
@@ -193,18 +199,18 @@ export const UpcomingLessonCard = ({ lessons }: UpcomingLessonCardProps) => {
           </div>
         </div>
 
-        {(status === "join_now" || status === "in_progress") && (
+        {(effectiveStatus === "join_now" || effectiveStatus === "in_progress") && (
           <Button 
             size="lg" 
-            className="w-full text-lg animate-pulse"
-            onClick={() => navigate(`/student/live/${nextLesson.session_name}`)}
+            className="w-full text-lg bg-green-600 hover:bg-green-700 animate-pulse"
+            onClick={() => onJoinSession ? onJoinSession(nextLesson.session_name) : navigate(`/student/live/${nextLesson.session_name}`)}
           >
             <Radio className="mr-2 h-5 w-5" />
             Join Class Now
           </Button>
         )}
 
-        {status === "not_yet" && (
+        {effectiveStatus === "not_yet" && (
           <Button 
             size="lg" 
             variant="outline"
@@ -215,7 +221,7 @@ export const UpcomingLessonCard = ({ lessons }: UpcomingLessonCardProps) => {
           </Button>
         )}
 
-        {status === "ended" && (
+        {effectiveStatus === "ended" && (
           <Button 
             size="lg" 
             variant="secondary"
