@@ -21,9 +21,17 @@ export const TodaySchedule = ({ lessons, isLessonLive, onJoinSession }: TodaySch
   const today = new Date().getDay();
   const currentTime = new Date().getHours() * 60 + new Date().getMinutes();
 
+  // Include lessons scheduled for today OR lessons that are currently live (regardless of scheduled day)
   const todayLessons = lessons
-    .filter(lesson => lesson.day_of_week === today)
-    .sort((a, b) => a.start_time.localeCompare(b.start_time));
+    .filter(lesson => lesson.day_of_week === today || (isLessonLive && isLessonLive(lesson.session_name)))
+    .sort((a, b) => {
+      // Prioritize live lessons at the top
+      const aLive = isLessonLive && isLessonLive(a.session_name);
+      const bLive = isLessonLive && isLessonLive(b.session_name);
+      if (aLive && !bLive) return -1;
+      if (!aLive && bLive) return 1;
+      return a.start_time.localeCompare(b.start_time);
+    });
 
   const formatTime = (time: string) => {
     return new Date(`2000-01-01T${time}`).toLocaleTimeString('en-US', {
