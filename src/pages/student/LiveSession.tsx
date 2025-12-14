@@ -58,6 +58,8 @@ const LiveSession = () => {
   const [handRaised, setHandRaised] = useState(false);
   const [participantId, setParticipantId] = useState<string | null>(null);
   const [typedMessage, setTypedMessage] = useState("");
+  const [videoEnabled, setVideoEnabled] = useState(false);
+  const [videoActive, setVideoActive] = useState(false);
   
   const transcriptEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
@@ -136,6 +138,7 @@ const LiveSession = () => {
 
     if (lessonData) {
       setLesson(lessonData);
+      setVideoEnabled((lessonData as any).video_enabled || false);
     }
 
     // Join session as participant
@@ -179,7 +182,21 @@ const LiveSession = () => {
       setTranscript(data.transcription_text || "");
       transcriptRef.current = data.transcription_text || "";
       setIsLive(data.is_active || false);
+      setVideoActive((data as any).video_active || false);
       setIsConnected(true);
+    }
+
+    // Check if lesson has video enabled
+    if (lesson?.id) {
+      const { data: lessonData } = await supabase
+        .from('lessons')
+        .select('video_enabled')
+        .eq('id', lesson.id)
+        .single();
+      
+      if (lessonData) {
+        setVideoEnabled((lessonData as any).video_enabled || false);
+      }
     }
   };
 
@@ -198,6 +215,7 @@ const LiveSession = () => {
           if (payload.new) {
             const newTranscript = payload.new.transcription_text || "";
             setTranscript(newTranscript);
+            setVideoActive(payload.new.video_active || false);
             transcriptRef.current = newTranscript;
             setIsLive(payload.new.is_active || false);
             setIsConnected(true);
@@ -669,7 +687,13 @@ const LiveSession = () => {
           <div className="space-y-4">
             {/* Sign Language Panel */}
             {showSignLanguage && (
-              <SignLanguagePanel currentSign={currentSign} isVisible={showSignLanguage} />
+              <SignLanguagePanel 
+                currentSign={currentSign} 
+                isVisible={showSignLanguage}
+                videoEnabled={videoEnabled}
+                videoActive={videoActive}
+                lessonId={lesson?.id}
+              />
             )}
 
             {/* Notifications */}
