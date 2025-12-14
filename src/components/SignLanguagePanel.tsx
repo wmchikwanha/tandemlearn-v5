@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Info, Eye, EyeOff } from "lucide-react";
+import { Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,18 +10,28 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { SignLanguageVideoViewer } from "./SignLanguageVideoViewer";
 
 interface SignLanguagePanelProps {
   currentSign: string | null;
   isVisible: boolean;
+  videoEnabled?: boolean;
+  videoActive?: boolean;
+  lessonId?: string;
 }
 
-export const SignLanguagePanel = ({ currentSign, isVisible }: SignLanguagePanelProps) => {
+export const SignLanguagePanel = ({ 
+  currentSign, 
+  isVisible, 
+  videoEnabled = false,
+  videoActive = false,
+  lessonId
+}: SignLanguagePanelProps) => {
   const [displayedSign, setDisplayedSign] = useState<string | null>(null);
   const [fadeIn, setFadeIn] = useState(false);
 
   useEffect(() => {
-    if (currentSign) {
+    if (currentSign && !videoEnabled) {
       setFadeIn(false);
       setTimeout(() => {
         setDisplayedSign(currentSign);
@@ -36,7 +46,7 @@ export const SignLanguagePanel = ({ currentSign, isVisible }: SignLanguagePanelP
 
       return () => clearTimeout(timer);
     }
-  }, [currentSign]);
+  }, [currentSign, videoEnabled]);
 
   if (!isVisible) return null;
 
@@ -46,9 +56,15 @@ export const SignLanguagePanel = ({ currentSign, isVisible }: SignLanguagePanelP
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <h3 className="text-lg font-semibold text-foreground">Sign Language</h3>
-          <Badge variant="secondary" className="bg-amber-500/10 text-amber-600 border-amber-500/20">
-            Demo Mode
-          </Badge>
+          {videoEnabled ? (
+            <Badge variant="secondary" className="bg-green-500/10 text-green-600 border-green-500/20">
+              Live Video
+            </Badge>
+          ) : (
+            <Badge variant="secondary" className="bg-amber-500/10 text-amber-600 border-amber-500/20">
+              Demo Mode
+            </Badge>
+          )}
         </div>
         <Dialog>
           <DialogTrigger asChild>
@@ -83,45 +99,51 @@ export const SignLanguagePanel = ({ currentSign, isVisible }: SignLanguagePanelP
         </Dialog>
       </div>
 
-      {/* Sign Display Area */}
-      <div className="flex-1 flex items-center justify-center">
-        <div className={`transition-all duration-300 ${fadeIn ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}>
-          {displayedSign ? (
-            <div className="text-center space-y-4">
-              <div className="w-48 h-48 mx-auto bg-background rounded-lg border-2 border-primary/20 shadow-lg flex items-center justify-center p-4">
-                <img
-                  src={`/signs/${displayedSign}.svg`}
-                  alt={`Sign for ${displayedSign}`}
-                  className="w-full h-full object-contain"
-                  onError={(e) => {
-                    // Fallback if image doesn't exist
-                    e.currentTarget.src = '/signs/placeholder.svg';
-                  }}
-                />
+      {/* Content Area */}
+      {videoEnabled && lessonId ? (
+        <SignLanguageVideoViewer lessonId={lessonId} videoActive={videoActive} />
+      ) : (
+        <div className="flex-1 flex items-center justify-center">
+          <div className={`transition-all duration-300 ${fadeIn ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}>
+            {displayedSign ? (
+              <div className="text-center space-y-4">
+                <div className="w-48 h-48 mx-auto bg-background rounded-lg border-2 border-primary/20 shadow-lg flex items-center justify-center p-4">
+                  <img
+                    src={`/signs/${displayedSign}.svg`}
+                    alt={`Sign for ${displayedSign}`}
+                    className="w-full h-full object-contain"
+                    onError={(e) => {
+                      e.currentTarget.src = '/signs/placeholder.svg';
+                    }}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-2xl font-bold text-primary capitalize">{displayedSign}</p>
+                  <p className="text-sm text-muted-foreground">Zimbabwean Sign Language</p>
+                </div>
               </div>
-              <div className="space-y-1">
-                <p className="text-2xl font-bold text-primary capitalize">{displayedSign}</p>
-                <p className="text-sm text-muted-foreground">Zimbabwean Sign Language</p>
+            ) : (
+              <div className="text-center space-y-4 opacity-50">
+                <div className="w-48 h-48 mx-auto bg-background rounded-lg border-2 border-dashed border-muted-foreground/30 flex items-center justify-center">
+                  <img
+                    src="/signs/placeholder.svg"
+                    alt="Waiting for signs"
+                    className="w-32 h-32 object-contain opacity-40"
+                  />
+                </div>
+                <p className="text-muted-foreground">Listening for keywords...</p>
               </div>
-            </div>
-          ) : (
-            <div className="text-center space-y-4 opacity-50">
-              <div className="w-48 h-48 mx-auto bg-background rounded-lg border-2 border-dashed border-muted-foreground/30 flex items-center justify-center">
-                <img
-                  src="/signs/placeholder.svg"
-                  alt="Waiting for signs"
-                  className="w-32 h-32 object-contain opacity-40"
-                />
-              </div>
-              <p className="text-muted-foreground">Listening for keywords...</p>
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Footer Info */}
       <div className="mt-4 text-xs text-muted-foreground text-center border-t pt-4">
-        Signs appear automatically when keywords are detected in the transcript
+        {videoEnabled 
+          ? "Live sign language interpretation from the classroom"
+          : "Signs appear automatically when keywords are detected in the transcript"
+        }
       </div>
     </div>
   );

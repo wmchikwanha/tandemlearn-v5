@@ -128,6 +128,7 @@ export type Database = {
           teacher_id: string
           title: string
           updated_at: string | null
+          video_enabled: boolean | null
         }
         Insert: {
           cancelled_message?: string | null
@@ -145,6 +146,7 @@ export type Database = {
           teacher_id: string
           title: string
           updated_at?: string | null
+          video_enabled?: boolean | null
         }
         Update: {
           cancelled_message?: string | null
@@ -162,6 +164,7 @@ export type Database = {
           teacher_id?: string
           title?: string
           updated_at?: string | null
+          video_enabled?: boolean | null
         }
         Relationships: []
       }
@@ -173,6 +176,7 @@ export type Database = {
           session_name: string
           transcription_text: string | null
           updated_at: string | null
+          video_active: boolean | null
         }
         Insert: {
           id?: string
@@ -181,6 +185,7 @@ export type Database = {
           session_name?: string
           transcription_text?: string | null
           updated_at?: string | null
+          video_active?: boolean | null
         }
         Update: {
           id?: string
@@ -189,6 +194,7 @@ export type Database = {
           session_name?: string
           transcription_text?: string | null
           updated_at?: string | null
+          video_active?: boolean | null
         }
         Relationships: []
       }

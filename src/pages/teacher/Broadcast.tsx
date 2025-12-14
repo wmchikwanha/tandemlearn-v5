@@ -20,7 +20,8 @@ import {
   LogOut,
   UserPlus,
   Send,
-  Share2
+  Share2,
+  Video
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
@@ -42,6 +43,7 @@ import { SyncStatusIndicator } from "@/components/SyncStatusIndicator";
 import { useOfflineSync } from "@/hooks/useOfflineSync";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { QuickAssignStudentDialog } from "@/components/lessons/QuickAssignStudentDialog";
+import { SignLanguageVideoPublisher } from "@/components/SignLanguageVideoPublisher";
 
 interface Lesson {
   id: string;
@@ -1017,6 +1019,19 @@ const Broadcast = () => {
                 <UserPlus className="h-4 w-4 mr-2" />
                 Assign Students
               </Button>
+              
+              {/* Sign Language Video Publisher */}
+              <Card className="p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <Video className="h-4 w-4 text-primary" />
+                  <h3 className="font-semibold text-sm">Interpreter Video</h3>
+                </div>
+                <SignLanguageVideoPublisher
+                  lessonId={lesson.id}
+                  sessionName={lesson.session_name}
+                />
+              </Card>
+              
               <SessionParticipantsPanel sessionName={lesson.session_name} />
             </div>
           </div>
