@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import {
   Room,
   RoomEvent,
-  RemoteParticipant,
   RemoteTrackPublication,
   Track,
   ConnectionState,
@@ -10,6 +9,7 @@ import {
 import { Loader2, VideoOff, Wifi, WifiOff, Bug, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface SignLanguageVideoViewerProps {
   lessonId: string;
@@ -32,12 +32,37 @@ export const SignLanguageVideoViewer = ({
   const [trackInfo, setTrackInfo] = useState<string[]>([]);
   const videoRef = useRef<HTMLVideoElement>(null);
 
+  // Helper function to attach track with retry
+  const attachTrackWithRetry = useCallback((track: Track, maxRetries = 5) => {
+    let retryCount = 0;
+    
+    const tryAttach = () => {
+      if (videoRef.current) {
+        console.log("[VideoViewer] Attaching track to video element");
+        track.attach(videoRef.current);
+        setHasVideoTrack(true);
+        return true;
+      } else if (retryCount < maxRetries) {
+        retryCount++;
+        console.log(`[VideoViewer] videoRef not ready, retry ${retryCount}/${maxRetries}`);
+        requestAnimationFrame(tryAttach);
+        return false;
+      } else {
+        console.error("[VideoViewer] Failed to attach track after max retries");
+        return false;
+      }
+    };
+    
+    tryAttach();
+  }, []);
+
   // Update track info for debug overlay
   useEffect(() => {
     if (!room || !showDebug) return;
     
     const updateTrackInfo = () => {
       const info: string[] = [];
+      info.push(`videoRef: ${videoRef.current ? 'YES' : 'NO'}`);
       room.remoteParticipants.forEach((participant) => {
         info.push(`P: ${participant.identity}`);
         participant.trackPublications.forEach((pub) => {
@@ -122,10 +147,9 @@ export const SignLanguageVideoViewer = ({
 
       newRoom.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
         console.log("[VideoViewer] TrackSubscribed event:", track.kind, "from:", participant.identity);
-        if (track.kind === Track.Kind.Video && videoRef.current) {
+        if (track.kind === Track.Kind.Video) {
           console.log("[VideoViewer] Attaching video track from TrackSubscribed event");
-          track.attach(videoRef.current);
-          setHasVideoTrack(true);
+          attachTrackWithRetry(track);
         }
       });
 
@@ -161,10 +185,9 @@ export const SignLanguageVideoViewer = ({
             try {
               publication.setSubscribed(true);
               // If track is already available, attach it
-              if (publication.track && videoRef.current) {
+              if (publication.track) {
                 console.log("[VideoViewer] Attaching existing track from new participant");
-                publication.track.attach(videoRef.current);
-                setHasVideoTrack(true);
+                attachTrackWithRetry(publication.track);
               }
             } catch (e) {
               console.error("[VideoViewer] Failed to subscribe to participant track:", e);
@@ -199,11 +222,10 @@ export const SignLanguageVideoViewer = ({
         participant.trackPublications.forEach((publication) => {
           console.log("[VideoViewer] Publication:", publication.kind, "subscribed:", publication.isSubscribed, "track:", !!publication.track);
           if (publication.kind === Track.Kind.Video) {
-            if (publication.track && videoRef.current) {
+            if (publication.track) {
               // Track exists and is subscribed, attach it
               console.log("[VideoViewer] Attaching existing video track");
-              publication.track.attach(videoRef.current);
-              setHasVideoTrack(true);
+              attachTrackWithRetry(publication.track);
             } else {
               // Force subscription even if isSubscribed might be stale
               console.log("[VideoViewer] Requesting subscription for video track");
@@ -222,7 +244,7 @@ export const SignLanguageVideoViewer = ({
     } finally {
       setIsConnecting(false);
     }
-  }, [lessonId, videoActive, isConnecting, isConnected]);
+  }, [lessonId, videoActive, isConnecting, isConnected, attachTrackWithRetry]);
 
   const disconnectFromRoom = useCallback(async () => {
     if (room) {
@@ -250,15 +272,14 @@ export const SignLanguageVideoViewer = ({
 
     console.log("[VideoViewer] Starting periodic track check");
     const checkInterval = setInterval(() => {
-      console.log("[VideoViewer] Periodic check - participants:", room.remoteParticipants.size);
+      console.log("[VideoViewer] Periodic check - participants:", room.remoteParticipants.size, "videoRef:", !!videoRef.current);
       room.remoteParticipants.forEach((participant) => {
         participant.trackPublications.forEach((publication) => {
           if (publication.kind === Track.Kind.Video) {
             console.log("[VideoViewer] Check - publication track:", !!publication.track, "subscribed:", publication.isSubscribed);
-            if (publication.track && videoRef.current) {
+            if (publication.track) {
               console.log("[VideoViewer] Found unattached video track, attaching now");
-              publication.track.attach(videoRef.current);
-              setHasVideoTrack(true);
+              attachTrackWithRetry(publication.track);
               clearInterval(checkInterval);
             } else if (!publication.isSubscribed) {
               console.log("[VideoViewer] Track not subscribed, requesting subscription");
@@ -277,7 +298,7 @@ export const SignLanguageVideoViewer = ({
       console.log("[VideoViewer] Clearing periodic check interval");
       clearInterval(checkInterval);
     };
-  }, [room, isConnected, hasVideoTrack]);
+  }, [room, isConnected, hasVideoTrack, attachTrackWithRetry]);
 
   // Cleanup on unmount / room change
   useEffect(() => {
@@ -287,66 +308,6 @@ export const SignLanguageVideoViewer = ({
       }
     };
   }, [room]);
-
-  // Not active state
-  if (!videoActive) {
-    return (
-      <div className="flex-1 flex items-center justify-center relative">
-        <DebugToggle />
-        <div className="text-center space-y-4 opacity-50">
-          <div className="w-48 h-48 mx-auto bg-background rounded-lg border-2 border-dashed border-muted-foreground/30 flex items-center justify-center">
-            <VideoOff className="w-16 h-16 text-muted-foreground/40" />
-          </div>
-          <p className="text-muted-foreground">Interpreter video not active</p>
-        </div>
-        <DebugOverlay />
-      </div>
-    );
-  }
-
-  // Connecting state
-  if (isConnecting) {
-    return (
-      <div className="flex-1 flex items-center justify-center relative">
-        <DebugToggle />
-        <div className="text-center space-y-4">
-          <Loader2 className="w-12 h-12 mx-auto animate-spin text-primary" />
-          <p className="text-muted-foreground">Connecting to interpreter...</p>
-        </div>
-        <DebugOverlay />
-      </div>
-    );
-  }
-
-  // Reconnecting state
-  if (connectionState === ConnectionState.Reconnecting) {
-    return (
-      <div className="flex-1 flex items-center justify-center relative">
-        <DebugToggle />
-        <div className="text-center space-y-4">
-          <WifiOff className="w-12 h-12 mx-auto text-amber-500 animate-pulse" />
-          <p className="text-amber-600">Reconnecting...</p>
-        </div>
-        <DebugOverlay />
-      </div>
-    );
-  }
-
-  // Connected but no interpreter connected yet
-  if (isConnected && remoteParticipantCount === 0) {
-    return (
-      <div className="flex-1 flex items-center justify-center relative">
-        <DebugToggle />
-        <div className="text-center space-y-4">
-          <div className="w-48 h-48 mx-auto bg-background rounded-lg border-2 border-dashed border-muted-foreground/30 flex items-center justify-center">
-            <VideoOff className="w-12 h-12 text-muted-foreground/50" />
-          </div>
-          <p className="text-muted-foreground">Interpreter not connected</p>
-        </div>
-        <DebugOverlay />
-      </div>
-    );
-  }
 
   // Retry connection handler
   const handleRetryConnection = async () => {
@@ -358,11 +319,84 @@ export const SignLanguageVideoViewer = ({
     }, 500);
   };
 
-  // Connected but waiting for video track
-  if (isConnected && !hasVideoTrack) {
-    return (
-      <div className="flex-1 flex items-center justify-center relative">
-        <DebugToggle />
+  // Determine which overlay to show
+  const showNotActive = !videoActive;
+  const showConnecting = videoActive && isConnecting;
+  const showReconnecting = videoActive && connectionState === ConnectionState.Reconnecting;
+  const showNoInterpreter = videoActive && isConnected && remoteParticipantCount === 0;
+  const showWaitingForVideo = videoActive && isConnected && remoteParticipantCount > 0 && !hasVideoTrack;
+  const showVideo = videoActive && isConnected && hasVideoTrack;
+
+  return (
+    <div className="flex-1 flex items-center justify-center relative">
+      <DebugToggle />
+      
+      {/* Always render video element - visibility controlled by CSS */}
+      <div className={cn(
+        "relative w-full max-w-md aspect-video bg-black rounded-lg overflow-hidden shadow-lg",
+        showVideo ? "block" : "hidden"
+      )}>
+        <video
+          ref={videoRef}
+          autoPlay
+          playsInline
+          className="w-full h-full object-contain"
+        />
+        {hasVideoTrack && (
+          <div className="absolute top-2 left-2 flex items-center gap-1.5 bg-black/60 text-white text-xs px-2 py-1 rounded">
+            <span className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+            LIVE
+          </div>
+        )}
+      </div>
+
+      {/* Not active state */}
+      {showNotActive && (
+        <div className="text-center space-y-4 opacity-50">
+          <div className="w-48 h-48 mx-auto bg-background rounded-lg border-2 border-dashed border-muted-foreground/30 flex items-center justify-center">
+            <VideoOff className="w-16 h-16 text-muted-foreground/40" />
+          </div>
+          <p className="text-muted-foreground">Interpreter video not active</p>
+        </div>
+      )}
+
+      {/* Connecting state */}
+      {showConnecting && (
+        <div className="text-center space-y-4">
+          <Loader2 className="w-12 h-12 mx-auto animate-spin text-primary" />
+          <p className="text-muted-foreground">Connecting to interpreter...</p>
+        </div>
+      )}
+
+      {/* Reconnecting state */}
+      {showReconnecting && (
+        <div className="text-center space-y-4">
+          <WifiOff className="w-12 h-12 mx-auto text-amber-500 animate-pulse" />
+          <p className="text-amber-600">Reconnecting...</p>
+        </div>
+      )}
+
+      {/* Connected but no interpreter */}
+      {showNoInterpreter && (
+        <div className="text-center space-y-4">
+          <div className="w-48 h-48 mx-auto bg-background rounded-lg border-2 border-dashed border-muted-foreground/30 flex items-center justify-center">
+            <VideoOff className="w-12 h-12 text-muted-foreground/50" />
+          </div>
+          <p className="text-muted-foreground">Interpreter not connected</p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRetryConnection}
+            className="gap-2"
+          >
+            <RefreshCw className="h-4 w-4" />
+            Retry Connection
+          </Button>
+        </div>
+      )}
+
+      {/* Waiting for video track */}
+      {showWaitingForVideo && (
         <div className="text-center space-y-4">
           <div className="w-48 h-48 mx-auto bg-background rounded-lg border-2 border-primary/20 flex items-center justify-center">
             <Loader2 className="w-12 h-12 animate-spin text-primary/50" />
@@ -378,30 +412,9 @@ export const SignLanguageVideoViewer = ({
             Retry Connection
           </Button>
         </div>
-        <DebugOverlay />
-      </div>
-    );
-  }
+      )}
 
-  // Video display
-  return (
-    <div className="flex-1 flex items-center justify-center relative">
-      <DebugToggle />
-      <div className="relative w-full max-w-md aspect-video bg-black rounded-lg overflow-hidden shadow-lg">
-        <video
-          ref={videoRef}
-          autoPlay
-          playsInline
-          className="w-full h-full object-contain"
-        />
-        {hasVideoTrack && (
-          <div className="absolute top-2 left-2 flex items-center gap-1.5 bg-black/60 text-white text-xs px-2 py-1 rounded">
-            <span className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
-            LIVE
-          </div>
-        )}
-        <DebugOverlay />
-      </div>
+      <DebugOverlay />
     </div>
   );
 };
