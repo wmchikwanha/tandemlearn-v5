@@ -100,7 +100,7 @@ export const SignLanguagePanel = ({
       </div>
 
       {/* Content Area */}
-      {videoEnabled && lessonId ? (
+      {(videoEnabled || videoActive) && lessonId ? (
         <SignLanguageVideoViewer lessonId={lessonId} videoActive={videoActive} />
       ) : (
         <div className="flex-1 flex items-center justify-center">
