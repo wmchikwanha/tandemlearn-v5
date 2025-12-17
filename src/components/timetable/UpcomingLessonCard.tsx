@@ -56,14 +56,17 @@ export const UpcomingLessonCard = ({ lessons, isLessonLive, onJoinSession }: Upc
         // Calculate days until lesson
         let daysDiff = lessonDay - currentDay;
         if (daysDiff < 0) daysDiff += 7;
-        if (daysDiff === 0 && lessonTime < currentTime - 10) {
-          daysDiff = 7; // Next week if already passed
+
+        // If it's today, only roll to next week if the lesson is fully over
+        if (daysDiff === 0 && currentTime > endTime + 10) {
+          daysDiff = 7;
         }
 
         const totalMinutesDiff = daysDiff * 24 * 60 + (lessonTime - currentTime);
 
-        // Check if lesson is happening now (within 10 min after start, before end)
-        if (daysDiff === 0 && currentTime >= lessonTime - 5 && currentTime <= endTime + 10) {
+        // Prefer a lesson happening now (from 5 min before start until 10 min after end)
+        const isHappeningNow = daysDiff === 0 && currentTime >= lessonTime - 5 && currentTime <= endTime + 10;
+        if (isHappeningNow) {
           if (!upcoming || totalMinutesDiff < minDiff) {
             upcoming = lesson;
             minDiff = totalMinutesDiff;

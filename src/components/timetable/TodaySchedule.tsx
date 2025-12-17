@@ -42,24 +42,27 @@ export const TodaySchedule = ({ lessons, isLessonLive, onJoinSession }: TodaySch
   };
 
   const getLessonStatus = (lesson: Lesson) => {
-    // Check actual database live status first
+    // If teacher marked it live in the database, that takes priority
     if (isLessonLive && isLessonLive(lesson.session_name)) {
-      return { status: "live", label: "Live Now", color: "bg-green-500 animate-pulse", isLive: true };
+      return { status: "live", label: "Live Now", color: "bg-green-500 animate-pulse", isJoinable: true };
     }
 
     const [startHour, startMinute] = lesson.start_time.split(':').map(Number);
     const startTime = startHour * 60 + startMinute;
-    
+
     const [endHour, endMinute] = lesson.end_time.split(':').map(Number);
     const endTime = endHour * 60 + endMinute;
 
     if (currentTime < startTime - 5) {
-      return { status: "upcoming", label: "Upcoming", color: "bg-blue-500", isLive: false };
-    } else if (currentTime >= startTime - 5 && currentTime <= endTime) {
-      return { status: "live", label: "Live Now", color: "bg-green-500 animate-pulse", isLive: false };
-    } else {
-      return { status: "ended", label: "Ended", color: "bg-gray-500", isLive: false };
+      return { status: "upcoming", label: "Upcoming", color: "bg-blue-500", isJoinable: false };
     }
+
+    // Allow joining during the scheduled live window as well
+    if (currentTime >= startTime - 5 && currentTime <= endTime) {
+      return { status: "live", label: "Live Now", color: "bg-green-500 animate-pulse", isJoinable: true };
+    }
+
+    return { status: "ended", label: "Ended", color: "bg-gray-500", isJoinable: false };
   };
 
   if (todayLessons.length === 0) {
@@ -110,12 +113,12 @@ export const TodaySchedule = ({ lessons, isLessonLive, onJoinSession }: TodaySch
 
                 {/* Lesson card */}
                 <div 
-                  className={`bg-muted/50 rounded-lg p-3 space-y-2 ${lessonStatus.isLive ? 'cursor-pointer hover:bg-muted/70 border border-green-500/50' : ''}`}
-                  onClick={() => lessonStatus.isLive && onJoinSession && onJoinSession(lesson.session_name)}
+                  className={`bg-muted/50 rounded-lg p-3 space-y-2 ${lessonStatus.isJoinable ? 'cursor-pointer hover:bg-muted/70 border border-green-500/50' : ''}`}
+                  onClick={() => lessonStatus.isJoinable && onJoinSession && onJoinSession(lesson.session_name)}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <h4 className="font-medium text-sm line-clamp-2">{lesson.title}</h4>
-                    <Badge variant={lessonStatus.isLive ? "default" : "outline"} className={`text-xs shrink-0 ${lessonStatus.isLive ? 'bg-green-500' : ''}`}>
+                    <Badge variant={lessonStatus.isJoinable ? "default" : "outline"} className={`text-xs shrink-0 ${lessonStatus.isJoinable ? 'bg-green-500' : ''}`}>
                       {lessonStatus.label}
                     </Badge>
                   </div>
@@ -127,9 +130,9 @@ export const TodaySchedule = ({ lessons, isLessonLive, onJoinSession }: TodaySch
                     <span>{formatTime(lesson.end_time)}</span>
                   </div>
                   
-                  {lessonStatus.isLive && (
-                    <p className="text-xs text-green-600 font-medium">Click to join</p>
-                  )}
+                   {lessonStatus.isJoinable && (
+                     <p className="text-xs text-green-600 font-medium">Click to join</p>
+                   )}
                 </div>
               </div>
             );
