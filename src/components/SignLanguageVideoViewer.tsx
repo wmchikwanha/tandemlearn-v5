@@ -60,6 +60,7 @@ export const SignLanguageVideoViewer = ({
       });
 
       newRoom.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
+        console.log("Track subscribed:", track.kind);
         if (track.kind === Track.Kind.Video && videoRef.current) {
           track.attach(videoRef.current);
           setHasVideoTrack(true);
@@ -73,14 +74,20 @@ export const SignLanguageVideoViewer = ({
         }
       });
 
+      newRoom.on(RoomEvent.TrackPublished, (publication, participant) => {
+        // When a track is published, subscribe to it
+        console.log("Track published:", publication.kind, "subscribed:", publication.isSubscribed);
+        if (publication.kind === Track.Kind.Video && !publication.isSubscribed) {
+          publication.setSubscribed(true);
+        }
+      });
+
       newRoom.on(RoomEvent.ParticipantConnected, (participant) => {
-        // Subscribe to existing tracks
+        console.log("Participant connected:", participant.identity);
+        // Subscribe to all video tracks from the new participant
         participant.trackPublications.forEach((publication) => {
-          if (publication.track && publication.track.kind === Track.Kind.Video) {
-            if (videoRef.current) {
-              publication.track.attach(videoRef.current);
-              setHasVideoTrack(true);
-            }
+          if (publication.kind === Track.Kind.Video && !publication.isSubscribed) {
+            publication.setSubscribed(true);
           }
         });
       });
@@ -92,14 +99,21 @@ export const SignLanguageVideoViewer = ({
 
       await newRoom.connect(url, token);
       setRoom(newRoom);
+      console.log("Connected to room, remote participants:", newRoom.remoteParticipants.size);
 
-      // Check for existing video tracks from remote participants
+      // Subscribe to existing video tracks from remote participants
       newRoom.remoteParticipants.forEach((participant) => {
+        console.log("Checking participant:", participant.identity, "tracks:", participant.trackPublications.size);
         participant.trackPublications.forEach((publication) => {
-          if (publication.track && publication.track.kind === Track.Kind.Video) {
-            if (videoRef.current) {
+          console.log("Publication:", publication.kind, "subscribed:", publication.isSubscribed, "track:", !!publication.track);
+          if (publication.kind === Track.Kind.Video) {
+            if (publication.track && videoRef.current) {
+              // Track already subscribed, attach it
               publication.track.attach(videoRef.current);
               setHasVideoTrack(true);
+            } else if (!publication.isSubscribed) {
+              // Not subscribed yet, request subscription
+              publication.setSubscribed(true);
             }
           }
         });
