@@ -687,13 +687,15 @@ const LiveSession = () => {
           <div className="space-y-4">
             {/* Sign Language Panel */}
             {showSignLanguage && (
-              <SignLanguagePanel 
-                currentSign={currentSign} 
-                isVisible={showSignLanguage}
-                videoEnabled={videoEnabled}
-                videoActive={videoActive}
-                lessonId={lesson?.id}
-              />
+              <Card className="overflow-hidden">
+                <SignLanguagePanel 
+                  currentSign={currentSign} 
+                  isVisible={showSignLanguage}
+                  videoEnabled={videoEnabled}
+                  videoActive={videoActive}
+                  lessonId={lesson?.id}
+                />
+              </Card>
             )}
 
             {/* Notifications */}
