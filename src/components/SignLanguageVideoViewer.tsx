@@ -33,6 +33,7 @@ export const SignLanguageVideoViewer = ({
     if (!videoActive || isConnecting || isConnected) return;
 
     setIsConnecting(true);
+    console.log("[VideoViewer] Starting connection for lesson:", lessonId);
 
     try {
       const { data: sessionData } = await supabase.auth.getSession();
@@ -49,26 +50,31 @@ export const SignLanguageVideoViewer = ({
       }
 
       const { token, url } = response.data;
+      console.log("[VideoViewer] Got token, connecting to:", url);
 
+      // Create room
       const newRoom = new Room({
         adaptiveStream: true,
         dynacast: true,
       });
 
       newRoom.on(RoomEvent.ConnectionStateChanged, (state) => {
+        console.log("[VideoViewer] Connection state changed:", state);
         setConnectionState(state);
         setIsConnected(state === ConnectionState.Connected);
       });
 
       newRoom.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
-        console.log("Track subscribed:", track.kind);
+        console.log("[VideoViewer] TrackSubscribed event:", track.kind, "from:", participant.identity);
         if (track.kind === Track.Kind.Video && videoRef.current) {
+          console.log("[VideoViewer] Attaching video track from TrackSubscribed event");
           track.attach(videoRef.current);
           setHasVideoTrack(true);
         }
       });
 
       newRoom.on(RoomEvent.TrackUnsubscribed, (track) => {
+        console.log("[VideoViewer] TrackUnsubscribed:", track.kind);
         if (track.kind === Track.Kind.Video) {
           track.detach();
           setHasVideoTrack(false);
@@ -76,65 +82,87 @@ export const SignLanguageVideoViewer = ({
       });
 
       newRoom.on(RoomEvent.TrackPublished, (publication, participant) => {
-        // When a track is published, subscribe to it
-        console.log("Track published:", publication.kind, "subscribed:", publication.isSubscribed);
-        if (publication.kind === Track.Kind.Video && !publication.isSubscribed) {
-          publication.setSubscribed(true);
+        console.log("[VideoViewer] TrackPublished:", publication.kind, "from:", participant.identity, "isSubscribed:", publication.isSubscribed);
+        // When a track is published, ensure we're subscribed to it
+        if (publication.kind === Track.Kind.Video) {
+          try {
+            publication.setSubscribed(true);
+            console.log("[VideoViewer] Requested subscription to published video track");
+          } catch (e) {
+            console.error("[VideoViewer] Failed to subscribe to published track:", e);
+          }
         }
       });
 
       newRoom.on(RoomEvent.ParticipantConnected, (participant) => {
-        console.log("Participant connected:", participant.identity);
+        console.log("[VideoViewer] ParticipantConnected:", participant.identity, "tracks:", participant.trackPublications.size);
         setRemoteParticipantCount(newRoom.remoteParticipants.size);
 
         // Subscribe to all video tracks from the new participant
         participant.trackPublications.forEach((publication) => {
-          if (publication.kind === Track.Kind.Video && !publication.isSubscribed) {
+          console.log("[VideoViewer] Participant track:", publication.kind, "subscribed:", publication.isSubscribed, "hasTrack:", !!publication.track);
+          if (publication.kind === Track.Kind.Video) {
             try {
               publication.setSubscribed(true);
+              // If track is already available, attach it
+              if (publication.track && videoRef.current) {
+                console.log("[VideoViewer] Attaching existing track from new participant");
+                publication.track.attach(videoRef.current);
+                setHasVideoTrack(true);
+              }
             } catch (e) {
-              console.error("Failed to subscribe to published video track:", e);
+              console.error("[VideoViewer] Failed to subscribe to participant track:", e);
             }
           }
         });
       });
 
       newRoom.on(RoomEvent.ParticipantDisconnected, (participant) => {
-        console.log("Participant disconnected:", participant.identity);
+        console.log("[VideoViewer] ParticipantDisconnected:", participant.identity);
         setRemoteParticipantCount(newRoom.remoteParticipants.size);
       });
 
       newRoom.on(RoomEvent.Disconnected, () => {
+        console.log("[VideoViewer] Disconnected from room");
         setIsConnected(false);
         setHasVideoTrack(false);
         setRemoteParticipantCount(0);
       });
 
-      await newRoom.connect(url, token);
+      await newRoom.connect(url, token, { autoSubscribe: true });
       setRoom(newRoom);
       setRemoteParticipantCount(newRoom.remoteParticipants.size);
-      console.log("Connected to room, remote participants:", newRoom.remoteParticipants.size);
+      console.log("[VideoViewer] Connected! Remote participants:", newRoom.remoteParticipants.size);
 
-      // Subscribe to existing video tracks from remote participants
+      // Wait a moment for room state to sync, then check for existing tracks
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
+      console.log("[VideoViewer] Checking for existing tracks after delay...");
       newRoom.remoteParticipants.forEach((participant) => {
-        console.log("Checking participant:", participant.identity, "tracks:", participant.trackPublications.size);
+        console.log("[VideoViewer] Participant:", participant.identity, "publications:", participant.trackPublications.size);
         participant.trackPublications.forEach((publication) => {
-          console.log("Publication:", publication.kind, "subscribed:", publication.isSubscribed, "track:", !!publication.track);
+          console.log("[VideoViewer] Publication:", publication.kind, "subscribed:", publication.isSubscribed, "track:", !!publication.track);
           if (publication.kind === Track.Kind.Video) {
             if (publication.track && videoRef.current) {
-              // Track already subscribed, attach it
+              // Track exists and is subscribed, attach it
+              console.log("[VideoViewer] Attaching existing video track");
               publication.track.attach(videoRef.current);
               setHasVideoTrack(true);
-            } else if (!publication.isSubscribed) {
-              // Not subscribed yet, request subscription
-              publication.setSubscribed(true);
+            } else {
+              // Force subscription even if isSubscribed might be stale
+              console.log("[VideoViewer] Requesting subscription for video track");
+              try {
+                publication.setSubscribed(true);
+              } catch (e) {
+                console.error("[VideoViewer] Failed to request subscription:", e);
+              }
             }
           }
         });
       });
 
     } catch (error) {
-      console.error("Error connecting to video room:", error);
+      console.error("[VideoViewer] Error connecting:", error);
     } finally {
       setIsConnecting(false);
     }
@@ -142,10 +170,12 @@ export const SignLanguageVideoViewer = ({
 
   const disconnectFromRoom = useCallback(async () => {
     if (room) {
+      console.log("[VideoViewer] Disconnecting from room");
       await room.disconnect();
       setRoom(null);
       setIsConnected(false);
       setHasVideoTrack(false);
+      setRemoteParticipantCount(0);
     }
   }, [room]);
 
@@ -157,6 +187,41 @@ export const SignLanguageVideoViewer = ({
       disconnectFromRoom();
     }
   }, [videoActive, isConnected, isConnecting, connectToRoom, disconnectFromRoom]);
+
+  // Periodic check for unattached video tracks (safety net)
+  useEffect(() => {
+    if (!room || !isConnected || hasVideoTrack) return;
+
+    console.log("[VideoViewer] Starting periodic track check");
+    const checkInterval = setInterval(() => {
+      console.log("[VideoViewer] Periodic check - participants:", room.remoteParticipants.size);
+      room.remoteParticipants.forEach((participant) => {
+        participant.trackPublications.forEach((publication) => {
+          if (publication.kind === Track.Kind.Video) {
+            console.log("[VideoViewer] Check - publication track:", !!publication.track, "subscribed:", publication.isSubscribed);
+            if (publication.track && videoRef.current) {
+              console.log("[VideoViewer] Found unattached video track, attaching now");
+              publication.track.attach(videoRef.current);
+              setHasVideoTrack(true);
+              clearInterval(checkInterval);
+            } else if (!publication.isSubscribed) {
+              console.log("[VideoViewer] Track not subscribed, requesting subscription");
+              try {
+                publication.setSubscribed(true);
+              } catch (e) {
+                console.error("[VideoViewer] Failed to subscribe:", e);
+              }
+            }
+          }
+        });
+      });
+    }, 1000);
+
+    return () => {
+      console.log("[VideoViewer] Clearing periodic check interval");
+      clearInterval(checkInterval);
+    };
+  }, [room, isConnected, hasVideoTrack]);
 
   // Cleanup on unmount / room change
   useEffect(() => {
