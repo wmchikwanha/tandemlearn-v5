@@ -53,9 +53,9 @@ export const SignLanguagePanel = ({
   return (
     <div className="w-full lg:w-[40%] border-l border-border bg-muted/30 p-4 lg:p-6 flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
-          <h3 className="text-lg font-semibold text-foreground">Sign Language</h3>
+          <h3 className="text-sm font-semibold text-foreground">Sign Language</h3>
           {videoEnabled ? (
             <Badge variant="secondary" className="bg-green-500/10 text-green-600 border-green-500/20">
               Live Video
@@ -99,9 +99,11 @@ export const SignLanguagePanel = ({
         </Dialog>
       </div>
 
-      {/* Content Area */}
+      {/* Content Area - Full height for video */}
       {(videoEnabled || videoActive) && lessonId ? (
-        <SignLanguageVideoViewer lessonId={lessonId} videoActive={videoActive} />
+        <div className="flex-1 min-h-0">
+          <SignLanguageVideoViewer lessonId={lessonId} videoActive={videoActive} />
+        </div>
       ) : (
         <div className="flex-1 flex items-center justify-center">
           <div className={`transition-all duration-300 ${fadeIn ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}>
@@ -137,14 +139,6 @@ export const SignLanguagePanel = ({
           </div>
         </div>
       )}
-
-      {/* Footer Info */}
-      <div className="mt-4 text-xs text-muted-foreground text-center border-t pt-4">
-        {videoEnabled 
-          ? "Live sign language interpretation from the classroom"
-          : "Signs appear automatically when keywords are detected in the transcript"
-        }
-      </div>
     </div>
   );
 };

@@ -328,12 +328,12 @@ export const SignLanguageVideoViewer = ({
   const showVideo = videoActive && isConnected && hasVideoTrack;
 
   return (
-    <div className="flex-1 flex items-center justify-center relative">
+    <div className="h-full w-full flex items-center justify-center relative">
       <DebugToggle />
       
       {/* Always render video element - visibility controlled by CSS */}
       <div className={cn(
-        "relative w-full max-w-md aspect-video bg-black rounded-lg overflow-hidden shadow-lg",
+        "relative w-full h-full bg-black rounded-lg overflow-hidden shadow-lg",
         showVideo ? "block" : "hidden"
       )}>
         <video
@@ -352,64 +352,58 @@ export const SignLanguageVideoViewer = ({
 
       {/* Not active state */}
       {showNotActive && (
-        <div className="text-center space-y-4 opacity-50">
-          <div className="w-48 h-48 mx-auto bg-background rounded-lg border-2 border-dashed border-muted-foreground/30 flex items-center justify-center">
-            <VideoOff className="w-16 h-16 text-muted-foreground/40" />
-          </div>
-          <p className="text-muted-foreground">Interpreter video not active</p>
+        <div className="text-center space-y-3">
+          <VideoOff className="w-10 h-10 mx-auto text-muted-foreground/40" />
+          <p className="text-sm text-muted-foreground">Video not active</p>
         </div>
       )}
 
       {/* Connecting state */}
       {showConnecting && (
-        <div className="text-center space-y-4">
-          <Loader2 className="w-12 h-12 mx-auto animate-spin text-primary" />
-          <p className="text-muted-foreground">Connecting to interpreter...</p>
+        <div className="text-center space-y-2">
+          <Loader2 className="w-8 h-8 mx-auto animate-spin text-primary" />
+          <p className="text-sm text-muted-foreground">Connecting...</p>
         </div>
       )}
 
       {/* Reconnecting state */}
       {showReconnecting && (
-        <div className="text-center space-y-4">
-          <WifiOff className="w-12 h-12 mx-auto text-amber-500 animate-pulse" />
-          <p className="text-amber-600">Reconnecting...</p>
+        <div className="text-center space-y-2">
+          <WifiOff className="w-8 h-8 mx-auto text-amber-500 animate-pulse" />
+          <p className="text-sm text-amber-600">Reconnecting...</p>
         </div>
       )}
 
       {/* Connected but no interpreter */}
       {showNoInterpreter && (
-        <div className="text-center space-y-4">
-          <div className="w-48 h-48 mx-auto bg-background rounded-lg border-2 border-dashed border-muted-foreground/30 flex items-center justify-center">
-            <VideoOff className="w-12 h-12 text-muted-foreground/50" />
-          </div>
-          <p className="text-muted-foreground">Interpreter not connected</p>
+        <div className="text-center space-y-3">
+          <VideoOff className="w-10 h-10 mx-auto text-muted-foreground/50" />
+          <p className="text-sm text-muted-foreground">Interpreter offline</p>
           <Button
             variant="outline"
             size="sm"
             onClick={handleRetryConnection}
-            className="gap-2"
+            className="gap-2 h-8 text-xs"
           >
-            <RefreshCw className="h-4 w-4" />
-            Retry Connection
+            <RefreshCw className="h-3 w-3" />
+            Retry
           </Button>
         </div>
       )}
 
       {/* Waiting for video track */}
       {showWaitingForVideo && (
-        <div className="text-center space-y-4">
-          <div className="w-48 h-48 mx-auto bg-background rounded-lg border-2 border-primary/20 flex items-center justify-center">
-            <Loader2 className="w-12 h-12 animate-spin text-primary/50" />
-          </div>
-          <p className="text-muted-foreground">Waiting for interpreter video...</p>
+        <div className="text-center space-y-3">
+          <Loader2 className="w-8 h-8 mx-auto animate-spin text-primary/50" />
+          <p className="text-sm text-muted-foreground">Waiting for video...</p>
           <Button
             variant="outline"
             size="sm"
             onClick={handleRetryConnection}
-            className="gap-2"
+            className="gap-2 h-8 text-xs"
           >
-            <RefreshCw className="h-4 w-4" />
-            Retry Connection
+            <RefreshCw className="h-3 w-3" />
+            Retry
           </Button>
         </div>
       )}
