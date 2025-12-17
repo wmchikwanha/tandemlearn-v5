@@ -51,7 +51,7 @@ export const SignLanguagePanel = ({
   if (!isVisible) return null;
 
   return (
-    <div className="w-full lg:w-[40%] border-l border-border bg-muted/30 p-4 lg:p-6 flex flex-col">
+    <div className="w-full h-[50vh] lg:h-[60vh] border border-border rounded-lg bg-muted/30 p-3 flex flex-col">
       {/* Header */}
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
