@@ -7,7 +7,7 @@ import {
   Track,
   ConnectionState,
 } from "livekit-client";
-import { Loader2, VideoOff, Wifi, WifiOff, Bug } from "lucide-react";
+import { Loader2, VideoOff, Wifi, WifiOff, Bug, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 
@@ -348,6 +348,16 @@ export const SignLanguageVideoViewer = ({
     );
   }
 
+  // Retry connection handler
+  const handleRetryConnection = async () => {
+    console.log("[VideoViewer] Manual retry requested");
+    await disconnectFromRoom();
+    // Small delay before reconnecting
+    setTimeout(() => {
+      connectToRoom();
+    }, 500);
+  };
+
   // Connected but waiting for video track
   if (isConnected && !hasVideoTrack) {
     return (
@@ -358,6 +368,15 @@ export const SignLanguageVideoViewer = ({
             <Loader2 className="w-12 h-12 animate-spin text-primary/50" />
           </div>
           <p className="text-muted-foreground">Waiting for interpreter video...</p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRetryConnection}
+            className="gap-2"
+          >
+            <RefreshCw className="h-4 w-4" />
+            Retry Connection
+          </Button>
         </div>
         <DebugOverlay />
       </div>
