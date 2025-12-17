@@ -6,7 +6,7 @@ import {
   Track,
   ConnectionState,
 } from "livekit-client";
-import { Loader2, VideoOff, Wifi, WifiOff, Bug, RefreshCw } from "lucide-react";
+import { Loader2, VideoOff, Wifi, WifiOff, Bug, RefreshCw, Maximize2, Minimize2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -30,7 +30,36 @@ export const SignLanguageVideoViewer = ({
   );
   const [showDebug, setShowDebug] = useState(false);
   const [trackInfo, setTrackInfo] = useState<string[]>([]);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // Fullscreen toggle handler
+  const toggleFullscreen = useCallback(async () => {
+    if (!containerRef.current) return;
+
+    try {
+      if (!document.fullscreenElement) {
+        await containerRef.current.requestFullscreen();
+        setIsFullscreen(true);
+      } else {
+        await document.exitFullscreen();
+        setIsFullscreen(false);
+      }
+    } catch (error) {
+      console.error("[VideoViewer] Fullscreen error:", error);
+    }
+  }, []);
+
+  // Listen for fullscreen changes (e.g., user presses Escape)
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  }, []);
 
   // Helper function to attach track with retry
   const attachTrackWithRetry = useCallback((track: Track, maxRetries = 5) => {
@@ -328,13 +357,20 @@ export const SignLanguageVideoViewer = ({
   const showVideo = videoActive && isConnected && hasVideoTrack;
 
   return (
-    <div className="h-full w-full flex items-center justify-center relative">
+    <div 
+      ref={containerRef}
+      className={cn(
+        "h-full w-full flex items-center justify-center relative",
+        isFullscreen && "bg-black"
+      )}
+    >
       <DebugToggle />
       
       {/* Always render video element - visibility controlled by CSS */}
       <div className={cn(
         "relative w-full h-full bg-black rounded-lg overflow-hidden shadow-lg",
-        showVideo ? "block" : "hidden"
+        showVideo ? "block" : "hidden",
+        isFullscreen && "rounded-none"
       )}>
         <video
           ref={videoRef}
@@ -343,10 +379,26 @@ export const SignLanguageVideoViewer = ({
           className="w-full h-full object-contain"
         />
         {hasVideoTrack && (
-          <div className="absolute top-2 left-2 flex items-center gap-1.5 bg-black/60 text-white text-xs px-2 py-1 rounded">
-            <span className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
-            LIVE
-          </div>
+          <>
+            <div className="absolute top-2 left-2 flex items-center gap-1.5 bg-black/60 text-white text-xs px-2 py-1 rounded">
+              <span className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+              LIVE
+            </div>
+            {/* Fullscreen button */}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute bottom-2 right-2 h-8 w-8 bg-black/60 hover:bg-black/80 text-white"
+              onClick={toggleFullscreen}
+              title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-4 w-4" />
+              ) : (
+                <Maximize2 className="h-4 w-4" />
+              )}
+            </Button>
+          </>
         )}
       </div>
 
