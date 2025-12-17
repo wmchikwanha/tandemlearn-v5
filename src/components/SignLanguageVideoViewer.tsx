@@ -23,6 +23,7 @@ export const SignLanguageVideoViewer = ({
   const [isConnecting, setIsConnecting] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
   const [hasVideoTrack, setHasVideoTrack] = useState(false);
+  const [remoteParticipantCount, setRemoteParticipantCount] = useState(0);
   const [connectionState, setConnectionState] = useState<ConnectionState>(
     ConnectionState.Disconnected
   );
@@ -84,21 +85,34 @@ export const SignLanguageVideoViewer = ({
 
       newRoom.on(RoomEvent.ParticipantConnected, (participant) => {
         console.log("Participant connected:", participant.identity);
+        setRemoteParticipantCount(newRoom.remoteParticipants.size);
+
         // Subscribe to all video tracks from the new participant
         participant.trackPublications.forEach((publication) => {
           if (publication.kind === Track.Kind.Video && !publication.isSubscribed) {
-            publication.setSubscribed(true);
+            try {
+              publication.setSubscribed(true);
+            } catch (e) {
+              console.error("Failed to subscribe to published video track:", e);
+            }
           }
         });
+      });
+
+      newRoom.on(RoomEvent.ParticipantDisconnected, (participant) => {
+        console.log("Participant disconnected:", participant.identity);
+        setRemoteParticipantCount(newRoom.remoteParticipants.size);
       });
 
       newRoom.on(RoomEvent.Disconnected, () => {
         setIsConnected(false);
         setHasVideoTrack(false);
+        setRemoteParticipantCount(0);
       });
 
       await newRoom.connect(url, token);
       setRoom(newRoom);
+      setRemoteParticipantCount(newRoom.remoteParticipants.size);
       console.log("Connected to room, remote participants:", newRoom.remoteParticipants.size);
 
       // Subscribe to existing video tracks from remote participants
@@ -144,14 +158,14 @@ export const SignLanguageVideoViewer = ({
     }
   }, [videoActive, isConnected, isConnecting, connectToRoom, disconnectFromRoom]);
 
-  // Cleanup on unmount
+  // Cleanup on unmount / room change
   useEffect(() => {
     return () => {
       if (room) {
         room.disconnect();
       }
     };
-  }, []);
+  }, [room]);
 
   // Not active state
   if (!videoActive) {
@@ -186,6 +200,20 @@ export const SignLanguageVideoViewer = ({
         <div className="text-center space-y-4">
           <WifiOff className="w-12 h-12 mx-auto text-amber-500 animate-pulse" />
           <p className="text-amber-600">Reconnecting...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Connected but no interpreter connected yet
+  if (isConnected && remoteParticipantCount === 0) {
+    return (
+      <div className="flex-1 flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <div className="w-48 h-48 mx-auto bg-background rounded-lg border-2 border-dashed border-muted-foreground/30 flex items-center justify-center">
+            <VideoOff className="w-12 h-12 text-muted-foreground/50" />
+          </div>
+          <p className="text-muted-foreground">Interpreter not connected</p>
         </div>
       </div>
     );
