@@ -7,8 +7,9 @@ import {
   Track,
   ConnectionState,
 } from "livekit-client";
-import { Loader2, VideoOff, Wifi, WifiOff } from "lucide-react";
+import { Loader2, VideoOff, Wifi, WifiOff, Bug } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
 
 interface SignLanguageVideoViewerProps {
   lessonId: string;
@@ -27,7 +28,62 @@ export const SignLanguageVideoViewer = ({
   const [connectionState, setConnectionState] = useState<ConnectionState>(
     ConnectionState.Disconnected
   );
+  const [showDebug, setShowDebug] = useState(false);
+  const [trackInfo, setTrackInfo] = useState<string[]>([]);
   const videoRef = useRef<HTMLVideoElement>(null);
+
+  // Update track info for debug overlay
+  useEffect(() => {
+    if (!room || !showDebug) return;
+    
+    const updateTrackInfo = () => {
+      const info: string[] = [];
+      room.remoteParticipants.forEach((participant) => {
+        info.push(`P: ${participant.identity}`);
+        participant.trackPublications.forEach((pub) => {
+          info.push(`  ${pub.kind}: sub=${pub.isSubscribed}, trk=${!!pub.track}`);
+        });
+      });
+      setTrackInfo(info);
+    };
+    
+    updateTrackInfo();
+    const interval = setInterval(updateTrackInfo, 1000);
+    return () => clearInterval(interval);
+  }, [room, showDebug]);
+
+  // Debug overlay component
+  const DebugOverlay = () => {
+    if (!showDebug) return null;
+    
+    return (
+      <div className="absolute bottom-2 left-2 right-2 bg-black/80 text-green-400 text-[10px] font-mono p-2 rounded max-h-32 overflow-auto z-10">
+        <div>Room: {connectionState}</div>
+        <div>Connected: {isConnected ? "YES" : "NO"}</div>
+        <div>Participants: {remoteParticipantCount}</div>
+        <div>Video Track: {hasVideoTrack ? "YES" : "NO"}</div>
+        <div>Lesson: {lessonId.slice(0, 8)}...</div>
+        {trackInfo.length > 0 && (
+          <div className="mt-1 border-t border-green-400/30 pt-1">
+            {trackInfo.map((line, i) => (
+              <div key={i}>{line}</div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const DebugToggle = () => (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="absolute top-2 right-2 h-6 w-6 bg-black/40 hover:bg-black/60 z-20"
+      onClick={() => setShowDebug(!showDebug)}
+    >
+      <Bug className="h-3 w-3 text-white/70" />
+    </Button>
+  );
 
   const connectToRoom = useCallback(async () => {
     if (!videoActive || isConnecting || isConnected) return;
@@ -235,13 +291,15 @@ export const SignLanguageVideoViewer = ({
   // Not active state
   if (!videoActive) {
     return (
-      <div className="flex-1 flex items-center justify-center">
+      <div className="flex-1 flex items-center justify-center relative">
+        <DebugToggle />
         <div className="text-center space-y-4 opacity-50">
           <div className="w-48 h-48 mx-auto bg-background rounded-lg border-2 border-dashed border-muted-foreground/30 flex items-center justify-center">
             <VideoOff className="w-16 h-16 text-muted-foreground/40" />
           </div>
           <p className="text-muted-foreground">Interpreter video not active</p>
         </div>
+        <DebugOverlay />
       </div>
     );
   }
@@ -249,11 +307,13 @@ export const SignLanguageVideoViewer = ({
   // Connecting state
   if (isConnecting) {
     return (
-      <div className="flex-1 flex items-center justify-center">
+      <div className="flex-1 flex items-center justify-center relative">
+        <DebugToggle />
         <div className="text-center space-y-4">
           <Loader2 className="w-12 h-12 mx-auto animate-spin text-primary" />
           <p className="text-muted-foreground">Connecting to interpreter...</p>
         </div>
+        <DebugOverlay />
       </div>
     );
   }
@@ -261,11 +321,13 @@ export const SignLanguageVideoViewer = ({
   // Reconnecting state
   if (connectionState === ConnectionState.Reconnecting) {
     return (
-      <div className="flex-1 flex items-center justify-center">
+      <div className="flex-1 flex items-center justify-center relative">
+        <DebugToggle />
         <div className="text-center space-y-4">
           <WifiOff className="w-12 h-12 mx-auto text-amber-500 animate-pulse" />
           <p className="text-amber-600">Reconnecting...</p>
         </div>
+        <DebugOverlay />
       </div>
     );
   }
@@ -273,13 +335,15 @@ export const SignLanguageVideoViewer = ({
   // Connected but no interpreter connected yet
   if (isConnected && remoteParticipantCount === 0) {
     return (
-      <div className="flex-1 flex items-center justify-center">
+      <div className="flex-1 flex items-center justify-center relative">
+        <DebugToggle />
         <div className="text-center space-y-4">
           <div className="w-48 h-48 mx-auto bg-background rounded-lg border-2 border-dashed border-muted-foreground/30 flex items-center justify-center">
             <VideoOff className="w-12 h-12 text-muted-foreground/50" />
           </div>
           <p className="text-muted-foreground">Interpreter not connected</p>
         </div>
+        <DebugOverlay />
       </div>
     );
   }
@@ -287,20 +351,23 @@ export const SignLanguageVideoViewer = ({
   // Connected but waiting for video track
   if (isConnected && !hasVideoTrack) {
     return (
-      <div className="flex-1 flex items-center justify-center">
+      <div className="flex-1 flex items-center justify-center relative">
+        <DebugToggle />
         <div className="text-center space-y-4">
           <div className="w-48 h-48 mx-auto bg-background rounded-lg border-2 border-primary/20 flex items-center justify-center">
             <Loader2 className="w-12 h-12 animate-spin text-primary/50" />
           </div>
           <p className="text-muted-foreground">Waiting for interpreter video...</p>
         </div>
+        <DebugOverlay />
       </div>
     );
   }
 
   // Video display
   return (
-    <div className="flex-1 flex items-center justify-center">
+    <div className="flex-1 flex items-center justify-center relative">
+      <DebugToggle />
       <div className="relative w-full max-w-md aspect-video bg-black rounded-lg overflow-hidden shadow-lg">
         <video
           ref={videoRef}
@@ -314,6 +381,7 @@ export const SignLanguageVideoViewer = ({
             LIVE
           </div>
         )}
+        <DebugOverlay />
       </div>
     </div>
   );
