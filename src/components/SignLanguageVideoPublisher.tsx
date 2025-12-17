@@ -8,7 +8,14 @@ import {
   ConnectionState,
 } from "livekit-client";
 import { Button } from "@/components/ui/button";
-import { Video, VideoOff, Camera, RefreshCw, Loader2 } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Video, VideoOff, RefreshCw, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -31,7 +38,8 @@ export const SignLanguageVideoPublisher = ({
   const [connectionState, setConnectionState] = useState<ConnectionState>(
     ConnectionState.Disconnected
   );
-  const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string>("");
 
   const updateVideoActiveStatus = useCallback(async (isActive: boolean) => {
     try {
@@ -45,6 +53,28 @@ export const SignLanguageVideoPublisher = ({
       console.error("Error updating video status:", error);
     }
   }, [sessionName, onVideoStateChange]);
+
+  // Enumerate available cameras on mount
+  useEffect(() => {
+    const enumerateDevices = async () => {
+      try {
+        // Request permission to get device labels
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        stream.getTracks().forEach(track => track.stop());
+        
+        const allDevices = await navigator.mediaDevices.enumerateDevices();
+        const videoDevices = allDevices.filter(d => d.kind === 'videoinput');
+        setDevices(videoDevices);
+        
+        if (videoDevices.length > 0 && !selectedDeviceId) {
+          setSelectedDeviceId(videoDevices[0].deviceId);
+        }
+      } catch (error) {
+        console.error("Error enumerating devices:", error);
+      }
+    };
+    enumerateDevices();
+  }, []);
 
   const startVideo = async () => {
     setIsConnecting(true);
@@ -90,7 +120,7 @@ export const SignLanguageVideoPublisher = ({
 
       // Create and publish video track
       const track = await createLocalVideoTrack({
-        facingMode,
+        deviceId: selectedDeviceId || undefined,
         resolution: VideoPresets.h540.resolution,
       });
 
@@ -146,25 +176,28 @@ export const SignLanguageVideoPublisher = ({
     }
   };
 
-  const switchCamera = async () => {
-    if (!videoTrack || !room) return;
-
-    const newFacingMode = facingMode === "user" ? "environment" : "user";
-    setFacingMode(newFacingMode);
+  const switchCamera = async (newDeviceId: string) => {
+    if (!room) {
+      setSelectedDeviceId(newDeviceId);
+      return;
+    }
 
     try {
-      // Stop old track
-      videoTrack.stop();
-      room.localParticipant.unpublishTrack(videoTrack);
+      // Stop old track if exists
+      if (videoTrack) {
+        videoTrack.stop();
+        room.localParticipant.unpublishTrack(videoTrack);
+      }
 
-      // Create new track with different camera
+      // Create new track with selected device
       const newTrack = await createLocalVideoTrack({
-        facingMode: newFacingMode,
+        deviceId: newDeviceId,
         resolution: VideoPresets.h540.resolution,
       });
 
       await room.localParticipant.publishTrack(newTrack);
       setVideoTrack(newTrack);
+      setSelectedDeviceId(newDeviceId);
 
     } catch (error) {
       console.error("Error switching camera:", error);
@@ -217,6 +250,26 @@ export const SignLanguageVideoPublisher = ({
         )}
       </div>
 
+      {/* Camera Selector */}
+      {devices.length > 0 && (
+        <Select
+          value={selectedDeviceId}
+          onValueChange={switchCamera}
+          disabled={isConnecting}
+        >
+          <SelectTrigger className="w-full">
+            <SelectValue placeholder="Select camera..." />
+          </SelectTrigger>
+          <SelectContent>
+            {devices.map((device, index) => (
+              <SelectItem key={device.deviceId} value={device.deviceId}>
+                {device.label || `Camera ${index + 1}`}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+
       {/* Video Preview */}
       {isPublishing && (
         <div className="relative aspect-video bg-muted rounded-lg overflow-hidden">
@@ -227,14 +280,6 @@ export const SignLanguageVideoPublisher = ({
             playsInline
             className="w-full h-full object-cover"
           />
-          <Button
-            variant="secondary"
-            size="icon"
-            className="absolute bottom-2 right-2 h-8 w-8"
-            onClick={switchCamera}
-          >
-            <RefreshCw className="h-4 w-4" />
-          </Button>
         </div>
       )}
 
