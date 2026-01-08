@@ -46,6 +46,8 @@ const Auth = () => {
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [resetEmailSent, setResetEmailSent] = useState(false);
   const [lessonEnrollment, setLessonEnrollment] = useState<LessonEnrollmentData | null>(null);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [confirmedAge, setConfirmedAge] = useState(false);
 
   useEffect(() => {
     // Check for invitation token in URL
@@ -953,7 +955,39 @@ const Auth = () => {
                       Minimum {MIN_PASSWORD_LENGTH} characters
                     </p>
                   </div>
-                  <Button type="submit" className="w-full" disabled={loading}>
+                  
+                  {/* Consent checkboxes */}
+                  <div className="space-y-3 pt-2 border-t">
+                    <div className="flex items-start space-x-2">
+                      <Checkbox
+                        id="age-consent"
+                        checked={confirmedAge}
+                        onCheckedChange={(checked) => setConfirmedAge(checked === true)}
+                      />
+                      <Label htmlFor="age-consent" className="text-xs font-normal leading-tight cursor-pointer">
+                        I am 18 years or older, or I have parental/guardian consent to use this service
+                      </Label>
+                    </div>
+                    <div className="flex items-start space-x-2">
+                      <Checkbox
+                        id="terms-consent"
+                        checked={acceptedTerms}
+                        onCheckedChange={(checked) => setAcceptedTerms(checked === true)}
+                      />
+                      <Label htmlFor="terms-consent" className="text-xs font-normal leading-tight cursor-pointer">
+                        I agree to the{" "}
+                        <a href="/terms" target="_blank" className="text-primary hover:underline">Terms of Service</a>
+                        {" "}and{" "}
+                        <a href="/privacy" target="_blank" className="text-primary hover:underline">Privacy Policy</a>
+                      </Label>
+                    </div>
+                  </div>
+
+                  <Button 
+                    type="submit" 
+                    className="w-full" 
+                    disabled={loading || !acceptedTerms || !confirmedAge}
+                  >
                     <UserPlus className="mr-2 h-4 w-4" />
                     {loading ? "Creating account..." : "Sign Up"}
                   </Button>
