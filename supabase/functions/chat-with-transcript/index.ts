@@ -178,16 +178,46 @@ Your role:
 
     // Build user message with multimodal support for images and PDFs
     let userMessage: any;
+
     if (fileUrl && (fileType?.startsWith('image/') || isPdf)) {
-      // For images and PDFs, send the file URL to Gemini for direct parsing
-      userMessage = {
-        role: "user",
-        content: [
-          { type: "image_url", image_url: { url: fileUrl } },
-          { type: "text", text: question }
-        ]
-      };
-      console.log('Using multimodal message with file URL');
+      // For images: pass URL directly.
+      // For PDFs: fetch and send as a data URL so the AI gateway can accept the MIME type.
+      let multimodalUrl = fileUrl;
+
+      if (isPdf) {
+        try {
+          console.log('Fetching PDF for data URL encoding:', fileUrl);
+          const pdfResponse = await fetch(fileUrl);
+          console.log('PDF fetch status:', pdfResponse.status);
+
+          if (!pdfResponse.ok) {
+            throw new Error(`Failed to fetch PDF: HTTP ${pdfResponse.status}`);
+          }
+
+          const pdfBytes = new Uint8Array(await pdfResponse.arrayBuffer());
+          // Deno-safe base64 encoding
+          const base64 = btoa(String.fromCharCode(...pdfBytes));
+          multimodalUrl = `data:application/pdf;base64,${base64}`;
+          console.log('PDF encoded as data URL (base64 length):', base64.length);
+        } catch (e) {
+          console.error('Failed to encode PDF as data URL:', e);
+          // Fall back to non-multimodal prompt (will trigger friendly "can’t read" response)
+          isPdf = false;
+        }
+      }
+
+      if (fileType?.startsWith('image/') || isPdf) {
+        userMessage = {
+          role: "user",
+          content: [
+            { type: "image_url", image_url: { url: multimodalUrl } },
+            { type: "text", text: question }
+          ]
+        };
+        console.log('Using multimodal message with file content');
+      } else {
+        userMessage = { role: "user", content: question };
+      }
     } else {
       userMessage = {
         role: "user",
