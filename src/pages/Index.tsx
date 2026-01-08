@@ -59,7 +59,7 @@ const Index = () => {
         {/* Hero Section */}
         <div className="text-center space-y-4">
           <h1 className="text-5xl md:text-6xl font-bold bg-gradient-to-r from-primary via-secondary to-primary bg-clip-text text-transparent animate-in fade-in slide-in-from-top-4 duration-1000">
-            TandemLearn
+            TandemLearn™
           </h1>
           <p className="text-xl md:text-2xl text-muted-foreground animate-in fade-in slide-in-from-top-6 duration-1000 delay-200">
             Live Classroom Transcription
