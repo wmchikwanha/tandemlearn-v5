@@ -204,12 +204,12 @@ export const LessonMaterialsUpload = ({ lessonId, onUploadComplete }: LessonMate
               id="file-upload"
               type="file"
               multiple
-              accept=".pdf,.doc,.docx,.ppt,.pptx,.jpg,.jpeg,.png,.gif,.mp4,.mov,.avi"
+              accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,.md,.jpg,.jpeg,.png,.gif,.mp4,.mov,.avi"
               onChange={handleFileSelect}
               className="mt-2"
             />
             <p className="text-xs text-muted-foreground mt-1">
-              Supported: PDF, Images, Videos, Documents
+              Supported: PDF, Text, Images, Videos, Documents
             </p>
           </div>
 
