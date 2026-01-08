@@ -1,5 +1,4 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import * as pdfjs from "https://esm.sh/pdfjs-dist@4.0.379/legacy/build/pdf.mjs";
 import mammoth from "https://esm.sh/mammoth@1.6.0";
 
 const corsHeaders = {
@@ -46,52 +45,15 @@ serve(async (req) => {
     let extractedText = '';
     let extractionError = '';
     let extractionSource = '';
+    let isPdf = false;
 
     // Extract content based on file type
     if (fileUrl) {
-      // PDF extraction
+      // PDF - use Gemini's native PDF understanding (don't extract text ourselves)
       if (fileType === 'application/pdf') {
         extractionSource = 'PDF';
-        try {
-          console.log('Attempting to fetch PDF from:', fileUrl);
-          const pdfResponse = await fetch(fileUrl);
-          console.log('PDF fetch status:', pdfResponse.status);
-          
-          if (!pdfResponse.ok) {
-            extractionError = `Failed to fetch PDF: HTTP ${pdfResponse.status}`;
-            console.error(extractionError);
-          } else {
-            const pdfBuffer = await pdfResponse.arrayBuffer();
-            console.log('PDF buffer size:', pdfBuffer.byteLength, 'bytes');
-            
-            const loadingTask = pdfjs.getDocument({ data: new Uint8Array(pdfBuffer) });
-            const pdfDocument = await loadingTask.promise;
-            const numPages = pdfDocument.numPages;
-            console.log('PDF pages:', numPages);
-            
-            const textPromises = [];
-            for (let i = 1; i <= numPages; i++) {
-              textPromises.push(
-                pdfDocument.getPage(i).then(async (page) => {
-                  const textContent = await page.getTextContent();
-                  return textContent.items.map((item: any) => item.str).join(' ');
-                })
-              );
-            }
-            
-            const pageTexts = await Promise.all(textPromises);
-            extractedText = pageTexts.join('\n\n');
-            console.log(`Successfully extracted ${extractedText.length} characters from ${numPages} PDF pages`);
-            
-            if (extractedText.length < 50) {
-              console.warn('Warning: Very little text extracted from PDF');
-              extractionError = 'The PDF appears to contain very little readable text. It may be an image-based PDF.';
-            }
-          }
-        } catch (error) {
-          extractionError = `Error extracting PDF text: ${error instanceof Error ? error.message : 'Unknown error'}`;
-          console.error('PDF extraction error:', error);
-        }
+        isPdf = true;
+        console.log('PDF detected - will use Gemini native PDF understanding');
       }
       // DOCX extraction
       else if (isDocxFile(fileType, fileName)) {
@@ -153,7 +115,17 @@ serve(async (req) => {
     if (fileUrl) {
       const hasExtractedContent = extractedText && extractedText.length > 10;
       
-      if (hasExtractedContent) {
+      if (isPdf) {
+        // PDF - will be sent as multimodal, Gemini parses it directly
+        systemContent = `You are an educational AI assistant helping students understand lesson materials. A PDF document named "${fileName}" has been shared with you. Read and analyze the PDF content directly, then answer questions clearly, explain concepts in multiple ways if needed, and help students learn at their own pace.
+
+Your role:
+- Answer questions about the content in this PDF document
+- Explain concepts in simpler terms when asked
+- Generate practice questions or summaries based on the content
+- Help students understand difficult topics
+- Be encouraging and supportive`;
+      } else if (hasExtractedContent) {
         // Successfully extracted content from document
         systemContent = `You are an educational AI assistant helping students understand lesson materials. The document "${fileName}" has been provided below. Answer questions clearly, explain concepts in multiple ways if needed, and help students learn at their own pace.
 
@@ -186,7 +158,6 @@ Please let the student know that:
 1. You cannot access the content of this file
 2. They should try downloading and opening the file directly on their device
 3. If they have specific questions, they can copy/paste the relevant text and you can help with that
-4. For PDFs, image-based documents may not work - they need text-based PDFs
 
 Be helpful, apologetic, and suggest alternatives.`;
       }
@@ -205,9 +176,10 @@ Your role:
 - Be encouraging and supportive`;
     }
 
-    // Build user message with multimodal support for images
+    // Build user message with multimodal support for images and PDFs
     let userMessage: any;
-    if (fileUrl && fileType?.startsWith('image/')) {
+    if (fileUrl && (fileType?.startsWith('image/') || isPdf)) {
+      // For images and PDFs, send the file URL to Gemini for direct parsing
       userMessage = {
         role: "user",
         content: [
@@ -215,6 +187,7 @@ Your role:
           { type: "text", text: question }
         ]
       };
+      console.log('Using multimodal message with file URL');
     } else {
       userMessage = {
         role: "user",
