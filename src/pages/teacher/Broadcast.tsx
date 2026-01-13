@@ -176,7 +176,7 @@ const Broadcast = () => {
     };
   }, [lesson?.session_name]);
 
-  // Auto-pause when student is unmuted
+  // Auto-pause when student is unmuted, auto-resume when muted
   useEffect(() => {
     if (!lesson?.session_name) return;
 
@@ -191,12 +191,31 @@ const Broadcast = () => {
           filter: `session_name=eq.${lesson.session_name}`
         },
         (payload: any) => {
+          // Student was UNMUTED - pause teacher
           if (payload.new?.is_unmuted && !payload.old?.is_unmuted) {
-            if (isRecording && !isPaused) {
+            console.log('Student unmuted, checking teacher state:', {
+              isRecording: isRecordingRef.current,
+              isPaused: isPausedRef.current
+            });
+            if (isRecordingRef.current && !isPausedRef.current) {
               pauseRecording();
               toast({
                 title: "Student Speaking",
                 description: `${payload.new.display_name} has the floor. Your microphone was paused.`,
+              });
+            }
+          }
+          // Student was MUTED - auto-resume teacher
+          if (!payload.new?.is_unmuted && payload.old?.is_unmuted) {
+            console.log('Student muted, checking teacher state:', {
+              isRecording: isRecordingRef.current,
+              isPaused: isPausedRef.current
+            });
+            if (isRecordingRef.current && isPausedRef.current) {
+              resumeRecording();
+              toast({
+                title: "Floor Returned",
+                description: `${payload.new.display_name} is now muted. You can continue speaking.`,
               });
             }
           }
@@ -207,7 +226,7 @@ const Broadcast = () => {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [lesson?.session_name, isRecording, isPaused]);
+  }, [lesson?.session_name]);
 
   const loadLessonAndInitialize = async () => {
     try {

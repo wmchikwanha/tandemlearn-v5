@@ -245,20 +245,35 @@ const LiveSession = () => {
         },
         (payload: any) => {
           if (payload.new.user_id === userId) {
-            setIsUnmuted(payload.new.is_unmuted);
-            isUnmutedRef.current = payload.new.is_unmuted;
+            const newUnmuted = payload.new.is_unmuted;
+            const wasUnmuted = payload.old?.is_unmuted;
+            
+            console.log('Student participant update:', {
+              newUnmuted,
+              wasUnmuted,
+              isRecording: isRecordingRef.current
+            });
+            
+            // Update refs FIRST before any actions
+            isUnmutedRef.current = newUnmuted;
+            setIsUnmuted(newUnmuted);
             setHandRaised(payload.new.hand_raised || false);
             
-            if (!payload.new.is_unmuted && isRecording) {
+            // Stop recording if muted
+            if (!newUnmuted && isRecordingRef.current) {
+              console.log('Student muted - stopping recording');
               stopStudentRecording();
             }
             
-            if (payload.new.is_unmuted && !payload.old?.is_unmuted) {
+            // Start recording if just unmuted
+            if (newUnmuted && !wasUnmuted) {
               toast({
                 title: "You've been unmuted! 🎤",
                 description: "Your microphone is now active",
               });
-              setTimeout(() => startStudentRecording(), 500);
+              console.log('Student unmuted - starting recording');
+              // Start immediately since ref is already updated
+              startStudentRecording();
             }
           }
         }
@@ -331,11 +346,13 @@ const LiveSession = () => {
     lastFinalTranscriptRef.current = "";
 
     recognition.onstart = () => {
+      console.log('Student speech recognition started');
       setIsRecording(true);
       isRecordingRef.current = true;
     };
 
     recognition.onresult = (event: any) => {
+      console.log('Student speech result received:', event.results.length, 'results');
       let finalTranscript = '';
 
       for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -346,6 +363,7 @@ const LiveSession = () => {
       }
 
       if (finalTranscript) {
+        console.log('Student final transcript:', finalTranscript);
         // Duplicate detection like teacher
         const trimmed = finalTranscript.trim().toLowerCase();
         const lastTrimmed = lastFinalTranscriptRef.current.trim().toLowerCase();
@@ -353,6 +371,7 @@ const LiveSession = () => {
         if (trimmed === lastTrimmed || 
             lastTrimmed.includes(trimmed) || 
             (trimmed.includes(lastTrimmed) && trimmed.length < lastTrimmed.length + 5)) {
+          console.log('Duplicate transcript detected, skipping');
           return;
         }
         
@@ -363,11 +382,13 @@ const LiveSession = () => {
           punctuatedTranscript += '.';
         }
 
+        console.log('Updating transcript with student speech:', punctuatedTranscript);
         updateTranscriptWithStudent(punctuatedTranscript);
       }
     };
 
     recognition.onerror = (event: any) => {
+      console.log('Student speech recognition error:', event.error);
       if (event.error === 'no-speech' || event.error === 'aborted') return;
       
       if (event.error === 'not-allowed') {
@@ -383,11 +404,14 @@ const LiveSession = () => {
     };
 
     recognition.onend = () => {
+      console.log('Student speech recognition ended, shouldRestart:', shouldRestartRef.current, 
+                  'isRecording:', isRecordingRef.current, 'isUnmuted:', isUnmutedRef.current);
       // Mirror teacher's smooth restart logic
       if (shouldRestartRef.current && isRecordingRef.current && isUnmutedRef.current) {
         setTimeout(() => {
           if (shouldRestartRef.current && isRecordingRef.current && isUnmutedRef.current) {
             try {
+              console.log('Restarting student speech recognition');
               recognition.start();
             } catch (e) {
               console.error('Failed to restart recognition:', e);
