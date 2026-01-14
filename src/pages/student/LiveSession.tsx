@@ -70,7 +70,12 @@ const LiveSession = () => {
   const isUnmutedRef = useRef(false);
   const shouldRestartRef = useRef(false);
   const lastFinalTranscriptRef = useRef<string>("");
+  const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const lastSpeechTimeRef = useRef<number>(Date.now());
+  const pendingTranscriptRef = useRef<string>("");
   const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+  
+  const SILENCE_TIMEOUT_MS = 15000; // 15 seconds like teacher
 
   useEffect(() => {
     if (sessionName) {
@@ -373,6 +378,50 @@ const LiveSession = () => {
     });
   };
 
+  // Silence timer - auto-stop and return floor after 15 seconds of silence
+  const startSilenceTimer = () => {
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+    }
+    
+    silenceTimerRef.current = setTimeout(async () => {
+      console.log('Silence timeout reached - auto-stopping student recording');
+      
+      // Stop recording first
+      stopStudentRecording();
+      
+      // Return floor to teacher by setting is_unmuted to false
+      if (participantId) {
+        const { error } = await supabase
+          .from('session_participants')
+          .update({ 
+            is_unmuted: false,
+            hand_raised: false,
+            hand_raised_at: null
+          })
+          .eq('id', participantId);
+          
+        if (!error) {
+          setIsUnmuted(false);
+          isUnmutedRef.current = false;
+          setHandRaised(false);
+        }
+      }
+      
+      toast({
+        title: "Auto-stopped",
+        description: "Microphone stopped due to silence. Raise hand to speak again.",
+      });
+    }, SILENCE_TIMEOUT_MS);
+  };
+
+  const clearSilenceTimer = () => {
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+  };
+
   const startStudentRecording = async () => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
@@ -393,22 +442,37 @@ const LiveSession = () => {
 
     shouldRestartRef.current = true;
     lastFinalTranscriptRef.current = "";
+    pendingTranscriptRef.current = "";
+    lastSpeechTimeRef.current = Date.now();
 
     recognition.onstart = () => {
       console.log('Student speech recognition started');
       setIsRecording(true);
       isRecordingRef.current = true;
+      // Start silence timer when mic opens
+      startSilenceTimer();
     };
 
     recognition.onresult = (event: any) => {
-      console.log('Student speech result received:', event.results.length, 'results');
+      // Track speech activity - reset silence timer
+      lastSpeechTimeRef.current = Date.now();
+      startSilenceTimer(); // Restart the 15-second timer
+      
+      let interimTranscript = '';
       let finalTranscript = '';
 
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const transcriptPiece = event.results[i][0].transcript;
         if (event.results[i].isFinal) {
-          finalTranscript = transcriptPiece;
+          finalTranscript += transcriptPiece;
+        } else {
+          interimTranscript += transcriptPiece;
         }
+      }
+
+      // Accumulate interim results for smoother display
+      if (interimTranscript) {
+        pendingTranscriptRef.current = interimTranscript;
       }
 
       if (finalTranscript) {
@@ -421,10 +485,12 @@ const LiveSession = () => {
             lastTrimmed.includes(trimmed) || 
             (trimmed.includes(lastTrimmed) && trimmed.length < lastTrimmed.length + 5)) {
           console.log('Duplicate transcript detected, skipping');
+          pendingTranscriptRef.current = "";
           return;
         }
         
         lastFinalTranscriptRef.current = finalTranscript;
+        pendingTranscriptRef.current = "";
 
         let punctuatedTranscript = finalTranscript.trim();
         if (punctuatedTranscript && !/[.!?]$/.test(punctuatedTranscript)) {
@@ -438,7 +504,10 @@ const LiveSession = () => {
 
     recognition.onerror = (event: any) => {
       console.log('Student speech recognition error:', event.error);
-      if (event.error === 'no-speech' || event.error === 'aborted') return;
+      if (event.error === 'no-speech' || event.error === 'aborted') {
+        // Don't stop on no-speech - just keep listening
+        return;
+      }
       
       if (event.error === 'not-allowed') {
         toast({
@@ -449,24 +518,37 @@ const LiveSession = () => {
         shouldRestartRef.current = false;
         setIsRecording(false);
         isRecordingRef.current = false;
+        clearSilenceTimer();
       }
     };
 
     recognition.onend = () => {
       console.log('Student speech recognition ended, shouldRestart:', shouldRestartRef.current, 
                   'isRecording:', isRecordingRef.current, 'isUnmuted:', isUnmutedRef.current);
-      // Mirror teacher's smooth restart logic
+      
+      // Only restart if we should still be recording
       if (shouldRestartRef.current && isRecordingRef.current && isUnmutedRef.current) {
+        // Use longer delay to prevent rapid restart beeping
         setTimeout(() => {
-          if (shouldRestartRef.current && isRecordingRef.current && isUnmutedRef.current) {
+          if (shouldRestartRef.current && isRecordingRef.current && isUnmutedRef.current && recognitionRef.current) {
             try {
               console.log('Restarting student speech recognition');
               recognition.start();
             } catch (e) {
               console.error('Failed to restart recognition:', e);
+              // If restart fails, try one more time after a longer delay
+              setTimeout(() => {
+                if (shouldRestartRef.current && isRecordingRef.current && isUnmutedRef.current) {
+                  try {
+                    recognition.start();
+                  } catch (e2) {
+                    console.error('Failed second restart attempt:', e2);
+                  }
+                }
+              }, 500);
             }
           }
-        }, 100);
+        }, 250); // Longer delay than teacher to prevent beeping
       }
     };
 
@@ -476,7 +558,7 @@ const LiveSession = () => {
       recognition.start();
       toast({
         title: "Microphone Active",
-        description: "Speak naturally - your voice is being transcribed",
+        description: "Speak naturally - auto-stops after 15s of silence",
       });
     } catch (error) {
       toast({
@@ -488,9 +570,12 @@ const LiveSession = () => {
   };
 
   const stopStudentRecording = () => {
+    console.log('Stopping student recording');
     shouldRestartRef.current = false;
     setIsRecording(false);
     isRecordingRef.current = false;
+    clearSilenceTimer();
+    pendingTranscriptRef.current = "";
     
     if (recognitionRef.current) {
       try {
