@@ -178,9 +178,26 @@ const Broadcast = () => {
     };
   }, [lesson?.session_name]);
 
-  // Auto-pause when student is unmuted, auto-resume when muted
+  // Track any currently unmuted student by polling/checking on load and realtime
   useEffect(() => {
     if (!lesson?.session_name) return;
+
+    // Check for any currently unmuted students on mount
+    const checkUnmutedStudents = async () => {
+      const { data } = await supabase
+        .from('session_participants')
+        .select('display_name, is_unmuted')
+        .eq('session_name', lesson.session_name)
+        .eq('is_unmuted', true)
+        .limit(1);
+      
+      if (data && data.length > 0) {
+        console.log('Found already unmuted student:', data[0].display_name);
+        setSpeakingStudentName(data[0].display_name);
+      }
+    };
+    
+    checkUnmutedStudents();
 
     const channel = supabase
       .channel(`participant-unmute-${lesson.session_name}`)
@@ -198,21 +215,25 @@ const Broadcast = () => {
             new_unmuted: payload.new?.is_unmuted,
             old_unmuted: payload.old?.is_unmuted,
             display_name: payload.new?.display_name,
-            hasOld: !!payload.old
+            hasOld: !!payload.old,
+            fullPayload: payload
           });
           
-          // Student was UNMUTED - pause teacher
-          // Check if is_unmuted changed to true (handle missing payload.old gracefully)
           const wasUnmuted = payload.old?.is_unmuted ?? false;
           const isNowUnmuted = payload.new?.is_unmuted ?? false;
           
+          // Student was UNMUTED - pause teacher and give them the floor
           if (isNowUnmuted && !wasUnmuted) {
-            console.log('Student unmuted detected, checking teacher state:', {
-              isRecording: isRecordingRef.current,
-              isPaused: isPausedRef.current
-            });
-            // Track speaking student
+            console.log('Student UNMUTED - granting floor to:', payload.new.display_name);
+            
+            // Set speaking student FIRST
             setSpeakingStudentName(payload.new.display_name);
+            
+            // Clear silence timer since student is now speaking
+            if (silenceTimerRef.current) {
+              clearTimeout(silenceTimerRef.current);
+              silenceTimerRef.current = null;
+            }
             
             if (isRecordingRef.current && !isPausedRef.current) {
               pauseRecording();
@@ -222,12 +243,11 @@ const Broadcast = () => {
               });
             }
           }
-          // Student was MUTED - auto-resume teacher
+          
+          // Student was MUTED - return floor to teacher
           if (!isNowUnmuted && wasUnmuted) {
-            console.log('Student muted detected, checking teacher state:', {
-              isRecording: isRecordingRef.current,
-              isPaused: isPausedRef.current
-            });
+            console.log('Student MUTED - returning floor to teacher');
+            
             // Clear speaking student
             setSpeakingStudentName(null);
             
@@ -241,7 +261,9 @@ const Broadcast = () => {
           }
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        console.log('Participant subscription status:', status);
+      });
 
     return () => {
       supabase.removeChannel(channel);
@@ -344,6 +366,12 @@ const Broadcast = () => {
     }
     
     silenceTimerRef.current = setTimeout(() => {
+      // Don't auto-pause if a student is currently speaking
+      if (speakingStudentName) {
+        console.log('Silence timer: Not pausing, student is speaking:', speakingStudentName);
+        return;
+      }
+      
       if (isRecordingRef.current && !isPausedRef.current) {
         pauseRecording();
         toast({
@@ -957,6 +985,11 @@ const Broadcast = () => {
               isTeacher={!speakingStudentName && isRecording && !isPaused}
               isSelf={!speakingStudentName && isRecording && !isPaused}
             />
+            {speakingStudentName && (
+              <div className="text-xs text-muted-foreground text-center">
+                Your microphone is paused while {speakingStudentName} speaks
+              </div>
+            )}
 
             {/* Controls */}
             <Card className="p-4 space-y-4">
