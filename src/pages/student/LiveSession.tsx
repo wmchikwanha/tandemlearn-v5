@@ -73,6 +73,7 @@ const LiveSession = () => {
   const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const lastSpeechTimeRef = useRef<number>(Date.now());
   const pendingTranscriptRef = useRef<string>("");
+  const currentSpeechBufferRef = useRef<string>(""); // Accumulates speech for current speaking session
   const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
   
   const SILENCE_TIMEOUT_MS = 15000; // 15 seconds like teacher
@@ -477,14 +478,12 @@ const LiveSession = () => {
 
       if (finalTranscript) {
         console.log('Student final transcript:', finalTranscript);
-        // Duplicate detection like teacher
         const trimmed = finalTranscript.trim().toLowerCase();
         const lastTrimmed = lastFinalTranscriptRef.current.trim().toLowerCase();
         
-        if (trimmed === lastTrimmed || 
-            lastTrimmed.includes(trimmed) || 
-            (trimmed.includes(lastTrimmed) && trimmed.length < lastTrimmed.length + 5)) {
-          console.log('Duplicate transcript detected, skipping');
+        // Only skip exact duplicates
+        if (trimmed === lastTrimmed) {
+          console.log('Exact duplicate transcript, skipping');
           pendingTranscriptRef.current = "";
           return;
         }
@@ -597,9 +596,38 @@ const LiveSession = () => {
     
     const speakerLabel = `[${studentNameRef.current}]: `;
     const newEntry = `${speakerLabel}${newText} | ${timestamp}`;
-    const updatedText = transcriptRef.current
-      ? `${transcriptRef.current}\n${newEntry}`
-      : newEntry;
+    
+    let updatedText: string;
+    
+    // Check if this is a continuation of the student's last message
+    const lines = transcriptRef.current ? transcriptRef.current.split('\n') : [];
+    const lastLine = lines[lines.length - 1] || '';
+    
+    // If last line is from same student and new text is an extension, REPLACE it
+    if (lastLine.startsWith(speakerLabel)) {
+      // Extract just the text content from last line (without timestamp)
+      const lastContentMatch = lastLine.split(' | ')[0];
+      const lastContent = lastContentMatch ? lastContentMatch.replace(speakerLabel, '').toLowerCase().replace(/[.!?]$/, '') : '';
+      const newContent = newText.toLowerCase().replace(/[.!?]$/, '');
+      
+      // Check if new text starts with or contains the last content (extension detection)
+      if (lastContent && (newContent.startsWith(lastContent) || newContent.includes(lastContent))) {
+        // This is an extension - REPLACE the last line instead of appending
+        console.log('Extension detected - replacing last line instead of appending');
+        lines[lines.length - 1] = newEntry;
+        updatedText = lines.join('\n');
+      } else {
+        // New sentence from same student - append as usual
+        updatedText = transcriptRef.current
+          ? `${transcriptRef.current}\n${newEntry}`
+          : newEntry;
+      }
+    } else {
+      // Last line was from teacher/someone else - append new line
+      updatedText = transcriptRef.current
+        ? `${transcriptRef.current}\n${newEntry}`
+        : newEntry;
+    }
 
     transcriptRef.current = updatedText;
     setTranscript(updatedText);
