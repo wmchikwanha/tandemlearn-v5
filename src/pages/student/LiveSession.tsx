@@ -141,23 +141,53 @@ const LiveSession = () => {
       setVideoEnabled((lessonData as any).video_enabled || false);
     }
 
-    // Join session as participant
-    const { data: participantData } = await supabase
+    // Join session as participant - preserve is_unmuted state if already exists
+    const { data: existing } = await supabase
       .from('session_participants')
-      .upsert({
-        session_name: sessionName,
-        user_id: user.id,
-        display_name: displayName,
-        is_unmuted: false
-      }, {
-        onConflict: 'session_name,user_id'
-      })
-      .select()
+      .select('id, is_unmuted, hand_raised')
+      .eq('session_name', sessionName)
+      .eq('user_id', user.id)
       .single();
+
+    let participantData;
+    if (existing) {
+      // Update only display_name, preserve is_unmuted state
+      const { data } = await supabase
+        .from('session_participants')
+        .update({ display_name: displayName })
+        .eq('id', existing.id)
+        .select()
+        .single();
+      participantData = data;
+      
+      // Restore states from existing record
+      console.log('Existing participant found:', existing);
+      setIsUnmuted(existing.is_unmuted || false);
+      isUnmutedRef.current = existing.is_unmuted || false;
+      setHandRaised(existing.hand_raised || false);
+      
+      // If already unmuted, start recording
+      if (existing.is_unmuted) {
+        console.log('Student already unmuted - starting recording');
+        setTimeout(() => startStudentRecording(), 500);
+      }
+    } else {
+      // New participant - create with is_unmuted: false
+      const { data } = await supabase
+        .from('session_participants')
+        .insert({
+          session_name: sessionName,
+          user_id: user.id,
+          display_name: displayName,
+          is_unmuted: false
+        })
+        .select()
+        .single();
+      participantData = data;
+    }
 
     if (participantData) {
       setParticipantId(participantData.id);
-      setHandRaised(participantData.hand_raised || false);
     }
 
     await loadTranscript();
@@ -244,14 +274,24 @@ const LiveSession = () => {
           filter: `session_name=eq.${sessionName}`
         },
         (payload: any) => {
+          console.log('Student received participant change:', {
+            event: payload.eventType,
+            new_unmuted: payload.new?.is_unmuted,
+            old_unmuted: payload.old?.is_unmuted,
+            userId: payload.new?.user_id,
+            myUserId: userId,
+            hasOld: !!payload.old
+          });
+          
           if (payload.new.user_id === userId) {
-            const newUnmuted = payload.new.is_unmuted;
-            const wasUnmuted = payload.old?.is_unmuted;
+            const newUnmuted = payload.new.is_unmuted ?? false;
+            const wasUnmuted = payload.old?.is_unmuted ?? false;
             
-            console.log('Student participant update:', {
+            console.log('Student participant update for me:', {
               newUnmuted,
               wasUnmuted,
-              isRecording: isRecordingRef.current
+              isRecording: isRecordingRef.current,
+              isUnmutedRef: isUnmutedRef.current
             });
             
             // Update refs FIRST before any actions
