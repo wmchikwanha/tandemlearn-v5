@@ -281,7 +281,8 @@ const LiveSession = () => {
             old_unmuted: payload.old?.is_unmuted,
             userId: payload.new?.user_id,
             myUserId: userId,
-            hasOld: !!payload.old
+            hasOld: !!payload.old,
+            fullPayload: payload
           });
           
           if (payload.new.user_id === userId) {
@@ -292,7 +293,9 @@ const LiveSession = () => {
               newUnmuted,
               wasUnmuted,
               isRecording: isRecordingRef.current,
-              isUnmutedRef: isUnmutedRef.current
+              isUnmutedRef: isUnmutedRef.current,
+              willStartRecording: newUnmuted && !wasUnmuted,
+              willStopRecording: !newUnmuted && isRecordingRef.current
             });
             
             // Update refs FIRST before any actions
@@ -304,22 +307,27 @@ const LiveSession = () => {
             if (!newUnmuted && isRecordingRef.current) {
               console.log('Student muted - stopping recording');
               stopStudentRecording();
+              toast({
+                title: "You've been muted",
+                description: "Floor returned to teacher",
+              });
             }
             
             // Start recording if just unmuted
             if (newUnmuted && !wasUnmuted) {
+              console.log('Student UNMUTED - starting recording, granting floor');
               toast({
-                title: "You've been unmuted! 🎤",
-                description: "Your microphone is now active",
+                title: "You have the floor! 🎤",
+                description: "Your microphone is now active - speak naturally",
               });
-              console.log('Student unmuted - starting recording');
-              // Start immediately since ref is already updated
               startStudentRecording();
             }
           }
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        console.log('Student participant subscription status:', status);
+      });
 
     return () => {
       supabase.removeChannel(channel);
