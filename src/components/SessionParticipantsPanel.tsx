@@ -90,6 +90,8 @@ export const SessionParticipantsPanel = ({ sessionName = 'live_class' }: Session
       updates.hand_raised_at = null;
     }
 
+    console.log(`[SessionParticipantsPanel] Toggling unmute for ${participant.display_name} to ${newUnmutedState}`);
+
     // Optimistically update local state immediately
     setParticipants(prev => prev.map(p => 
       p.id === participant.id 
@@ -97,21 +99,38 @@ export const SessionParticipantsPanel = ({ sessionName = 'live_class' }: Session
         : p
     ));
 
-    const { error } = await supabase
+    const { data, error, count } = await supabase
       .from('session_participants')
       .update(updates)
-      .eq('id', participant.id);
+      .eq('id', participant.id)
+      .select();
+
+    console.log(`[SessionParticipantsPanel] Update result:`, { data, error, count });
 
     if (error) {
+      console.error(`[SessionParticipantsPanel] Update failed:`, error);
       // Revert on error
       loadParticipants();
       toast({
-        title: "Error",
-        description: "Failed to update participant status",
+        title: "Permission Error",
+        description: "You don't have permission to unmute students. Check your role.",
         variant: "destructive",
       });
       return;
     }
+
+    if (!data || data.length === 0) {
+      console.error(`[SessionParticipantsPanel] No rows updated - possible RLS issue`);
+      loadParticipants();
+      toast({
+        title: "Update Failed",
+        description: "Could not update participant. You may not have permission.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    console.log(`[SessionParticipantsPanel] Successfully updated participant:`, data[0]);
 
     toast({
       title: newUnmutedState ? "Student Unmuted" : "Student Muted",
