@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { SessionParticipantsPanel } from "@/components/SessionParticipantsPanel";
 import Footer from "@/components/Footer";
+import { FloorControlIndicator } from "@/components/FloorControlIndicator";
 import { useNetworkStatus } from "@/hooks/use-network-status";
 import { saveTranscriptToCache, getTranscriptFromCache } from "@/utils/transcriptCache";
 import { TranscriptMessage } from "@/components/TranscriptMessage";
@@ -75,6 +76,7 @@ const Broadcast = () => {
   const [showQuickAssignDialog, setShowQuickAssignDialog] = useState(false);
   const [typedMessage, setTypedMessage] = useState("");
   const [isSharing, setIsSharing] = useState(false);
+  const [speakingStudentName, setSpeakingStudentName] = useState<string | null>(null);
   
   const recognitionRef = useRef<any>(null);
   const transcriptRef = useRef<string>("");
@@ -209,6 +211,9 @@ const Broadcast = () => {
               isRecording: isRecordingRef.current,
               isPaused: isPausedRef.current
             });
+            // Track speaking student
+            setSpeakingStudentName(payload.new.display_name);
+            
             if (isRecordingRef.current && !isPausedRef.current) {
               pauseRecording();
               toast({
@@ -223,6 +228,9 @@ const Broadcast = () => {
               isRecording: isRecordingRef.current,
               isPaused: isPausedRef.current
             });
+            // Clear speaking student
+            setSpeakingStudentName(null);
+            
             if (isRecordingRef.current && isPausedRef.current) {
               resumeRecording();
               toast({
@@ -939,6 +947,17 @@ const Broadcast = () => {
         <div className="grid lg:grid-cols-4 gap-6">
           {/* Main Content */}
           <div className="lg:col-span-3 space-y-4">
+            {/* Floor Control Indicator */}
+            <FloorControlIndicator 
+              currentSpeaker={
+                speakingStudentName 
+                  ? speakingStudentName 
+                  : (isRecording && !isPaused ? teacherName : null)
+              }
+              isTeacher={!speakingStudentName && isRecording && !isPaused}
+              isSelf={!speakingStudentName && isRecording && !isPaused}
+            />
+
             {/* Controls */}
             <Card className="p-4 space-y-4">
               <div className="flex flex-wrap gap-3">

@@ -31,6 +31,7 @@ import { saveTranscriptToCache, getTranscriptFromCache } from "@/utils/transcrip
 import { TranscriptMessage } from "@/components/TranscriptMessage";
 import { SyncStatusIndicator } from "@/components/SyncStatusIndicator";
 import { PushNotificationToggle } from "@/components/PushNotificationToggle";
+import { FloorControlIndicator } from "@/components/FloorControlIndicator";
 
 interface Lesson {
   id: string;
@@ -650,6 +651,13 @@ const LiveSession = () => {
         <div className="grid lg:grid-cols-3 gap-6">
           {/* Main Content */}
           <div className="lg:col-span-2 space-y-4">
+            {/* Floor Control Indicator */}
+            <FloorControlIndicator 
+              currentSpeaker={isUnmuted ? studentName : (isLive ? "Teacher" : null)}
+              isTeacher={!isUnmuted && isLive}
+              isSelf={isUnmuted}
+            />
+
             {/* Controls */}
             <Card className="p-4 space-y-4">
               <div className="flex flex-wrap items-center gap-4">
