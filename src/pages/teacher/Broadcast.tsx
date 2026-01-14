@@ -191,9 +191,21 @@ const Broadcast = () => {
           filter: `session_name=eq.${lesson.session_name}`
         },
         (payload: any) => {
+          console.log('Teacher received participant change:', {
+            event: payload.eventType,
+            new_unmuted: payload.new?.is_unmuted,
+            old_unmuted: payload.old?.is_unmuted,
+            display_name: payload.new?.display_name,
+            hasOld: !!payload.old
+          });
+          
           // Student was UNMUTED - pause teacher
-          if (payload.new?.is_unmuted && !payload.old?.is_unmuted) {
-            console.log('Student unmuted, checking teacher state:', {
+          // Check if is_unmuted changed to true (handle missing payload.old gracefully)
+          const wasUnmuted = payload.old?.is_unmuted ?? false;
+          const isNowUnmuted = payload.new?.is_unmuted ?? false;
+          
+          if (isNowUnmuted && !wasUnmuted) {
+            console.log('Student unmuted detected, checking teacher state:', {
               isRecording: isRecordingRef.current,
               isPaused: isPausedRef.current
             });
@@ -206,8 +218,8 @@ const Broadcast = () => {
             }
           }
           // Student was MUTED - auto-resume teacher
-          if (!payload.new?.is_unmuted && payload.old?.is_unmuted) {
-            console.log('Student muted, checking teacher state:', {
+          if (!isNowUnmuted && wasUnmuted) {
+            console.log('Student muted detected, checking teacher state:', {
               isRecording: isRecordingRef.current,
               isPaused: isPausedRef.current
             });
