@@ -88,6 +88,7 @@ const Broadcast = () => {
   const shouldRestartRef = useRef<boolean>(true);
   const lastFinalTranscriptRef = useRef<string>("");
   const notificationSentRef = useRef<boolean>(false);
+  const isInitialStartRef = useRef<boolean>(true);
   const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
   const videoPublisherRef = useRef<SignLanguageVideoPublisherRef>(null);
 
@@ -443,18 +444,23 @@ const Broadcast = () => {
       setIsPaused(false);
       lastSpeechTimeRef.current = Date.now();
       startSilenceTimer();
-      updateSessionStatus(true);
       
-      // Send push notifications to enrolled students
-      if (!notificationSentRef.current) {
-        notificationSentRef.current = true;
-        sendNotificationToEnrolledStudents();
+      // Only do these on the FIRST start, not on restarts/resumes/floor returns
+      if (isInitialStartRef.current) {
+        isInitialStartRef.current = false;
+        updateSessionStatus(true);
+        
+        // Send push notifications to enrolled students
+        if (!notificationSentRef.current) {
+          notificationSentRef.current = true;
+          sendNotificationToEnrolledStudents();
+        }
+        
+        toast({
+          title: "Broadcasting Started",
+          description: `Students can now join "${lesson.title}"`,
+        });
       }
-      
-      toast({
-        title: "Broadcasting Started",
-        description: `Students can now join "${lesson.title}"`,
-      });
     };
 
     recognition.onresult = async (event: any) => {
@@ -609,6 +615,7 @@ const Broadcast = () => {
       shouldRestartRef.current = false;
       isRecordingRef.current = false;
       isPausedRef.current = false;
+      isInitialStartRef.current = true; // Reset for next broadcast session
       recognitionRef.current.stop();
       setIsRecording(false);
       setIsPaused(false);
