@@ -44,7 +44,7 @@ import { SyncStatusIndicator } from "@/components/SyncStatusIndicator";
 import { useOfflineSync } from "@/hooks/useOfflineSync";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { QuickAssignStudentDialog } from "@/components/lessons/QuickAssignStudentDialog";
-import { SignLanguageVideoPublisher } from "@/components/SignLanguageVideoPublisher";
+import { SignLanguageVideoPublisher, SignLanguageVideoPublisherRef } from "@/components/SignLanguageVideoPublisher";
 
 interface Lesson {
   id: string;
@@ -89,6 +89,7 @@ const Broadcast = () => {
   const lastFinalTranscriptRef = useRef<string>("");
   const notificationSentRef = useRef<boolean>(false);
   const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+  const videoPublisherRef = useRef<SignLanguageVideoPublisherRef>(null);
 
   const { saveTranscript: saveTranscriptOffline } = useOfflineSync({
     sessionName: lesson?.session_name || 'live_class',
@@ -597,7 +598,7 @@ const Broadcast = () => {
     setShowEndLessonDialog(true);
   };
 
-  const endLessonWithoutSave = () => {
+  const endLessonWithoutSave = async () => {
     // Stop recording if active
     if (recognitionRef.current) {
       shouldRestartRef.current = false;
@@ -608,7 +609,13 @@ const Broadcast = () => {
     if (silenceTimerRef.current) {
       clearTimeout(silenceTimerRef.current);
     }
-    updateSessionStatus(false);
+    
+    // Stop video if active
+    if (videoPublisherRef.current) {
+      await videoPublisherRef.current.stopVideo();
+    }
+    
+    await updateSessionStatus(false);
     notificationSentRef.current = false;
     setShowEndLessonDialog(false);
     
@@ -690,11 +697,18 @@ const Broadcast = () => {
   };
 
   const updateSessionStatus = async (active: boolean) => {
+    const updateData = { 
+      is_active: active, 
+      updated_at: new Date().toISOString(),
+      // Also ensure video_active is set to false when ending lesson
+      ...(active === false && { video_active: false })
+    };
+    
     // Try by session ID first
     if (sessionId) {
       const { error } = await supabase
         .from('live_transcription')
-        .update({ is_active: active, updated_at: new Date().toISOString() })
+        .update(updateData)
         .eq('id', sessionId);
       
       if (error) {
@@ -709,7 +723,7 @@ const Broadcast = () => {
     if (lesson?.session_name) {
       const { error } = await supabase
         .from('live_transcription')
-        .update({ is_active: active, updated_at: new Date().toISOString() })
+        .update(updateData)
         .eq('session_name', lesson.session_name);
       
       if (error) {
@@ -1110,6 +1124,7 @@ const Broadcast = () => {
                   <h3 className="font-semibold text-sm">Interpreter Video</h3>
                 </div>
                 <SignLanguageVideoPublisher
+                  ref={videoPublisherRef}
                   lessonId={lesson.id}
                   sessionName={lesson.session_name}
                 />
