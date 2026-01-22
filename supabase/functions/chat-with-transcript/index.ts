@@ -195,8 +195,17 @@ Your role:
           }
 
           const pdfBytes = new Uint8Array(await pdfResponse.arrayBuffer());
-          // Deno-safe base64 encoding
-          const base64 = btoa(String.fromCharCode(...pdfBytes));
+          console.log('PDF size:', pdfBytes.length, 'bytes');
+          
+          // Chunked base64 encoding to avoid call stack overflow on large PDFs
+          let binary = '';
+          const chunkSize = 32768; // Process 32KB at a time
+          for (let i = 0; i < pdfBytes.length; i += chunkSize) {
+            const chunk = pdfBytes.subarray(i, i + chunkSize);
+            binary += String.fromCharCode.apply(null, Array.from(chunk));
+          }
+          const base64 = btoa(binary);
+          
           multimodalUrl = `data:application/pdf;base64,${base64}`;
           console.log('PDF encoded as data URL (base64 length):', base64.length);
         } catch (e) {
