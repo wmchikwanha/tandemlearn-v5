@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, forwardRef, useImperativeHandle } from "react";
 import {
   Room,
   RoomEvent,
@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Video, VideoOff, RefreshCw, Loader2 } from "lucide-react";
+import { Video, VideoOff, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -25,11 +25,14 @@ interface SignLanguageVideoPublisherProps {
   onVideoStateChange?: (isActive: boolean) => void;
 }
 
-export const SignLanguageVideoPublisher = ({
-  lessonId,
-  sessionName,
-  onVideoStateChange,
-}: SignLanguageVideoPublisherProps) => {
+export interface SignLanguageVideoPublisherRef {
+  stopVideo: () => Promise<void>;
+}
+
+export const SignLanguageVideoPublisher = forwardRef<
+  SignLanguageVideoPublisherRef,
+  SignLanguageVideoPublisherProps
+>(({ lessonId, sessionName, onVideoStateChange }, ref) => {
   const { toast } = useToast();
   const [room, setRoom] = useState<Room | null>(null);
   const [videoTrack, setVideoTrack] = useState<LocalVideoTrack | null>(null);
@@ -148,7 +151,7 @@ export const SignLanguageVideoPublisher = ({
     }
   };
 
-  const stopVideo = async () => {
+  const stopVideo = useCallback(async () => {
     try {
       if (videoTrack) {
         videoTrack.stop();
@@ -174,7 +177,12 @@ export const SignLanguageVideoPublisher = ({
     } catch (error) {
       console.error("Error stopping video:", error);
     }
-  };
+  }, [videoTrack, room, updateVideoActiveStatus, toast]);
+
+  // Expose stopVideo to parent via ref
+  useImperativeHandle(ref, () => ({
+    stopVideo
+  }), [stopVideo]);
 
   const switchCamera = async (newDeviceId: string) => {
     if (!room) {
@@ -321,4 +329,6 @@ export const SignLanguageVideoPublisher = ({
       )}
     </div>
   );
-};
+});
+
+SignLanguageVideoPublisher.displayName = "SignLanguageVideoPublisher";
