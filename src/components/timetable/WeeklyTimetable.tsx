@@ -1,6 +1,10 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Clock } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Clock, FileText } from "lucide-react";
+import { useState } from "react";
+import { LessonMaterialsList } from "@/components/lessons/LessonMaterialsList";
 
 interface Lesson {
   id: string;
@@ -28,12 +32,21 @@ const dayColors: Record<number, string> = {
 };
 
 export const WeeklyTimetable = ({ lessons }: WeeklyTimetableProps) => {
+  const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
+  const [isMaterialsOpen, setIsMaterialsOpen] = useState(false);
+
   const formatTime = (time: string) => {
     return new Date(`2000-01-01T${time}`).toLocaleTimeString('en-US', {
       hour: 'numeric',
       minute: '2-digit',
       hour12: true
     });
+  };
+
+  const openMaterials = (lesson: Lesson, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setSelectedLesson(lesson);
+    setIsMaterialsOpen(true);
   };
 
   const lessonsByDay = lessons.reduce((acc, lesson) => {
@@ -76,10 +89,19 @@ export const WeeklyTimetable = ({ lessons }: WeeklyTimetableProps) => {
                     className="p-2 bg-background/80 rounded border hover:shadow-sm transition-all text-xs"
                   >
                     <p className="font-medium line-clamp-2 mb-1">{lesson.title}</p>
-                    <div className="flex items-center text-muted-foreground">
+                    <div className="flex items-center text-muted-foreground mb-2">
                       <Clock className="mr-1 h-3 w-3" />
                       <span className="text-[10px]">{formatTime(lesson.start_time)}</span>
                     </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="w-full h-6 text-[10px] px-1"
+                      onClick={(e) => openMaterials(lesson, e)}
+                    >
+                      <FileText className="mr-1 h-3 w-3" />
+                      Materials
+                    </Button>
                   </div>
                 ))
               ) : (
@@ -91,6 +113,20 @@ export const WeeklyTimetable = ({ lessons }: WeeklyTimetableProps) => {
           </Card>
         );
       })}
+
+      <Dialog open={isMaterialsOpen} onOpenChange={setIsMaterialsOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Lesson Materials - {selectedLesson?.title}</DialogTitle>
+          </DialogHeader>
+          {selectedLesson && (
+            <LessonMaterialsList
+              lessonId={selectedLesson.id}
+              canDelete={false}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

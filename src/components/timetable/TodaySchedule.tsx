@@ -1,6 +1,10 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Clock, Calendar } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Clock, Calendar, FileText } from "lucide-react";
+import { useState } from "react";
+import { LessonMaterialsList } from "@/components/lessons/LessonMaterialsList";
 
 interface Lesson {
   id: string;
@@ -18,8 +22,17 @@ interface TodayScheduleProps {
 }
 
 export const TodaySchedule = ({ lessons, isLessonLive, onJoinSession }: TodayScheduleProps) => {
+  const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
+  const [isMaterialsOpen, setIsMaterialsOpen] = useState(false);
+  
   const today = new Date().getDay();
   const currentTime = new Date().getHours() * 60 + new Date().getMinutes();
+
+  const openMaterials = (lesson: Lesson, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setSelectedLesson(lesson);
+    setIsMaterialsOpen(true);
+  };
 
   // Include lessons scheduled for today OR lessons that are currently live (regardless of scheduled day)
   const todayLessons = lessons
@@ -130,15 +143,40 @@ export const TodaySchedule = ({ lessons, isLessonLive, onJoinSession }: TodaySch
                     <span>{formatTime(lesson.end_time)}</span>
                   </div>
                   
-                   {lessonStatus.isJoinable && (
-                     <p className="text-xs text-green-600 font-medium">Click to join</p>
-                   )}
+                  <div className="flex items-center gap-2 mt-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-xs flex-1"
+                      onClick={(e) => openMaterials(lesson, e)}
+                    >
+                      <FileText className="mr-1 h-3 w-3" />
+                      Materials
+                    </Button>
+                    {lessonStatus.isJoinable && (
+                      <span className="text-xs text-green-600 font-medium">Click to join</span>
+                    )}
+                  </div>
                 </div>
               </div>
             );
           })}
         </div>
       </CardContent>
+
+      <Dialog open={isMaterialsOpen} onOpenChange={setIsMaterialsOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Lesson Materials - {selectedLesson?.title}</DialogTitle>
+          </DialogHeader>
+          {selectedLesson && (
+            <LessonMaterialsList
+              lessonId={selectedLesson.id}
+              canDelete={false}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 };
