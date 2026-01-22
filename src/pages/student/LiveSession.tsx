@@ -293,18 +293,21 @@ const LiveSession = () => {
           
           if (payload.new.user_id === userId) {
             const newUnmuted = payload.new.is_unmuted ?? false;
-            const wasUnmuted = payload.old?.is_unmuted ?? false;
+            // IMPORTANT: Use current ref state as fallback when payload.old is missing
+            // This handles cases where REPLICA IDENTITY might not provide old state
+            const wasUnmuted = payload.old?.is_unmuted ?? isUnmutedRef.current;
             
             console.log('Student participant update for me:', {
               newUnmuted,
               wasUnmuted,
               isRecording: isRecordingRef.current,
               isUnmutedRef: isUnmutedRef.current,
-              willStartRecording: newUnmuted && !wasUnmuted,
+              willStartRecording: newUnmuted && !wasUnmuted && !isRecordingRef.current,
               willStopRecording: !newUnmuted && isRecordingRef.current
             });
             
             // Update refs FIRST before any actions
+            const previousUnmuted = isUnmutedRef.current;
             isUnmutedRef.current = newUnmuted;
             setIsUnmuted(newUnmuted);
             setHandRaised(payload.new.hand_raised || false);
@@ -319,14 +322,16 @@ const LiveSession = () => {
               });
             }
             
-            // Start recording if just unmuted
-            if (newUnmuted && !wasUnmuted) {
+            // Start recording if just unmuted (use previous ref state for comparison)
+            // This ensures we detect the unmute even if payload.old is missing
+            if (newUnmuted && !previousUnmuted && !isRecordingRef.current) {
               console.log('Student UNMUTED - starting recording, granting floor');
               toast({
                 title: "You have the floor! 🎤",
                 description: "Your microphone is now active - speak naturally",
               });
-              startStudentRecording();
+              // Small delay to ensure state is updated before starting
+              setTimeout(() => startStudentRecording(), 100);
             }
           }
         }

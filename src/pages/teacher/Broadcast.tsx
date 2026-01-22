@@ -236,13 +236,29 @@ const Broadcast = () => {
               silenceTimerRef.current = null;
             }
             
-            if (isRecordingRef.current && !isPausedRef.current) {
-              pauseRecording();
-              toast({
-                title: "Student Speaking",
-                description: `${payload.new.display_name} has the floor. Your microphone was paused.`,
-              });
+            // ALWAYS pause teacher mic if recording (even if already paused, force the state)
+            if (isRecordingRef.current) {
+              console.log('[Floor Control] Pausing teacher mic - student has floor');
+              // Force pause even if already in paused state to ensure consistency
+              shouldRestartRef.current = false;
+              isPausedRef.current = true;
+              if (recognitionRef.current) {
+                try {
+                  recognitionRef.current.stop();
+                } catch (e) {
+                  console.log('Recognition already stopped');
+                }
+              }
+              setIsPaused(true);
+              if (silenceTimerRef.current) {
+                clearTimeout(silenceTimerRef.current);
+              }
             }
+            
+            toast({
+              title: "Student Speaking",
+              description: `${payload.new.display_name} has the floor. Your microphone was paused.`,
+            });
           }
           
           // Student was MUTED - return floor to teacher
@@ -252,8 +268,22 @@ const Broadcast = () => {
             // Clear speaking student
             setSpeakingStudentName(null);
             
+            // Resume teacher's mic if it was paused due to student speaking
             if (isRecordingRef.current && isPausedRef.current) {
-              resumeRecording();
+              console.log('[Floor Control] Resuming teacher mic - floor returned');
+              shouldRestartRef.current = true;
+              isPausedRef.current = false;
+              setIsPaused(false);
+              lastSpeechTimeRef.current = Date.now();
+              lastFinalTranscriptRef.current = "";
+              startSilenceTimer();
+              try {
+                if (recognitionRef.current) {
+                  recognitionRef.current.start();
+                }
+              } catch (e) {
+                console.error('Failed to resume recognition:', e);
+              }
               toast({
                 title: "Floor Returned",
                 description: `${payload.new.display_name} is now muted. You can continue speaking.`,
@@ -599,12 +629,18 @@ const Broadcast = () => {
   };
 
   const endLessonWithoutSave = async () => {
+    console.log('[End Lesson] Starting lesson termination...');
+    
     // Stop recording if active
     if (recognitionRef.current) {
       shouldRestartRef.current = false;
       isRecordingRef.current = false;
       isPausedRef.current = false;
-      recognitionRef.current.stop();
+      try {
+        recognitionRef.current.stop();
+      } catch (e) {
+        console.log('Recognition already stopped');
+      }
     }
     if (silenceTimerRef.current) {
       clearTimeout(silenceTimerRef.current);
@@ -615,7 +651,52 @@ const Broadcast = () => {
       await videoPublisherRef.current.stopVideo();
     }
     
-    await updateSessionStatus(false);
+    // CRITICAL: Update session status with explicit logging and verification
+    const updateData = { 
+      is_active: false, 
+      video_active: false,
+      updated_at: new Date().toISOString()
+    };
+    
+    // Always update by session_name for reliability
+    if (lesson?.session_name) {
+      console.log('[End Lesson] Setting is_active=false for session:', lesson.session_name);
+      const { data, error } = await supabase
+        .from('live_transcription')
+        .update(updateData)
+        .eq('session_name', lesson.session_name)
+        .select();
+      
+      if (error) {
+        console.error('[End Lesson] Failed to update session:', error);
+        toast({
+          title: "Warning",
+          description: "Session may not have ended properly. Please try again.",
+          variant: "destructive",
+        });
+      } else {
+        console.log('[End Lesson] Session updated successfully:', data);
+      }
+    }
+    
+    // Also reset all participants for this session (mute everyone, lower hands)
+    if (lesson?.session_name) {
+      const { error: participantError } = await supabase
+        .from('session_participants')
+        .update({ 
+          is_unmuted: false, 
+          hand_raised: false, 
+          hand_raised_at: null 
+        })
+        .eq('session_name', lesson.session_name);
+      
+      if (participantError) {
+        console.error('[End Lesson] Failed to reset participants:', participantError);
+      } else {
+        console.log('[End Lesson] Participants reset successfully');
+      }
+    }
+    
     notificationSentRef.current = false;
     setShowEndLessonDialog(false);
     
