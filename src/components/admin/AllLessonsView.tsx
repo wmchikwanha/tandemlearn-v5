@@ -18,8 +18,10 @@ import {
   RotateCcw,
   AlertTriangle,
   Pencil,
-  Trash2
+  Trash2,
+  Copy
 } from "lucide-react";
+import { DuplicateLessonDialog } from "@/components/lessons/DuplicateLessonDialog";
 import { LessonMaterialsList } from "@/components/lessons/LessonMaterialsList";
 import { LessonMaterialsUpload } from "@/components/lessons/LessonMaterialsUpload";
 import {
@@ -72,6 +74,8 @@ export function AllLessonsView({ refreshKey, onEditLesson, onLessonDeleted }: Al
   const [cancelMessage, setCancelMessage] = useState("");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [lessonToDelete, setLessonToDelete] = useState<LessonWithTeacher | null>(null);
+  const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
+  const [lessonToDuplicate, setLessonToDuplicate] = useState<LessonWithTeacher | null>(null);
 
   useEffect(() => {
     loadLessons();
@@ -245,6 +249,11 @@ export function AllLessonsView({ refreshKey, onEditLesson, onLessonDeleted }: Al
     setDeleteDialogOpen(true);
   };
 
+  const handleDuplicateClick = (lesson: LessonWithTeacher) => {
+    setLessonToDuplicate(lesson);
+    setDuplicateDialogOpen(true);
+  };
+
   const confirmDeleteLesson = async () => {
     if (!lessonToDelete) return;
 
@@ -403,6 +412,15 @@ export function AllLessonsView({ refreshKey, onEditLesson, onLessonDeleted }: Al
                         <Button
                           variant="outline"
                           size="sm"
+                          onClick={() => handleDuplicateClick(lesson)}
+                          title="Duplicate lesson"
+                        >
+                          <Copy className="h-4 w-4 mr-1" />
+                          Duplicate
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
                           onClick={() => handleDeleteClick(lesson)}
                           className="text-destructive hover:text-destructive"
                         >
@@ -514,6 +532,15 @@ export function AllLessonsView({ refreshKey, onEditLesson, onLessonDeleted }: Al
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {lessonToDuplicate && (
+        <DuplicateLessonDialog
+          open={duplicateDialogOpen}
+          onOpenChange={setDuplicateDialogOpen}
+          lesson={lessonToDuplicate}
+          onSuccess={loadLessons}
+        />
+      )}
     </>
   );
 }

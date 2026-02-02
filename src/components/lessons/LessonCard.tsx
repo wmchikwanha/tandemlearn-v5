@@ -1,12 +1,13 @@
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Edit, Trash2, Users, Clock, FileText, Link2 } from "lucide-react";
+import { Edit, Trash2, Users, Clock, FileText, Link2, Copy } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { StudentAssignmentDialog } from "./StudentAssignmentDialog";
 import { LessonMaterialsList } from "./LessonMaterialsList";
 import { LessonMaterialsUpload } from "./LessonMaterialsUpload";
+import { DuplicateLessonDialog } from "./DuplicateLessonDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -37,6 +38,7 @@ interface LessonCardProps {
   studentCount?: number;
   onEdit: (lesson: Lesson) => void;
   onDelete: (lessonId: string) => void;
+  onDuplicate?: () => void;
 }
 
 const dayColors: Record<number, string> = {
@@ -51,12 +53,13 @@ const dayColors: Record<number, string> = {
 
 const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-export const LessonCard = ({ lesson, studentCount = 0, onEdit, onDelete }: LessonCardProps) => {
+export const LessonCard = ({ lesson, studentCount = 0, onEdit, onDelete, onDuplicate }: LessonCardProps) => {
   const { toast } = useToast();
   const [isAssignmentDialogOpen, setIsAssignmentDialogOpen] = useState(false);
   const [isMaterialsDialogOpen, setIsMaterialsDialogOpen] = useState(false);
   const [refreshMaterials, setRefreshMaterials] = useState(0);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isDuplicateDialogOpen, setIsDuplicateDialogOpen] = useState(false);
 
   const copyInviteLink = async () => {
     const inviteUrl = `${window.location.origin}/auth?lesson=${lesson.id}`;
@@ -145,6 +148,14 @@ export const LessonCard = ({ lesson, studentCount = 0, onEdit, onDelete }: Lesso
             <Button
               variant="ghost"
               size="icon"
+              onClick={() => setIsDuplicateDialogOpen(true)}
+              title="Duplicate lesson with students and materials"
+            >
+              <Copy className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
               onClick={() => onEdit(lesson)}
             >
               <Edit className="h-4 w-4" />
@@ -205,6 +216,13 @@ export const LessonCard = ({ lesson, studentCount = 0, onEdit, onDelete }: Lesso
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <DuplicateLessonDialog
+        open={isDuplicateDialogOpen}
+        onOpenChange={setIsDuplicateDialogOpen}
+        lesson={lesson}
+        onSuccess={() => onDuplicate?.()}
+      />
     </>
   );
 };
