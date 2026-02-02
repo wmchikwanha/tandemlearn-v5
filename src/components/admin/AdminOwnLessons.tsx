@@ -5,7 +5,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { BookOpen, Plus, Radio, Clock, Users, Pencil, Trash2 } from "lucide-react";
+import { BookOpen, Plus, Radio, Clock, Users, Pencil, Trash2, Copy } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,6 +16,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { DuplicateLessonDialog } from "@/components/lessons/DuplicateLessonDialog";
 
 interface Lesson {
   id: string;
@@ -47,6 +48,8 @@ export function AdminOwnLessons({ onCreateLesson, onEditLesson, onLessonDeleted 
   const [userId, setUserId] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [lessonToDelete, setLessonToDelete] = useState<Lesson | null>(null);
+  const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
+  const [lessonToDuplicate, setLessonToDuplicate] = useState<Lesson | null>(null);
 
   useEffect(() => {
     loadMyLessons();
@@ -116,6 +119,11 @@ export function AdminOwnLessons({ onCreateLesson, onEditLesson, onLessonDeleted 
   const handleDeleteClick = (lesson: Lesson) => {
     setLessonToDelete(lesson);
     setDeleteDialogOpen(true);
+  };
+
+  const handleDuplicateClick = (lesson: Lesson) => {
+    setLessonToDuplicate(lesson);
+    setDuplicateDialogOpen(true);
   };
 
   const confirmDeleteLesson = async () => {
@@ -222,6 +230,14 @@ export function AdminOwnLessons({ onCreateLesson, onEditLesson, onLessonDeleted 
                   <Button
                     variant="outline"
                     size="sm"
+                    onClick={() => handleDuplicateClick(lesson)}
+                    title="Duplicate lesson"
+                  >
+                    <Copy className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
                     onClick={() => onEditLesson(lesson)}
                   >
                     <Pencil className="h-4 w-4" />
@@ -268,6 +284,15 @@ export function AdminOwnLessons({ onCreateLesson, onEditLesson, onLessonDeleted 
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {lessonToDuplicate && (
+        <DuplicateLessonDialog
+          open={duplicateDialogOpen}
+          onOpenChange={setDuplicateDialogOpen}
+          lesson={lessonToDuplicate}
+          onSuccess={loadMyLessons}
+        />
+      )}
     </Card>
   );
 }

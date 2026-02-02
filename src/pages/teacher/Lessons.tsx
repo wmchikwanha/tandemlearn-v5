@@ -317,6 +317,7 @@ const Lessons = () => {
                     studentCount={lesson.studentCount}
                     onEdit={handleEditLesson}
                     onDelete={handleDeleteLesson}
+                    onDuplicate={loadLessons}
                   />
                 ))}
               </div>
