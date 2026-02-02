@@ -274,37 +274,56 @@ export const CreateLessonDialog = ({ open, onOpenChange, lesson, onSuccess }: Cr
           </div>
 
           <div className="space-y-2">
-            <Label>Days of Week *</Label>
-            {isEditing && (
-              <p className="text-xs text-muted-foreground mb-2">
-                Note: When editing, only the selected day can be changed
-              </p>
-            )}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {dayOptions.map((day) => (
-                <div 
-                  key={day.value} 
-                  className="flex items-center space-x-2"
-                >
-                  <Checkbox
-                    id={`day-${day.value}`}
-                    checked={formData.days_of_week.includes(day.value)}
-                    onCheckedChange={() => toggleDay(day.value)}
-                    disabled={isEditing && formData.days_of_week[0] !== day.value}
-                  />
-                  <Label 
-                    htmlFor={`day-${day.value}`} 
-                    className="text-sm font-normal cursor-pointer"
-                  >
-                    {day.label}
-                  </Label>
+            <Label>Day of Week *</Label>
+            {isEditing ? (
+              // When editing, show a single select dropdown for the day
+              <Select 
+                value={formData.days_of_week[0]} 
+                onValueChange={(value) => setFormData({ ...formData, days_of_week: [value] })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a day" />
+                </SelectTrigger>
+                <SelectContent>
+                  {dayOptions.map((day) => (
+                    <SelectItem key={day.value} value={day.value}>
+                      {day.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              // When creating, show checkboxes for multiple day selection
+              <>
+                <p className="text-xs text-muted-foreground mb-2">
+                  Select multiple days to create the same lesson on different days
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {dayOptions.map((day) => (
+                    <div 
+                      key={day.value} 
+                      className="flex items-center space-x-2"
+                    >
+                      <Checkbox
+                        id={`day-${day.value}`}
+                        checked={formData.days_of_week.includes(day.value)}
+                        onCheckedChange={() => toggleDay(day.value)}
+                      />
+                      <Label 
+                        htmlFor={`day-${day.value}`} 
+                        className="text-sm font-normal cursor-pointer"
+                      >
+                        {day.label}
+                      </Label>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-            {!isEditing && formData.days_of_week.length > 1 && (
-              <p className="text-xs text-muted-foreground mt-2">
-                {formData.days_of_week.length} lessons will be created
-              </p>
+                {formData.days_of_week.length > 1 && (
+                  <p className="text-xs text-muted-foreground mt-2">
+                    {formData.days_of_week.length} lessons will be created
+                  </p>
+                )}
+              </>
             )}
           </div>
 
