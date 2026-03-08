@@ -13,6 +13,8 @@ const Footer = () => {
           <Link to="/privacy" className="hover:text-primary hover:opacity-100 transition-opacity">Privacy</Link>
           <span>•</span>
           <Link to="/safeguarding" className="hover:text-primary hover:opacity-100 transition-opacity">Safeguarding</Link>
+          <span>•</span>
+          <Link to="/guardian" className="hover:text-primary hover:opacity-100 transition-opacity">Parent Portal</Link>
         </div>
         
         {/* Branding - right side */}

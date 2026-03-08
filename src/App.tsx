@@ -28,6 +28,7 @@ import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
 import Safeguarding from "./pages/Safeguarding";
 import Accessibility from "./pages/Accessibility";
+import GuardianDashboard from "./pages/GuardianDashboard";
 
 const queryClient = new QueryClient();
 
@@ -63,6 +64,7 @@ const App = () => (
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/safeguarding" element={<Safeguarding />} />
           <Route path="/accessibility" element={<Accessibility />} />
+          <Route path="/guardian" element={<GuardianDashboard />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

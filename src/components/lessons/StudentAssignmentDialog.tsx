@@ -6,8 +6,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Search, UserCheck, UserX, UserPlus, Mail } from "lucide-react";
+import { Search, UserCheck, UserX, UserPlus, Mail, Shield } from "lucide-react";
 import { InviteStudentDialog } from "./InviteStudentDialog";
+import { GuardianCodeDialog } from "@/components/guardian/GuardianCodeDialog";
 
 interface Student {
   id: string;
@@ -33,6 +34,7 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
   const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
   const [selectedAssignedIds, setSelectedAssignedIds] = useState<Set<string>>(new Set());
   const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false);
+  const [guardianStudent, setGuardianStudent] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -446,6 +448,15 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
                                 Selected
                               </Badge>
                             )}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6"
+                              onClick={() => setGuardianStudent({ id: student.id, name: student.full_name || student.email })}
+                              title="Guardian Access Code"
+                            >
+                              <Shield className="h-3 w-3" />
+                            </Button>
                             <Badge variant="default" className="text-xs flex items-center gap-1">
                               <UserCheck className="h-3 w-3" />
                               Assigned
@@ -492,6 +503,15 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
         onOpenChange={setIsInviteDialogOpen}
         onInviteSent={loadStudentsAndAssignments}
       />
+
+      {guardianStudent && (
+        <GuardianCodeDialog
+          open={!!guardianStudent}
+          onOpenChange={(open) => { if (!open) setGuardianStudent(null); }}
+          studentId={guardianStudent.id}
+          studentName={guardianStudent.name}
+        />
+      )}
     </>
   );
 };
