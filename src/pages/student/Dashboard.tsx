@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, TrendingUp, BookOpen, Hand, Mic, Calendar, MessageSquare } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import Footer from "@/components/Footer";
+import { ProgressTrendChart } from "@/components/lessons/ProgressCharts";
 
 interface ParticipationRecord {
   id: string;
