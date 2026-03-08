@@ -147,6 +147,9 @@ const LiveSession = () => {
     if (lessonData) {
       setLesson(lessonData);
       setVideoEnabled((lessonData as any).video_enabled || false);
+      
+      // Auto-record attendance
+      recordAttendance(lessonData.id, user.id);
     }
 
     // Join session as participant - preserve is_unmuted state if already exists
