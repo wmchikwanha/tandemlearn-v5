@@ -47,7 +47,6 @@ export const StudentProgressDialog = ({
   const loadStudentsAndProgress = async () => {
     setLoading(true);
     try {
-      // Get assigned students
       const { data: assignments, error: assignError } = await supabase
         .from("lesson_assignments")
         .select("student_id")
@@ -62,22 +61,21 @@ export const StudentProgressDialog = ({
 
       const studentIds = assignments.map((a) => a.student_id);
 
-      // Get profiles
       const { data: profiles } = await supabase
         .from("profiles")
         .select("id, full_name, email")
         .in("id", studentIds);
 
-      // Get existing progress for this date
+      // Use rpc or raw query for new table not yet in types
       const { data: progress } = await supabase
-        .from("student_progress")
+        .from("student_progress" as any)
         .select("*")
         .eq("lesson_id", lessonId)
-        .eq("session_date", sessionDate);
+        .eq("session_date", sessionDate) as { data: any[] | null };
 
       const studentList: StudentProgress[] = studentIds.map((sid) => {
         const profile = profiles?.find((p) => p.id === sid);
-        const existing = progress?.find((p) => p.student_id === sid);
+        const existing = progress?.find((p: any) => p.student_id === sid);
         return {
           studentId: sid,
           studentName: profile?.full_name || "Unnamed Student",
@@ -124,22 +122,22 @@ export const StudentProgressDialog = ({
 
       for (const student of toSave) {
         if (student.existingId) {
-          await supabase
-            .from("student_progress")
+          await (supabase.from("student_progress" as any) as any)
             .update({
               mark: student.mark,
               comment: student.comment.trim() || null,
             })
             .eq("id", student.existingId);
         } else {
-          await supabase.from("student_progress").insert({
-            lesson_id: lessonId,
-            student_id: student.studentId,
-            teacher_id: teacherId,
-            mark: student.mark,
-            comment: student.comment.trim() || null,
-            session_date: sessionDate,
-          });
+          await (supabase.from("student_progress" as any) as any)
+            .insert({
+              lesson_id: lessonId,
+              student_id: student.studentId,
+              teacher_id: teacherId,
+              mark: student.mark,
+              comment: student.comment.trim() || null,
+              session_date: sessionDate,
+            });
         }
       }
 
@@ -148,8 +146,7 @@ export const StudentProgressDialog = ({
         (s) => s.existingId && s.mark === null && !s.comment.trim()
       );
       for (const student of toDelete) {
-        await supabase
-          .from("student_progress")
+        await (supabase.from("student_progress" as any) as any)
           .delete()
           .eq("id", student.existingId!);
       }
