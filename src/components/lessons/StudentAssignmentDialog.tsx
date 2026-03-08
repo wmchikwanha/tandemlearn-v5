@@ -34,6 +34,7 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
   const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
   const [selectedAssignedIds, setSelectedAssignedIds] = useState<Set<string>>(new Set());
   const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false);
+  const [guardianStudent, setGuardianStudent] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
     if (open) {
