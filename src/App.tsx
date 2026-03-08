@@ -70,6 +70,7 @@ const App = () => (
     </TooltipProvider>
   </QueryClientProvider>
   </AccessibilityProvider>
+  </LanguageProvider>
 );
 
 export default App;
