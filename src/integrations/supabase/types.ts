@@ -481,6 +481,50 @@ export type Database = {
         }
         Relationships: []
       }
+      student_progress: {
+        Row: {
+          comment: string | null
+          created_at: string | null
+          id: string
+          lesson_id: string
+          mark: number | null
+          session_date: string
+          student_id: string
+          teacher_id: string
+          updated_at: string | null
+        }
+        Insert: {
+          comment?: string | null
+          created_at?: string | null
+          id?: string
+          lesson_id: string
+          mark?: number | null
+          session_date?: string
+          student_id: string
+          teacher_id: string
+          updated_at?: string | null
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string | null
+          id?: string
+          lesson_id?: string
+          mark?: number | null
+          session_date?: string
+          student_id?: string
+          teacher_id?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_progress_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       teacher_students: {
         Row: {
           id: string
