@@ -70,6 +70,19 @@ export const StudentProgressDialog = ({
         .select("id, full_name, email")
         .in("id", studentIds);
 
+      // Build name lookup
+      const nameMap: Record<string, string> = {};
+      profiles?.forEach((p) => { nameMap[p.id] = p.full_name || "Unnamed Student"; });
+      setStudentProfiles(nameMap);
+
+      // Load ALL progress for this lesson (for charts)
+      const { data: allProg } = await supabase
+        .from("student_progress" as any)
+        .select("*")
+        .eq("lesson_id", lessonId)
+        .order("session_date", { ascending: true }) as { data: any[] | null };
+      setAllProgress(allProg || []);
+
       // Use rpc or raw query for new table not yet in types
       const { data: progress } = await supabase
         .from("student_progress" as any)
