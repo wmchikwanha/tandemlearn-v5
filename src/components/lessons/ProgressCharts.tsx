@@ -196,11 +196,7 @@ export const ClassAverageChart = ({
                 }}
                 formatter={(value: number) => [`${value}%`, "Average"]}
               />
-              <Bar dataKey="average" radius={[4, 4, 0, 0]}>
-                {chartData.map((entry, index) => (
-                  <Bar key={index} dataKey="average" fill={entry.fill} as="cell" />
-                ))}
-              </Bar>
+              <Bar dataKey="average" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
