@@ -26,6 +26,15 @@ interface LessonInfo {
   start_time: string;
 }
 
+interface ProgressRecord {
+  id: string;
+  lesson_id: string;
+  lessonTitle: string;
+  mark: number | null;
+  comment: string | null;
+  session_date: string;
+}
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const { toast } = useToast();
