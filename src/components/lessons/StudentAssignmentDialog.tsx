@@ -448,6 +448,15 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
                                 Selected
                               </Badge>
                             )}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6"
+                              onClick={() => setGuardianStudent({ id: student.id, name: student.full_name || student.email })}
+                              title="Guardian Access Code"
+                            >
+                              <Shield className="h-3 w-3" />
+                            </Button>
                             <Badge variant="default" className="text-xs flex items-center gap-1">
                               <UserCheck className="h-3 w-3" />
                               Assigned
