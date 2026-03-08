@@ -104,16 +104,30 @@ export const UserProfileMenu = ({ userName, userRole }: UserProfileMenuProps) =>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => navigate("/profile")}>
           <User className="mr-2 h-4 w-4" />
-          My Profile
+          {t('nav.profile')}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => navigate("/help")}>
           <Settings className="mr-2 h-4 w-4" />
-          Help & Settings
+          {t('nav.help')}
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {/* Language Switcher */}
+        <DropdownMenuLabel className="text-xs text-muted-foreground flex items-center gap-2">
+          <Globe className="h-3 w-3" />
+          {t('settings.language')}
+        </DropdownMenuLabel>
+        <div className="px-2 py-1.5">
+          <LanguageSwitcher compact />
+        </div>
+        <DropdownMenuSeparator />
+        {/* Data Usage */}
+        <div className="px-2 py-1.5">
+          <DataUsageEstimator />
+        </div>
         <DropdownMenuSeparator />
         <DropdownMenuLabel className="text-xs text-muted-foreground flex items-center gap-2">
           <Type className="h-3 w-3" />
-          Text Size
+          {t('settings.textSize')}
         </DropdownMenuLabel>
         <div className="flex items-center justify-between px-2 py-1.5">
           {fontSizeOptions.map((option, index) => (
