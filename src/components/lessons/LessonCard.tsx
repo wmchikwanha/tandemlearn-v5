@@ -64,6 +64,7 @@ export const LessonCard = ({ lesson, studentCount = 0, onEdit, onDelete, onDupli
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isDuplicateDialogOpen, setIsDuplicateDialogOpen] = useState(false);
   const [isAttendanceDialogOpen, setIsAttendanceDialogOpen] = useState(false);
+  const [isProgressDialogOpen, setIsProgressDialogOpen] = useState(false);
 
   const copyInviteLink = async () => {
     const inviteUrl = `${window.location.origin}/auth?lesson=${lesson.id}`;
