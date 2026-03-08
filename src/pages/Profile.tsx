@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, User, Mail, Shield, Save } from "lucide-react";
+import { ArrowLeft, User, Mail, Shield, Save, Globe } from "lucide-react";
 import Footer from "@/components/Footer";
 import { SouthAfricanSettings } from "@/components/SouthAfricanSettings";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
