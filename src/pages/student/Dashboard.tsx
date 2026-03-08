@@ -102,6 +102,28 @@ export default function Dashboard() {
         totalLessons: lessons.length,
       });
 
+      // Load progress records
+      const { data: progress } = await supabase
+        .from("student_progress" as any)
+        .select("*")
+        .eq("student_id", user.id)
+        .order("session_date", { ascending: false }) as { data: any[] | null };
+
+      if (progress && lessons.length > 0) {
+        const records: ProgressRecord[] = progress.map((p: any) => {
+          const lesson = lessons.find((l) => l.id === p.lesson_id);
+          return {
+            id: p.id,
+            lesson_id: p.lesson_id,
+            lessonTitle: lesson?.title || "Unknown Lesson",
+            mark: p.mark,
+            comment: p.comment,
+            session_date: p.session_date,
+          };
+        });
+        setProgressRecords(records);
+      }
+
       setLoading(false);
     } catch (error: any) {
       console.error("Error loading dashboard:", error);
