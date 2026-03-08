@@ -35,6 +35,7 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <OfflineBanner />
+      <DataSaverBanner />
       <Toaster />
       <Sonner />
       <BrowserRouter>
