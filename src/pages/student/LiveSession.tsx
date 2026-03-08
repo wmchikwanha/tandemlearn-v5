@@ -83,6 +83,17 @@ const LiveSession = () => {
     if (sessionName) {
       initializeSession();
     }
+    
+    // Record departure on unmount
+    return () => {
+      if (lesson?.id) {
+        supabase.auth.getUser().then(({ data: { user } }) => {
+          if (user) {
+            recordDeparture(lesson.id, user.id);
+          }
+        });
+      }
+    };
   }, [sessionName]);
 
   useEffect(() => {

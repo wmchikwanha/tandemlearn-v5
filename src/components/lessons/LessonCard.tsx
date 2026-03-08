@@ -8,6 +8,7 @@ import { StudentAssignmentDialog } from "./StudentAssignmentDialog";
 import { LessonMaterialsList } from "./LessonMaterialsList";
 import { LessonMaterialsUpload } from "./LessonMaterialsUpload";
 import { DuplicateLessonDialog } from "./DuplicateLessonDialog";
+import { AttendanceView } from "./AttendanceView";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
