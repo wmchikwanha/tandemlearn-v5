@@ -201,6 +201,7 @@ const Profile = () => {
           {/* Connectivity & Power Settings */}
           <SouthAfricanSettings />
         </div>
+      </div>
       <Footer />
     </div>
   );
