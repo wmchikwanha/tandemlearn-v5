@@ -6,8 +6,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Search, UserCheck, UserX, UserPlus, Mail } from "lucide-react";
+import { Search, UserCheck, UserX, UserPlus, Mail, Shield } from "lucide-react";
 import { InviteStudentDialog } from "./InviteStudentDialog";
+import { GuardianCodeDialog } from "@/components/guardian/GuardianCodeDialog";
 
 interface Student {
   id: string;
