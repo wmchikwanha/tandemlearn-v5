@@ -31,6 +31,7 @@ const fontSizeOptions = [
 export const UserProfileMenu = ({ userName, userRole }: UserProfileMenuProps) => {
   const navigate = useNavigate();
   const { fontSize, setFontSize } = useAccessibility();
+  const { t } = useLanguage();
   const [name, setName] = useState(userName || "");
   const [email, setEmail] = useState("");
 
