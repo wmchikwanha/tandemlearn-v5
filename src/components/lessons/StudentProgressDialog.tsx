@@ -206,9 +206,9 @@ export const StudentProgressDialog = ({
         acc[name].count += 1;
         return acc;
       }, {})
-  ).map(([student_name, { total, count }]) => ({
+  ).map(([student_name, val]) => ({
     student_name,
-    average: total / count,
+    average: (val as { total: number; count: number }).total / (val as { total: number; count: number }).count,
   }));
 
   return (
