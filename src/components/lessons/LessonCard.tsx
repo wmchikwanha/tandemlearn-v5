@@ -10,6 +10,7 @@ import { LessonMaterialsUpload } from "./LessonMaterialsUpload";
 import { DuplicateLessonDialog } from "./DuplicateLessonDialog";
 import { AttendanceView } from "./AttendanceView";
 import { WhatsAppShare } from "@/components/WhatsAppShare";
+import { StudentProgressDialog } from "./StudentProgressDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
