@@ -155,6 +155,13 @@ export const LessonCard = ({ lesson, studentCount = 0, onEdit, onDelete, onDupli
             <Link2 className="mr-2 h-4 w-4" />
             Copy Link
           </Button>
+          <WhatsAppShare
+            lessonTitle={lesson.title}
+            lessonId={lesson.id}
+            dayOfWeek={lesson.day_of_week}
+            startTime={lesson.start_time}
+            size="sm"
+          />
           <div className="flex gap-1 ml-auto">
             <Button
               variant="ghost"
