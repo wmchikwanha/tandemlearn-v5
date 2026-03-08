@@ -207,7 +207,15 @@ export const LessonCard = ({ lesson, studentCount = 0, onEdit, onDelete, onDupli
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+      <Dialog open={isAttendanceDialogOpen} onOpenChange={setIsAttendanceDialogOpen}>
+        <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Attendance - {lesson.title}</DialogTitle>
+          </DialogHeader>
+          <AttendanceView lessonId={lesson.id} lessonTitle={lesson.title} />
+        </DialogContent>
+      </Dialog>
+
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Lesson</AlertDialogTitle>
