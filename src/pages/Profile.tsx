@@ -10,6 +10,8 @@ import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, User, Mail, Shield, Save } from "lucide-react";
 import Footer from "@/components/Footer";
 import { SouthAfricanSettings } from "@/components/SouthAfricanSettings";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const Profile = () => {
   const navigate = useNavigate();
