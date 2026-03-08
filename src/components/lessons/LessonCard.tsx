@@ -152,6 +152,14 @@ export const LessonCard = ({ lesson, studentCount = 0, onEdit, onDelete, onDupli
           <Button
             variant="outline"
             size="sm"
+            onClick={() => setIsProgressDialogOpen(true)}
+          >
+            <TrendingUp className="mr-2 h-4 w-4" />
+            Progress
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             onClick={copyInviteLink}
           >
             <Link2 className="mr-2 h-4 w-4" />
