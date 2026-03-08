@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, TrendingUp, BookOpen, Hand, Mic, Calendar } from "lucide-react";
+import { ArrowLeft, TrendingUp, BookOpen, Hand, Mic, Calendar, MessageSquare } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import Footer from "@/components/Footer";
 
@@ -26,12 +26,22 @@ interface LessonInfo {
   start_time: string;
 }
 
+interface ProgressRecord {
+  id: string;
+  lesson_id: string;
+  lessonTitle: string;
+  mark: number | null;
+  comment: string | null;
+  session_date: string;
+}
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [participationHistory, setParticipationHistory] = useState<ParticipationRecord[]>([]);
   const [assignedLessons, setAssignedLessons] = useState<LessonInfo[]>([]);
+  const [progressRecords, setProgressRecords] = useState<ProgressRecord[]>([]);
   const [stats, setStats] = useState({
     totalSessions: 0,
     timesHandRaised: 0,
@@ -91,6 +101,28 @@ export default function Dashboard() {
         timesContributed,
         totalLessons: lessons.length,
       });
+
+      // Load progress records
+      const { data: progress } = await supabase
+        .from("student_progress" as any)
+        .select("*")
+        .eq("student_id", user.id)
+        .order("session_date", { ascending: false }) as { data: any[] | null };
+
+      if (progress && lessons.length > 0) {
+        const records: ProgressRecord[] = progress.map((p: any) => {
+          const lesson = lessons.find((l) => l.id === p.lesson_id);
+          return {
+            id: p.id,
+            lesson_id: p.lesson_id,
+            lessonTitle: lesson?.title || "Unknown Lesson",
+            mark: p.mark,
+            comment: p.comment,
+            session_date: p.session_date,
+          };
+        });
+        setProgressRecords(records);
+      }
 
       setLoading(false);
     } catch (error: any) {
@@ -281,6 +313,65 @@ export default function Dashboard() {
                   ))}
                 </TableBody>
               </Table>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Progress & Marks */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <TrendingUp className="h-5 w-5 text-primary" />
+              My Progress & Marks
+            </CardTitle>
+            <CardDescription>Marks and comments from your teachers</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {progressRecords.length === 0 ? (
+              <p className="text-muted-foreground text-center py-8">No progress records yet</p>
+            ) : (
+              <div className="space-y-3">
+                {progressRecords.map((record) => (
+                  <div
+                    key={record.id}
+                    className="p-4 rounded-lg border bg-card hover:bg-accent/50 transition-colors"
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-medium">{record.lessonTitle}</span>
+                      <div className="flex items-center gap-2">
+                        {record.mark !== null && (
+                          <Badge
+                            variant="outline"
+                            className={`text-sm font-bold ${
+                              record.mark >= 75
+                                ? "text-green-600 border-green-500/30"
+                                : record.mark >= 50
+                                ? "text-amber-600 border-amber-500/30"
+                                : "text-red-600 border-red-500/30"
+                            }`}
+                          >
+                            {record.mark}%
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground mb-1">
+                      {new Date(record.session_date).toLocaleDateString("en-US", {
+                        weekday: "short",
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
+                    </p>
+                    {record.comment && (
+                      <div className="flex items-start gap-2 mt-2 p-2 rounded bg-muted/50">
+                        <MessageSquare className="h-3.5 w-3.5 text-muted-foreground mt-0.5 shrink-0" />
+                        <p className="text-sm text-muted-foreground">{record.comment}</p>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             )}
           </CardContent>
         </Card>
