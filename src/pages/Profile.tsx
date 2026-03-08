@@ -197,7 +197,9 @@ const Profile = () => {
               </div>
             </CardContent>
           </Card>
-        </div>
+
+          {/* Connectivity & Power Settings */}
+          <SouthAfricanSettings />
       </div>
       <Footer />
     </div>
