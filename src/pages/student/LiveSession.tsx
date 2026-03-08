@@ -32,6 +32,7 @@ import { TranscriptMessage } from "@/components/TranscriptMessage";
 import { SyncStatusIndicator } from "@/components/SyncStatusIndicator";
 import { PushNotificationToggle } from "@/components/PushNotificationToggle";
 import { FloorControlIndicator } from "@/components/FloorControlIndicator";
+import { recordAttendance, recordDeparture } from "@/utils/attendanceTracker";
 
 interface Lesson {
   id: string;
