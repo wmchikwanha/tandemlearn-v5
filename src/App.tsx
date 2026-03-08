@@ -28,6 +28,7 @@ import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
 import Safeguarding from "./pages/Safeguarding";
 import Accessibility from "./pages/Accessibility";
+import GuardianDashboard from "./pages/GuardianDashboard";
 
 const queryClient = new QueryClient();
 
