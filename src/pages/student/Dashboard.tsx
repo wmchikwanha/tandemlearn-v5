@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, TrendingUp, BookOpen, Hand, Mic, Calendar } from "lucide-react";
+import { ArrowLeft, TrendingUp, BookOpen, Hand, Mic, Calendar, MessageSquare } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import Footer from "@/components/Footer";
 
