@@ -146,4 +146,42 @@ All colors MUST be HSL.
     font-size: 1.25rem;
     line-height: 1.85;
   }
+
+  /* Data Saver Mode — reduce animations and visual weight */
+  [data-data-saver="true"] * {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.05s !important;
+  }
+
+  [data-data-saver="true"] img:not([data-essential]) {
+    image-rendering: pixelated;
+  }
+
+  [data-data-saver="true"] .shadow-lg,
+  [data-data-saver="true"] .shadow-xl {
+    box-shadow: none !important;
+  }
+
+  /* Load Shedding / Power Saver Mode — minimal rendering */
+  [data-load-shedding="true"] * {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  [data-load-shedding="true"] {
+    --background: 0 0% 5%;
+    --foreground: 0 0% 90%;
+    --card: 0 0% 8%;
+    --card-foreground: 0 0% 90%;
+    --muted: 0 0% 15%;
+    --muted-foreground: 0 0% 65%;
+  }
+
+  [data-load-shedding="true"] .shadow-sm,
+  [data-load-shedding="true"] .shadow-md,
+  [data-load-shedding="true"] .shadow-lg,
+  [data-load-shedding="true"] .shadow-xl {
+    box-shadow: none !important;
+  }
 }
