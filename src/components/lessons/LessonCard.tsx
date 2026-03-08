@@ -141,6 +141,14 @@ export const LessonCard = ({ lesson, studentCount = 0, onEdit, onDelete, onDupli
           <Button
             variant="outline"
             size="sm"
+            onClick={() => setIsAttendanceDialogOpen(true)}
+          >
+            <ClipboardList className="mr-2 h-4 w-4" />
+            Attendance
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             onClick={copyInviteLink}
           >
             <Link2 className="mr-2 h-4 w-4" />
