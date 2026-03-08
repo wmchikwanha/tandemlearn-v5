@@ -318,6 +318,20 @@ export default function Dashboard() {
           </CardContent>
         </Card>
 
+        {/* Progress Trend Chart */}
+        {progressRecords.filter(r => r.mark !== null).length > 0 && (
+          <ProgressTrendChart
+            data={progressRecords.filter(r => r.mark !== null).map(r => ({
+              session_date: r.session_date,
+              mark: r.mark,
+              lesson_title: r.lessonTitle,
+            }))}
+            groupBy="lesson"
+            title="My Progress Over Time"
+            description="Your marks across lessons over time"
+          />
+        )}
+
         {/* Progress & Marks */}
         <Card>
           <CardHeader>
