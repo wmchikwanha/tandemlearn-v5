@@ -8,9 +8,10 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { 
   ArrowLeft, Shield, Calendar, Clock, Users, BookOpen, 
-  FileText, CheckCircle, XCircle, TrendingUp 
+  FileText, CheckCircle, XCircle, TrendingUp, MessageSquare 
 } from "lucide-react";
 import Footer from "@/components/Footer";
+import { ProgressTrendChart } from "@/components/lessons/ProgressCharts";
 
 interface Lesson {
   id: string;

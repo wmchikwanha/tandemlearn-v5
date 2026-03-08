@@ -115,12 +115,26 @@ serve(async (req) => {
       materials = materialsData || [];
     }
 
+    // Get student progress/marks
+    let progress: any[] = [];
+    if (lessonIds.length > 0) {
+      const { data: progressData } = await supabase
+        .from('student_progress')
+        .select('id, lesson_id, mark, comment, session_date')
+        .eq('student_id', studentId)
+        .order('session_date', { ascending: false })
+        .limit(100);
+
+      progress = progressData || [];
+    }
+
     return new Response(
       JSON.stringify({
         studentName: codeData.student_name,
         lessons,
         attendance: attendance || [],
         materials,
+        progress,
       }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
