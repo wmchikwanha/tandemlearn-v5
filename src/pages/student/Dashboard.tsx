@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, TrendingUp, BookOpen, Hand, Mic, Calendar, MessageSquare } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import Footer from "@/components/Footer";
+import { ProgressTrendChart } from "@/components/lessons/ProgressCharts";
 
 interface ParticipationRecord {
   id: string;
@@ -316,6 +317,20 @@ export default function Dashboard() {
             )}
           </CardContent>
         </Card>
+
+        {/* Progress Trend Chart */}
+        {progressRecords.filter(r => r.mark !== null).length > 0 && (
+          <ProgressTrendChart
+            data={progressRecords.filter(r => r.mark !== null).map(r => ({
+              session_date: r.session_date,
+              mark: r.mark,
+              lesson_title: r.lessonTitle,
+            }))}
+            groupBy="lesson"
+            title="My Progress Over Time"
+            description="Your marks across lessons over time"
+          />
+        )}
 
         {/* Progress & Marks */}
         <Card>
