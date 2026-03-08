@@ -239,6 +239,10 @@ export const StudentProgressDialog = ({
                 <BarChart3 className="mr-2 h-4 w-4" />
                 Charts
               </TabsTrigger>
+              <TabsTrigger value="export">
+                <Download className="mr-2 h-4 w-4" />
+                Export
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="record" className="space-y-4">
