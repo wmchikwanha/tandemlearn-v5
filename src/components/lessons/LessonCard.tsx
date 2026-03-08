@@ -1,13 +1,14 @@
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Edit, Trash2, Users, Clock, FileText, Link2, Copy } from "lucide-react";
+import { Edit, Trash2, Users, Clock, FileText, Link2, Copy, ClipboardList } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { StudentAssignmentDialog } from "./StudentAssignmentDialog";
 import { LessonMaterialsList } from "./LessonMaterialsList";
 import { LessonMaterialsUpload } from "./LessonMaterialsUpload";
 import { DuplicateLessonDialog } from "./DuplicateLessonDialog";
+import { AttendanceView } from "./AttendanceView";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -60,6 +61,7 @@ export const LessonCard = ({ lesson, studentCount = 0, onEdit, onDelete, onDupli
   const [refreshMaterials, setRefreshMaterials] = useState(0);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isDuplicateDialogOpen, setIsDuplicateDialogOpen] = useState(false);
+  const [isAttendanceDialogOpen, setIsAttendanceDialogOpen] = useState(false);
 
   const copyInviteLink = async () => {
     const inviteUrl = `${window.location.origin}/auth?lesson=${lesson.id}`;
@@ -139,6 +141,14 @@ export const LessonCard = ({ lesson, studentCount = 0, onEdit, onDelete, onDupli
           <Button
             variant="outline"
             size="sm"
+            onClick={() => setIsAttendanceDialogOpen(true)}
+          >
+            <ClipboardList className="mr-2 h-4 w-4" />
+            Attendance
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             onClick={copyInviteLink}
           >
             <Link2 className="mr-2 h-4 w-4" />
@@ -194,6 +204,15 @@ export const LessonCard = ({ lesson, studentCount = 0, onEdit, onDelete, onDupli
               refreshTrigger={refreshMaterials}
             />
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isAttendanceDialogOpen} onOpenChange={setIsAttendanceDialogOpen}>
+        <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Attendance - {lesson.title}</DialogTitle>
+          </DialogHeader>
+          <AttendanceView lessonId={lesson.id} lessonTitle={lesson.title} />
         </DialogContent>
       </Dialog>
 

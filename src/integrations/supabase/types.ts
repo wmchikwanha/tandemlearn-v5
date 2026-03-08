@@ -64,6 +64,50 @@ export type Database = {
           },
         ]
       }
+      lesson_attendance: {
+        Row: {
+          created_at: string | null
+          duration_minutes: number | null
+          id: string
+          join_method: string | null
+          joined_at: string
+          left_at: string | null
+          lesson_id: string
+          session_date: string
+          student_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          duration_minutes?: number | null
+          id?: string
+          join_method?: string | null
+          joined_at?: string
+          left_at?: string | null
+          lesson_id: string
+          session_date?: string
+          student_id: string
+        }
+        Update: {
+          created_at?: string | null
+          duration_minutes?: number | null
+          id?: string
+          join_method?: string | null
+          joined_at?: string
+          left_at?: string | null
+          lesson_id?: string
+          session_date?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_attendance_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lesson_materials: {
         Row: {
           file_name: string

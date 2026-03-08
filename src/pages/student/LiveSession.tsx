@@ -32,6 +32,7 @@ import { TranscriptMessage } from "@/components/TranscriptMessage";
 import { SyncStatusIndicator } from "@/components/SyncStatusIndicator";
 import { PushNotificationToggle } from "@/components/PushNotificationToggle";
 import { FloorControlIndicator } from "@/components/FloorControlIndicator";
+import { recordAttendance, recordDeparture } from "@/utils/attendanceTracker";
 
 interface Lesson {
   id: string;
@@ -82,6 +83,17 @@ const LiveSession = () => {
     if (sessionName) {
       initializeSession();
     }
+    
+    // Record departure on unmount
+    return () => {
+      if (lesson?.id) {
+        supabase.auth.getUser().then(({ data: { user } }) => {
+          if (user) {
+            recordDeparture(lesson.id, user.id);
+          }
+        });
+      }
+    };
   }, [sessionName]);
 
   useEffect(() => {
@@ -146,6 +158,9 @@ const LiveSession = () => {
     if (lessonData) {
       setLesson(lessonData);
       setVideoEnabled((lessonData as any).video_enabled || false);
+      
+      // Auto-record attendance
+      recordAttendance(lessonData.id, user.id);
     }
 
     // Join session as participant - preserve is_unmuted state if already exists
