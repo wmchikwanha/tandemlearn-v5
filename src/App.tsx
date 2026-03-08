@@ -32,6 +32,7 @@ import Accessibility from "./pages/Accessibility";
 const queryClient = new QueryClient();
 
 const App = () => (
+  <LanguageProvider>
   <AccessibilityProvider>
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
