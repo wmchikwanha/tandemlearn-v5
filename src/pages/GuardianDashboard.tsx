@@ -42,11 +42,20 @@ interface Material {
   material_type: string | null;
 }
 
+interface ProgressRecord {
+  id: string;
+  lesson_id: string;
+  mark: number | null;
+  comment: string | null;
+  session_date: string;
+}
+
 interface GuardianData {
   studentName: string;
   lessons: Lesson[];
   attendance: AttendanceRecord[];
   materials: Material[];
+  progress: ProgressRecord[];
 }
 
 const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
