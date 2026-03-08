@@ -254,6 +254,13 @@ export const LessonCard = ({ lesson, studentCount = 0, onEdit, onDelete, onDupli
         </AlertDialogContent>
       </AlertDialog>
 
+      <StudentProgressDialog
+        open={isProgressDialogOpen}
+        onOpenChange={setIsProgressDialogOpen}
+        lessonId={lesson.id}
+        lessonTitle={lesson.title}
+      />
+
       <DuplicateLessonDialog
         open={isDuplicateDialogOpen}
         onOpenChange={setIsDuplicateDialogOpen}
