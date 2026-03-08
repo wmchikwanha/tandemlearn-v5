@@ -503,6 +503,15 @@ export const StudentAssignmentDialog = ({ open, onOpenChange, lessonId, lessonTi
         onOpenChange={setIsInviteDialogOpen}
         onInviteSent={loadStudentsAndAssignments}
       />
+
+      {guardianStudent && (
+        <GuardianCodeDialog
+          open={!!guardianStudent}
+          onOpenChange={(open) => { if (!open) setGuardianStudent(null); }}
+          studentId={guardianStudent.id}
+          studentName={guardianStudent.name}
+        />
+      )}
     </>
   );
 };
