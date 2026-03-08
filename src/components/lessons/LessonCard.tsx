@@ -216,6 +216,7 @@ export const LessonCard = ({ lesson, studentCount = 0, onEdit, onDelete, onDupli
         </DialogContent>
       </Dialog>
 
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Lesson</AlertDialogTitle>
