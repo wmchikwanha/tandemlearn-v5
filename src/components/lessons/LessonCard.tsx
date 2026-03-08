@@ -1,7 +1,7 @@
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Edit, Trash2, Users, Clock, FileText, Link2, Copy, ClipboardList } from "lucide-react";
+import { Edit, Trash2, Users, Clock, FileText, Link2, Copy, ClipboardList, MessageCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { StudentAssignmentDialog } from "./StudentAssignmentDialog";
@@ -9,6 +9,7 @@ import { LessonMaterialsList } from "./LessonMaterialsList";
 import { LessonMaterialsUpload } from "./LessonMaterialsUpload";
 import { DuplicateLessonDialog } from "./DuplicateLessonDialog";
 import { AttendanceView } from "./AttendanceView";
+import { WhatsAppShare } from "@/components/WhatsAppShare";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -154,6 +155,13 @@ export const LessonCard = ({ lesson, studentCount = 0, onEdit, onDelete, onDupli
             <Link2 className="mr-2 h-4 w-4" />
             Copy Link
           </Button>
+          <WhatsAppShare
+            lessonTitle={lesson.title}
+            lessonId={lesson.id}
+            dayOfWeek={lesson.day_of_week}
+            startTime={lesson.start_time}
+            size="sm"
+          />
           <div className="flex gap-1 ml-auto">
             <Button
               variant="ghost"

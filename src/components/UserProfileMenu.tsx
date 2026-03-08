@@ -11,8 +11,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { User, Settings, LogOut, ChevronDown, Type, Check } from "lucide-react";
+import { User, Settings, LogOut, ChevronDown, Type, Globe } from "lucide-react";
 import { useAccessibility } from "@/contexts/AccessibilityContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { DataUsageEstimator } from "@/components/DataUsageEstimator";
 
 interface UserProfileMenuProps {
   userName?: string;
@@ -28,6 +31,7 @@ const fontSizeOptions = [
 export const UserProfileMenu = ({ userName, userRole }: UserProfileMenuProps) => {
   const navigate = useNavigate();
   const { fontSize, setFontSize } = useAccessibility();
+  const { t } = useLanguage();
   const [name, setName] = useState(userName || "");
   const [email, setEmail] = useState("");
 
@@ -100,16 +104,30 @@ export const UserProfileMenu = ({ userName, userRole }: UserProfileMenuProps) =>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => navigate("/profile")}>
           <User className="mr-2 h-4 w-4" />
-          My Profile
+          {t('nav.profile')}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => navigate("/help")}>
           <Settings className="mr-2 h-4 w-4" />
-          Help & Settings
+          {t('nav.help')}
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {/* Language Switcher */}
+        <DropdownMenuLabel className="text-xs text-muted-foreground flex items-center gap-2">
+          <Globe className="h-3 w-3" />
+          {t('settings.language')}
+        </DropdownMenuLabel>
+        <div className="px-2 py-1.5">
+          <LanguageSwitcher compact />
+        </div>
+        <DropdownMenuSeparator />
+        {/* Data Usage */}
+        <div className="px-2 py-1.5">
+          <DataUsageEstimator />
+        </div>
         <DropdownMenuSeparator />
         <DropdownMenuLabel className="text-xs text-muted-foreground flex items-center gap-2">
           <Type className="h-3 w-3" />
-          Text Size
+          {t('settings.textSize')}
         </DropdownMenuLabel>
         <div className="flex items-center justify-between px-2 py-1.5">
           {fontSizeOptions.map((option, index) => (
@@ -131,7 +149,7 @@ export const UserProfileMenu = ({ userName, userRole }: UserProfileMenuProps) =>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive">
           <LogOut className="mr-2 h-4 w-4" />
-          Logout
+          {t('nav.logout')}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

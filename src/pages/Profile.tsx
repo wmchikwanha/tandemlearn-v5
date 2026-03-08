@@ -7,9 +7,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, User, Mail, Shield, Save } from "lucide-react";
+import { ArrowLeft, User, Mail, Shield, Save, Globe } from "lucide-react";
 import Footer from "@/components/Footer";
 import { SouthAfricanSettings } from "@/components/SouthAfricanSettings";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const Profile = () => {
   const navigate = useNavigate();
@@ -195,6 +197,20 @@ const Profile = () => {
                   {userId.slice(0, 8)}...
                 </span>
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Language Settings */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Globe className="h-5 w-5" />
+                Language / Ulimi / Taal
+              </CardTitle>
+              <CardDescription>Choose your preferred language</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <LanguageSwitcher />
             </CardContent>
           </Card>
 

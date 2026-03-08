@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { DataSaverBanner } from "@/components/DataSaverBanner";
 import { AccessibilityProvider } from "@/contexts/AccessibilityContext";
+import { LanguageProvider } from "@/contexts/LanguageContext";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import RoleSelection from "./pages/RoleSelection";
@@ -31,6 +32,7 @@ import Accessibility from "./pages/Accessibility";
 const queryClient = new QueryClient();
 
 const App = () => (
+  <LanguageProvider>
   <AccessibilityProvider>
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -68,6 +70,7 @@ const App = () => (
     </TooltipProvider>
   </QueryClientProvider>
   </AccessibilityProvider>
+  </LanguageProvider>
 );
 
 export default App;
