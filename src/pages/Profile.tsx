@@ -200,6 +200,20 @@ const Profile = () => {
             </CardContent>
           </Card>
 
+          {/* Language Settings */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Globe className="h-5 w-5" />
+                Language / Ulimi / Taal
+              </CardTitle>
+              <CardDescription>Choose your preferred language</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <LanguageSwitcher />
+            </CardContent>
+          </Card>
+
           {/* Connectivity & Power Settings */}
           <SouthAfricanSettings />
         </div>
