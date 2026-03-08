@@ -41,6 +41,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [participationHistory, setParticipationHistory] = useState<ParticipationRecord[]>([]);
   const [assignedLessons, setAssignedLessons] = useState<LessonInfo[]>([]);
+  const [progressRecords, setProgressRecords] = useState<ProgressRecord[]>([]);
   const [stats, setStats] = useState({
     totalSessions: 0,
     timesHandRaised: 0,
