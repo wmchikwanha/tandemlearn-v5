@@ -1,7 +1,7 @@
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Edit, Trash2, Users, Clock, FileText, Link2, Copy } from "lucide-react";
+import { Edit, Trash2, Users, Clock, FileText, Link2, Copy, ClipboardList } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { StudentAssignmentDialog } from "./StudentAssignmentDialog";
