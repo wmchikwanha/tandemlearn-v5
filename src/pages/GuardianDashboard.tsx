@@ -338,6 +338,88 @@ const GuardianDashboard = () => {
           )}
         </section>
 
+        {/* Progress & Marks */}
+        <section className="mb-8">
+          <h2 className="text-2xl font-semibold mb-4 flex items-center gap-2">
+            <TrendingUp className="h-5 w-5 text-primary" />
+            Marks & Teacher Comments
+          </h2>
+          {(!data.progress || data.progress.length === 0) ? (
+            <Card className="border-dashed">
+              <CardContent className="py-8 text-center">
+                <p className="text-muted-foreground">No marks recorded yet</p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-4">
+              {/* Trend Chart */}
+              {data.progress.filter(p => p.mark !== null).length > 0 && (
+                <ProgressTrendChart
+                  data={data.progress
+                    .filter(p => p.mark !== null)
+                    .map(p => {
+                      const lesson = data.lessons.find(l => l.id === p.lesson_id);
+                      return {
+                        session_date: p.session_date,
+                        mark: p.mark,
+                        lesson_title: lesson?.title || "Unknown Lesson",
+                      };
+                    })}
+                  groupBy="lesson"
+                  title={`${data.studentName}'s Progress Over Time`}
+                  description="Marks across lessons"
+                />
+              )}
+
+              {/* Marks List */}
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="space-y-3">
+                    {data.progress.map((record) => {
+                      const lesson = data.lessons.find(l => l.id === record.lesson_id);
+                      return (
+                        <div key={record.id} className="p-3 rounded-lg border bg-card">
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="font-medium text-sm">{lesson?.title || "Unknown Lesson"}</span>
+                            {record.mark !== null && (
+                              <Badge
+                                variant="outline"
+                                className={`text-sm font-bold ${
+                                  record.mark >= 75
+                                    ? "text-green-600 border-green-500/30"
+                                    : record.mark >= 50
+                                    ? "text-amber-600 border-amber-500/30"
+                                    : "text-red-600 border-red-500/30"
+                                }`}
+                              >
+                                {record.mark}%
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            {new Date(record.session_date).toLocaleDateString("en-ZA", {
+                              weekday: "short",
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })}
+                          </p>
+                          {record.comment && (
+                            <div className="flex items-start gap-2 mt-2 p-2 rounded bg-muted/50">
+                              <MessageSquare className="h-3.5 w-3.5 text-muted-foreground mt-0.5 shrink-0" />
+                              <p className="text-sm text-muted-foreground">{record.comment}</p>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+        </section>
+
         <div className="text-center text-xs text-muted-foreground py-4">
           <p>This is a read-only view. For questions about your child's progress, please contact their teacher directly.</p>
         </div>
