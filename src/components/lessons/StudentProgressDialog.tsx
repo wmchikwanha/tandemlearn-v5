@@ -7,8 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Save, TrendingUp, Calendar, BarChart3 } from "lucide-react";
+import { Save, TrendingUp, Calendar, BarChart3, Download, FileSpreadsheet, FileText } from "lucide-react";
 import { ProgressTrendChart, ClassAverageChart } from "./ProgressCharts";
+import { exportProgressCSV, exportProgressPDF } from "@/utils/progressExport";
 
 interface StudentProgress {
   studentId: string;
@@ -238,6 +239,10 @@ export const StudentProgressDialog = ({
                 <BarChart3 className="mr-2 h-4 w-4" />
                 Charts
               </TabsTrigger>
+              <TabsTrigger value="export">
+                <Download className="mr-2 h-4 w-4" />
+                Export
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="record" className="space-y-4">
@@ -321,6 +326,63 @@ export const StudentProgressDialog = ({
                     title="Class Averages"
                   />
                 </>
+              )}
+            </TabsContent>
+
+            <TabsContent value="export" className="space-y-4">
+              {allProgress.length === 0 ? (
+                <div className="text-center py-12">
+                  <p className="text-muted-foreground">No progress data to export yet.</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Export all recorded marks and comments for <strong>{lessonTitle}</strong>.
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Button
+                      variant="outline"
+                      className="h-auto py-6 flex-col gap-2"
+                      onClick={() => {
+                        const rows = allProgress.map((p: any) => ({
+                          studentName: studentProfiles[p.student_id] || "Unknown",
+                          studentEmail: students.find(s => s.studentId === p.student_id)?.studentEmail || "",
+                          lessonTitle,
+                          sessionDate: p.session_date,
+                          mark: p.mark,
+                          comment: p.comment,
+                        }));
+                        exportProgressCSV(rows, `progress-${lessonTitle.replace(/\s+/g, '-').toLowerCase()}`);
+                      }}
+                    >
+                      <FileSpreadsheet className="h-8 w-8 text-green-600" />
+                      <span className="font-medium">Download CSV</span>
+                      <span className="text-xs text-muted-foreground">Spreadsheet format</span>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="h-auto py-6 flex-col gap-2"
+                      onClick={() => {
+                        const rows = allProgress.map((p: any) => ({
+                          studentName: studentProfiles[p.student_id] || "Unknown",
+                          studentEmail: students.find(s => s.studentId === p.student_id)?.studentEmail || "",
+                          lessonTitle,
+                          sessionDate: p.session_date,
+                          mark: p.mark,
+                          comment: p.comment,
+                        }));
+                        exportProgressPDF(rows, `Progress Report — ${lessonTitle}`, `progress-${lessonTitle.replace(/\s+/g, '-').toLowerCase()}`);
+                      }}
+                    >
+                      <FileText className="h-8 w-8 text-red-600" />
+                      <span className="font-medium">Print / Save PDF</span>
+                      <span className="text-xs text-muted-foreground">Printable report</span>
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {allProgress.length} record(s) across {Object.keys(studentProfiles).length} student(s)
+                  </p>
+                </div>
               )}
             </TabsContent>
           </Tabs>
