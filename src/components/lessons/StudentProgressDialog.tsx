@@ -188,6 +188,29 @@ export const StudentProgressDialog = ({
     return "text-red-600";
   };
 
+  const chartData = allProgress
+    .filter((p: any) => p.mark !== null)
+    .map((p: any) => ({
+      session_date: p.session_date,
+      mark: p.mark,
+      student_name: studentProfiles[p.student_id] || "Unknown",
+    }));
+
+  const classAverages = Object.entries(
+    allProgress
+      .filter((p: any) => p.mark !== null)
+      .reduce((acc: Record<string, { total: number; count: number }>, p: any) => {
+        const name = studentProfiles[p.student_id] || "Unknown";
+        if (!acc[name]) acc[name] = { total: 0, count: 0 };
+        acc[name].total += p.mark;
+        acc[name].count += 1;
+        return acc;
+      }, {})
+  ).map(([student_name, { total, count }]) => ({
+    student_name,
+    average: total / count,
+  }));
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
@@ -198,16 +221,6 @@ export const StudentProgressDialog = ({
           </DialogTitle>
         </DialogHeader>
 
-        <div className="flex items-center gap-2 mb-4">
-          <Calendar className="h-4 w-4 text-muted-foreground" />
-          <Input
-            type="date"
-            value={sessionDate}
-            onChange={(e) => setSessionDate(e.target.value)}
-            className="w-auto"
-          />
-        </div>
-
         {loading ? (
           <div className="text-center py-8 text-muted-foreground">Loading students...</div>
         ) : students.length === 0 ? (
@@ -215,58 +228,102 @@ export const StudentProgressDialog = ({
             <p className="text-muted-foreground">No students assigned to this lesson yet.</p>
           </div>
         ) : (
-          <div className="space-y-4">
-            {students.map((student) => (
-              <div
-                key={student.studentId}
-                className="p-4 rounded-lg border bg-card space-y-3"
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-medium">{student.studentName}</p>
-                    <p className="text-xs text-muted-foreground">{student.studentEmail}</p>
-                  </div>
-                  {student.mark !== null && (
-                    <Badge
-                      variant="outline"
-                      className={`text-sm font-bold ${getMarkColor(student.mark)}`}
-                    >
-                      {student.mark}%
-                    </Badge>
-                  )}
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="w-24">
-                    <Input
-                      type="number"
-                      min={0}
-                      max={100}
-                      placeholder="Mark"
-                      value={student.mark ?? ""}
-                      onChange={(e) => updateMark(student.studentId, e.target.value)}
-                      className="text-center"
-                    />
-                  </div>
-                  <div className="flex-1">
-                    <Textarea
-                      placeholder="Comment (optional)"
-                      value={student.comment}
-                      onChange={(e) =>
-                        updateComment(student.studentId, e.target.value.slice(0, 500))
-                      }
-                      className="min-h-[60px] resize-none"
-                      rows={2}
-                    />
-                  </div>
-                </div>
-              </div>
-            ))}
+          <Tabs defaultValue="record" className="w-full">
+            <TabsList className="mb-4">
+              <TabsTrigger value="record">
+                <Save className="mr-2 h-4 w-4" />
+                Record Marks
+              </TabsTrigger>
+              <TabsTrigger value="charts">
+                <BarChart3 className="mr-2 h-4 w-4" />
+                Charts
+              </TabsTrigger>
+            </TabsList>
 
-            <Button onClick={saveProgress} disabled={saving} className="w-full">
-              <Save className="mr-2 h-4 w-4" />
-              {saving ? "Saving..." : "Save Progress"}
-            </Button>
-          </div>
+            <TabsContent value="record" className="space-y-4">
+              <div className="flex items-center gap-2 mb-2">
+                <Calendar className="h-4 w-4 text-muted-foreground" />
+                <Input
+                  type="date"
+                  value={sessionDate}
+                  onChange={(e) => setSessionDate(e.target.value)}
+                  className="w-auto"
+                />
+              </div>
+
+              {students.map((student) => (
+                <div
+                  key={student.studentId}
+                  className="p-4 rounded-lg border bg-card space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-medium">{student.studentName}</p>
+                      <p className="text-xs text-muted-foreground">{student.studentEmail}</p>
+                    </div>
+                    {student.mark !== null && (
+                      <Badge
+                        variant="outline"
+                        className={`text-sm font-bold ${getMarkColor(student.mark)}`}
+                      >
+                        {student.mark}%
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="w-24">
+                      <Input
+                        type="number"
+                        min={0}
+                        max={100}
+                        placeholder="Mark"
+                        value={student.mark ?? ""}
+                        onChange={(e) => updateMark(student.studentId, e.target.value)}
+                        className="text-center"
+                      />
+                    </div>
+                    <div className="flex-1">
+                      <Textarea
+                        placeholder="Comment (optional)"
+                        value={student.comment}
+                        onChange={(e) =>
+                          updateComment(student.studentId, e.target.value.slice(0, 500))
+                        }
+                        className="min-h-[60px] resize-none"
+                        rows={2}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+
+              <Button onClick={saveProgress} disabled={saving} className="w-full">
+                <Save className="mr-2 h-4 w-4" />
+                {saving ? "Saving..." : "Save Progress"}
+              </Button>
+            </TabsContent>
+
+            <TabsContent value="charts" className="space-y-4">
+              {chartData.length === 0 ? (
+                <div className="text-center py-12">
+                  <p className="text-muted-foreground">No marks recorded yet. Record some marks first to see trends.</p>
+                </div>
+              ) : (
+                <>
+                  <ProgressTrendChart
+                    data={chartData}
+                    groupBy="student"
+                    title="Student Trends Over Time"
+                    description="Individual student marks across sessions"
+                  />
+                  <ClassAverageChart
+                    data={classAverages}
+                    title="Class Averages"
+                  />
+                </>
+              )}
+            </TabsContent>
+          </Tabs>
         )}
       </DialogContent>
     </Dialog>
