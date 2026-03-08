@@ -35,6 +35,42 @@ export type Database = {
         }
         Relationships: []
       }
+      guardian_access_codes: {
+        Row: {
+          access_code: string
+          created_at: string
+          expires_at: string | null
+          id: string
+          is_active: boolean
+          last_accessed_at: string | null
+          student_id: string
+          student_name: string
+          teacher_id: string
+        }
+        Insert: {
+          access_code: string
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean
+          last_accessed_at?: string | null
+          student_id: string
+          student_name: string
+          teacher_id: string
+        }
+        Update: {
+          access_code?: string
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean
+          last_accessed_at?: string | null
+          student_id?: string
+          student_name?: string
+          teacher_id?: string
+        }
+        Relationships: []
+      }
       lesson_assignments: {
         Row: {
           enrolled_at: string | null
