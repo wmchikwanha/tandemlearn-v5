@@ -7,8 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Save, TrendingUp, Calendar, BarChart3 } from "lucide-react";
+import { Save, TrendingUp, Calendar, BarChart3, Download, FileSpreadsheet, FileText } from "lucide-react";
 import { ProgressTrendChart, ClassAverageChart } from "./ProgressCharts";
+import { exportProgressCSV, exportProgressPDF } from "@/utils/progressExport";
 
 interface StudentProgress {
   studentId: string;
