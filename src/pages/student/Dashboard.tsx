@@ -316,6 +316,65 @@ export default function Dashboard() {
             )}
           </CardContent>
         </Card>
+
+        {/* Progress & Marks */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <TrendingUp className="h-5 w-5 text-primary" />
+              My Progress & Marks
+            </CardTitle>
+            <CardDescription>Marks and comments from your teachers</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {progressRecords.length === 0 ? (
+              <p className="text-muted-foreground text-center py-8">No progress records yet</p>
+            ) : (
+              <div className="space-y-3">
+                {progressRecords.map((record) => (
+                  <div
+                    key={record.id}
+                    className="p-4 rounded-lg border bg-card hover:bg-accent/50 transition-colors"
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-medium">{record.lessonTitle}</span>
+                      <div className="flex items-center gap-2">
+                        {record.mark !== null && (
+                          <Badge
+                            variant="outline"
+                            className={`text-sm font-bold ${
+                              record.mark >= 75
+                                ? "text-green-600 border-green-500/30"
+                                : record.mark >= 50
+                                ? "text-amber-600 border-amber-500/30"
+                                : "text-red-600 border-red-500/30"
+                            }`}
+                          >
+                            {record.mark}%
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground mb-1">
+                      {new Date(record.session_date).toLocaleDateString("en-US", {
+                        weekday: "short",
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
+                    </p>
+                    {record.comment && (
+                      <div className="flex items-start gap-2 mt-2 p-2 rounded bg-muted/50">
+                        <MessageSquare className="h-3.5 w-3.5 text-muted-foreground mt-0.5 shrink-0" />
+                        <p className="text-sm text-muted-foreground">{record.comment}</p>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </main>
       <Footer />
     </div>
