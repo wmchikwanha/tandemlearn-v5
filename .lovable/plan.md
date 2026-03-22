@@ -1,121 +1,68 @@
 
 
-# Plan: Sign-Speak Integration + Build Error Fixes
+# Revised Plan: Provider-Agnostic Sign Language Architecture
 
-## Overview
-Integrate Sign-Speak's React SDK (`@sign-speak/react-sdk`) to provide real-time ASL avatar translation from transcript text. This replaces the static SVG placeholder signs with animated avatar videos generated from the teacher's speech. Also fix existing `NodeJS.Timeout` build errors.
+## Situation
 
-## Architecture
+Sign-Speak's avatar production requires a $20/month Pro plan. You're also waiting to hear from Signvrse. Rather than commit to either provider now, we should:
 
-```text
-Teacher speaks → Speech-to-text (existing) → New text sent to SignLanguagePanel
-                                              → SignProduction component renders ASL avatar
-                                              → Student sees avatar signing in real-time
-```
+1. **Fix the build errors** (these are blocking regardless)
+2. **Build a provider-agnostic architecture** that works with whichever service you choose — Sign-Speak, Signvrse, or another provider
+3. **Enhance the existing free local system** so it's more useful right now (sentence extraction, better keyword coverage, smoother UX)
 
-## Implementation
+This way, when a provider is confirmed, we just plug in their SDK/API — the rest of the architecture is ready.
 
-### 1. Fix Build Errors (5 files)
-Replace all `NodeJS.Timeout` references with `ReturnType<typeof setTimeout>` in:
-- `src/pages/Teacher.tsx` (line 42)
-- `src/pages/Student.tsx` (line 353)
-- `src/pages/student/LiveSession.tsx` (line 74)
-- `src/pages/teacher/Broadcast.tsx` (line 83)
-- `src/components/lessons/CreateLessonDialog.tsx` (line 59)
+## What gets built now
 
-### 2. Store Sign-Speak API Key
-Use the `add_secret` tool to request the Sign-Speak API key from you. This will be stored as `SIGN_SPEAK_API_KEY` and used by the edge function.
+### 1. Fix NodeJS.Timeout build errors (5 files)
+Replace `NodeJS.Timeout` with `ReturnType<typeof setTimeout>` across Teacher, Student, LiveSession, Broadcast, and CreateLessonDialog.
 
-### 3. Create Edge Function: `sign-speak-proxy`
-**New file:** `supabase/functions/sign-speak-proxy/index.ts`
+### 2. Update `signLanguageConfig.ts`
+- Add `SIGN_PROVIDER` field: `'local' | 'sign-speak' | 'signvrse' | 'custom'` — defaults to `'local'`
+- Add provider-specific config block (API URL, model preference, sentence buffer size)
+- Keep feature flags ready to flip when a provider is chosen
 
-Proxies text to the Sign-Speak RESTful ASL Production API. This keeps the API key server-side and allows rate limiting.
-- Accepts `{ text: string, model?: "MALE" | "FEMALE" }` 
-- Calls Sign-Speak's `produceSign` endpoint
-- Returns the avatar video URL/data
-- Includes CORS headers and JWT validation
+### 3. Update `signLanguageDetector.ts`
+- Add `extractRecentSentence()` — extracts the last complete sentence from transcript text
+- Keep existing keyword detection as the local fallback
+- Export both functions so the panel can use whichever mode is active
 
-### 4. Install Sign-Speak React SDK
-Add `@sign-speak/react-sdk` as a dependency. This provides the `<SignProduction>` component for rendering ASL avatars directly.
+### 4. Create `SignLanguageAvatar.tsx` (provider-agnostic wrapper)
+- Accepts `text`, `provider`, and `model` props
+- When provider is `'local'`: renders existing static SVG keyword signs (current behavior)
+- When provider is `'sign-speak'` or `'signvrse'`: renders a placeholder component that says "Avatar provider configured — awaiting API key"
+- Makes it trivial to drop in the real SDK later with zero architectural changes
 
-### 5. Create `SignSpeakAvatar` Component
-**New file:** `src/components/SignSpeakAvatar.tsx`
+### 5. Update `SignLanguagePanel.tsx`
+- Use `SignLanguageAvatar` instead of inline SVG rendering
+- Badge shows "Local Signs" (current), "AI Avatar" (when provider active)
+- Update roadmap dialog to reflect current status
+- Pass full sentences when available, keywords as fallback
 
-A wrapper component that:
-- Accepts `text` prop (the current sentence/phrase to translate)
-- Renders the `<SignProduction>` component from the SDK with the text
-- Supports `model` prop ("MALE"/"FEMALE") for avatar selection
-- Shows a loading state while avatar generates
-- Falls back to static SVG signs when offline (data saver mode)
-- Includes a provider preference setting for future ZSL reconfiguration
+### 6. Wire transcript sentences into live sessions
+- Update Student.tsx, LiveSession.tsx, Teacher.tsx, Broadcast.tsx to pass latest transcript sentence to SignLanguagePanel via a new `currentSentence` prop
 
-### 6. Update `SignLanguagePanel.tsx`
-Replace the static SVG display with the `SignSpeakAvatar` component:
-- When Sign-Speak is enabled: render `<SignSpeakAvatar>` with recent transcript text
-- When offline or data-saver: fall back to existing static SVG keyword matching
-- Update the roadmap info dialog to reflect Phase 2 status
-- Add a new badge: "AI Avatar" instead of "Demo Mode"
+## What this enables
 
-### 7. Update `signLanguageDetector.ts`
-Modify to extract full phrases/sentences (not just keywords) for avatar input. The avatar works better with complete phrases than single words. Add a `extractRecentSentence()` function that returns the last spoken sentence from the transcript.
+When you hear back from Signvrse (or decide on Sign-Speak Pro):
+- Change `SIGN_PROVIDER` from `'local'` to the chosen provider
+- Add the API key via secrets
+- Implement the ~30 lines of provider-specific rendering in `SignLanguageAvatar.tsx`
+- Everything else is already wired up
 
-### 8. Update `signLanguageConfig.ts`
-- Set `SIGN_LANGUAGE_FEATURES.API_INTEGRATION = true`
-- Add Sign-Speak specific config (model preference, sentence buffer size)
-- Add a `SIGN_PROVIDER` config field defaulting to `'sign-speak'` for future reconfiguration
-
-### 9. Wire Into Live Sessions
-Update the transcript flow in `Student.tsx`, `LiveSession.tsx`, `Teacher.tsx`, and `Broadcast.tsx` to pass the latest transcript sentence to the `SignLanguagePanel` instead of just detected keywords.
-
-## Technical Details
-
-### Sign-Speak SDK Usage
-```tsx
-import { SignProduction } from '@sign-speak/react-sdk';
-
-<SignProduction 
-  text="Hello, welcome to today's lesson" 
-  model="MALE" 
-/>
-```
-
-### API Key Setup
-The Sign-Speak API key is set client-side via:
-```typescript
-import { setKey } from '@sign-speak/react-sdk/network/key';
-setKey('your-api-key');
-```
-
-Since this runs client-side, we have two options:
-- **Option A**: Use the SDK directly with a publishable API key (if Sign-Speak supports restricted keys)
-- **Option B**: Proxy through the edge function for all requests (more secure, adds latency)
-
-We will use **Option A** if the key is publishable, otherwise **Option B** with the edge function proxy.
-
-### Data Saver / Offline Fallback
-The accessibility context already has `dataSaver` mode. When enabled:
-- Skip avatar generation (bandwidth heavy)
-- Fall back to existing static SVG keyword matching
-- Show a note explaining avatar is disabled to save data
-
-### Future Reconfiguration
-The `SIGN_PROVIDER` config makes it straightforward to swap Sign-Speak for Signvrse or a ZSL-specific provider later. The `SignSpeakAvatar` component is isolated so only that file needs changing.
-
-## Files Changed Summary
+## Files changed
 
 | File | Change |
 |------|--------|
 | 5 files with `NodeJS.Timeout` | Fix build errors |
-| `src/components/SignSpeakAvatar.tsx` | New - avatar wrapper component |
-| `src/components/SignLanguagePanel.tsx` | Update to use avatar |
+| `src/utils/signLanguageConfig.ts` | Add provider config |
 | `src/utils/signLanguageDetector.ts` | Add sentence extraction |
-| `src/utils/signLanguageConfig.ts` | Update feature flags |
-| `supabase/functions/sign-speak-proxy/index.ts` | New - API proxy |
+| `src/components/SignLanguageAvatar.tsx` | New — provider-agnostic wrapper |
+| `src/components/SignLanguagePanel.tsx` | Use new avatar component |
 | `src/pages/Student.tsx` | Pass sentences to panel |
 | `src/pages/student/LiveSession.tsx` | Pass sentences to panel |
 | `src/pages/Teacher.tsx` | Pass sentences to panel |
 | `src/pages/teacher/Broadcast.tsx` | Pass sentences to panel |
 
-## Prerequisites
-You will need a **Sign-Speak API key** from [sign-speak.com](https://sign-speak.com). I will prompt you to enter it once we begin implementation.
+No API keys needed. No paid services. Everything works locally now and is ready for a provider when you choose one.
 
