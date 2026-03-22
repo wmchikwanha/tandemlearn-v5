@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, MessageSquare, Download, Trash2, BookOpen, Search, Filter, Share2, Users } from "lucide-react";
+import { ArrowLeft, MessageSquare, Download, Trash2, BookOpen, Search, Filter, Share2, Users, Sparkles } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,8 @@ import { TextToSpeech } from "@/components/TextToSpeech";
 import { SpeakButton } from "@/components/SpeakButton";
 import { VoiceInput } from "@/components/VoiceInput";
 import Footer from "@/components/Footer";
+import { LessonSummaryCard } from "@/components/student/LessonSummaryCard";
+import { Dialog as SummaryDialog, DialogContent as SummaryDialogContent, DialogHeader as SummaryDialogHeader, DialogTitle as SummaryDialogTitle } from "@/components/ui/dialog";
 
 interface SavedTranscript {
   id: string;
@@ -45,6 +47,7 @@ const Transcripts = () => {
   const [dateFilter, setDateFilter] = useState("all");
   const [isTeacher, setIsTeacher] = useState(false);
   const [sharingTranscriptId, setSharingTranscriptId] = useState<string | null>(null);
+  const [summaryTranscript, setSummaryTranscript] = useState<SavedTranscript | null>(null);
 
   useEffect(() => {
     loadTranscripts();
@@ -369,10 +372,19 @@ const Transcripts = () => {
                         {transcript.transcript_text.substring(0, 200)}...
                       </p>
                     </div>
-                    <div className="flex gap-2 flex-shrink-0">
+                    <div className="flex gap-2 flex-shrink-0 flex-wrap justify-end">
+                      <Button
+                        onClick={() => setSummaryTranscript(transcript)}
+                        variant="default"
+                        size="sm"
+                        className="gap-2"
+                      >
+                        <Sparkles className="h-4 w-4" />
+                        AI Summary
+                      </Button>
                       <Button
                         onClick={() => openAIChat(transcript)}
-                        variant="default"
+                        variant="outline"
                         size="sm"
                         className="gap-2"
                       >
