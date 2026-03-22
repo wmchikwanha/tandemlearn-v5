@@ -498,6 +498,22 @@ const Transcripts = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* AI Summary Dialog */}
+      <SummaryDialog open={!!summaryTranscript} onOpenChange={(open) => !open && setSummaryTranscript(null)}>
+        <SummaryDialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <SummaryDialogHeader>
+            <SummaryDialogTitle>AI Lesson Summary</SummaryDialogTitle>
+          </SummaryDialogHeader>
+          {summaryTranscript && (
+            <LessonSummaryCard
+              lessonId={summaryTranscript.session_name}
+              lessonTitle={summaryTranscript.title}
+              transcriptText={summaryTranscript.transcript_text}
+            />
+          )}
+        </SummaryDialogContent>
+      </SummaryDialog>
     </div>
   );
 };
