@@ -10,7 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useRoleProtection } from "@/hooks/useRoleProtection";
 import { ArrowLeft, Download, Wifi, WifiOff, Save, BookOpen, Eye, Calendar, Mic, MicOff, Hand, Send, BarChart3 } from "lucide-react";
 import { SignLanguagePanel } from "@/components/SignLanguagePanel";
-import { detectSignKeyword } from "@/utils/signLanguageDetector";
+import { detectSignKeyword, extractRecentSentence } from "@/utils/signLanguageDetector";
 import { TextToSpeech } from "@/components/TextToSpeech";
 import Footer from "@/components/Footer";
 import { AboutDialog } from "@/components/AboutDialog";
@@ -45,6 +45,7 @@ const Student = () => {
   const [isLive, setIsLive] = useState(false);
   const [showSignLanguage, setShowSignLanguage] = useState(true);
   const [currentSign, setCurrentSign] = useState<string | null>(null);
+  const [currentSentence, setCurrentSentence] = useState<string | null>(null);
   const [isUnmuted, setIsUnmuted] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [studentName, setStudentName] = useState("");
@@ -77,6 +78,7 @@ const Student = () => {
       if (detectedSign) {
         setCurrentSign(detectedSign);
       }
+      setCurrentSentence(extractRecentSentence(transcript));
     }
   }, [transcript, showSignLanguage]);
 
@@ -350,7 +352,7 @@ const Student = () => {
     recognitionRef.current.maxAlternatives = 1;
 
     let transcriptBuffer = "";
-    let bufferTimeout: NodeJS.Timeout;
+    let bufferTimeout: ReturnType<typeof setTimeout>;
     let lastResultIndex = 0;
 
     recognitionRef.current.onstart = () => {
@@ -889,7 +891,7 @@ const Student = () => {
             </div>
 
             {/* Sign Language Panel */}
-            <SignLanguagePanel currentSign={currentSign} isVisible={showSignLanguage} />
+            <SignLanguagePanel currentSign={currentSign} currentSentence={currentSentence} isVisible={showSignLanguage} />
           </div>
         </Card>
       </div>

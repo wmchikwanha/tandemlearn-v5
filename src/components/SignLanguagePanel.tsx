@@ -1,4 +1,3 @@
-import { useState, useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,9 +10,12 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { SignLanguageVideoViewer } from "./SignLanguageVideoViewer";
+import { SignLanguageAvatar } from "./SignLanguageAvatar";
+import { SIGN_PROVIDER, SIGN_PROVIDER_CONFIG } from "@/utils/signLanguageConfig";
 
 interface SignLanguagePanelProps {
   currentSign: string | null;
+  currentSentence?: string | null;
   isVisible: boolean;
   videoEnabled?: boolean;
   videoActive?: boolean;
@@ -22,31 +24,14 @@ interface SignLanguagePanelProps {
 
 export const SignLanguagePanel = ({ 
   currentSign, 
+  currentSentence = null,
   isVisible, 
   videoEnabled = false,
   videoActive = false,
   lessonId
 }: SignLanguagePanelProps) => {
-  const [displayedSign, setDisplayedSign] = useState<string | null>(null);
-  const [fadeIn, setFadeIn] = useState(false);
-
-  useEffect(() => {
-    if (currentSign && !videoEnabled) {
-      setFadeIn(false);
-      setTimeout(() => {
-        setDisplayedSign(currentSign);
-        setFadeIn(true);
-      }, 100);
-
-      // Auto-hide after 4 seconds
-      const timer = setTimeout(() => {
-        setFadeIn(false);
-        setTimeout(() => setDisplayedSign(null), 300);
-      }, 4000);
-
-      return () => clearTimeout(timer);
-    }
-  }, [currentSign, videoEnabled]);
+  const config = SIGN_PROVIDER_CONFIG[SIGN_PROVIDER];
+  const isAiProvider = SIGN_PROVIDER !== 'local';
 
   if (!isVisible) return null;
 
@@ -60,9 +45,13 @@ export const SignLanguagePanel = ({
             <Badge variant="secondary" className="bg-green-500/10 text-green-600 border-green-500/20">
               Live Video
             </Badge>
+          ) : isAiProvider ? (
+            <Badge variant="secondary" className="bg-blue-500/10 text-blue-600 border-blue-500/20">
+              AI Avatar
+            </Badge>
           ) : (
             <Badge variant="secondary" className="bg-amber-500/10 text-amber-600 border-amber-500/20">
-              Demo Mode
+              Local Signs
             </Badge>
           )}
         </div>
@@ -78,11 +67,11 @@ export const SignLanguagePanel = ({
               <DialogDescription className="space-y-3 pt-2">
                 <div>
                   <strong className="text-foreground">Phase 1 (Current):</strong>
-                  <p>Demo with 20 common educational signs using placeholder illustrations.</p>
+                  <p>Local keyword signs with 20+ common educational terms. Provider: {config.name}</p>
                 </div>
                 <div>
                   <strong className="text-foreground">Phase 2 (Funded):</strong>
-                  <p>500+ sign video library with Zimbabwean Sign Language (ZSL) content.</p>
+                  <p>AI avatar integration (Sign-Speak or Signvrse) for full sentence translation.</p>
                 </div>
                 <div>
                   <strong className="text-foreground">Phase 3 (Vision):</strong>
@@ -99,45 +88,16 @@ export const SignLanguagePanel = ({
         </Dialog>
       </div>
 
-      {/* Content Area - Full height for video */}
+      {/* Content Area */}
       {(videoEnabled || videoActive) && lessonId ? (
         <div className="flex-1 min-h-0">
           <SignLanguageVideoViewer lessonId={lessonId} videoActive={videoActive} />
         </div>
       ) : (
-        <div className="flex-1 flex items-center justify-center">
-          <div className={`transition-all duration-300 ${fadeIn ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}>
-            {displayedSign ? (
-              <div className="text-center space-y-4">
-                <div className="w-48 h-48 mx-auto bg-background rounded-lg border-2 border-primary/20 shadow-lg flex items-center justify-center p-4">
-                  <img
-                    src={`/signs/${displayedSign}.svg`}
-                    alt={`Sign for ${displayedSign}`}
-                    className="w-full h-full object-contain"
-                    onError={(e) => {
-                      e.currentTarget.src = '/signs/placeholder.svg';
-                    }}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <p className="text-2xl font-bold text-primary capitalize">{displayedSign}</p>
-                  <p className="text-sm text-muted-foreground">Zimbabwean Sign Language</p>
-                </div>
-              </div>
-            ) : (
-              <div className="text-center space-y-4 opacity-50">
-                <div className="w-48 h-48 mx-auto bg-background rounded-lg border-2 border-dashed border-muted-foreground/30 flex items-center justify-center">
-                  <img
-                    src="/signs/placeholder.svg"
-                    alt="Waiting for signs"
-                    className="w-32 h-32 object-contain opacity-40"
-                  />
-                </div>
-                <p className="text-muted-foreground">Listening for keywords...</p>
-              </div>
-            )}
-          </div>
-        </div>
+        <SignLanguageAvatar 
+          keyword={currentSign} 
+          sentence={currentSentence}
+        />
       )}
     </div>
   );

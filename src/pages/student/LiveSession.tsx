@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { SignLanguagePanel } from "@/components/SignLanguagePanel";
-import { detectSignKeyword } from "@/utils/signLanguageDetector";
+import { detectSignKeyword, extractRecentSentence } from "@/utils/signLanguageDetector";
 import { TextToSpeech } from "@/components/TextToSpeech";
 import Footer from "@/components/Footer";
 import { useNetworkStatus } from "@/hooks/use-network-status";
@@ -54,6 +54,7 @@ const LiveSession = () => {
   const [isLive, setIsLive] = useState(false);
   const [showSignLanguage, setShowSignLanguage] = useState(true);
   const [currentSign, setCurrentSign] = useState<string | null>(null);
+  const [currentSentence, setCurrentSentence] = useState<string | null>(null);
   const [isUnmuted, setIsUnmuted] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [studentName, setStudentName] = useState("");
@@ -71,7 +72,7 @@ const LiveSession = () => {
   const isUnmutedRef = useRef(false);
   const shouldRestartRef = useRef(false);
   const lastFinalTranscriptRef = useRef<string>("");
-  const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSpeechTimeRef = useRef<number>(Date.now());
   const pendingTranscriptRef = useRef<string>("");
   const currentSpeechBufferRef = useRef<string>(""); // Accumulates speech for current speaking session
@@ -104,6 +105,7 @@ const LiveSession = () => {
       if (detectedSign) {
         setCurrentSign(detectedSign);
       }
+      setCurrentSentence(extractRecentSentence(transcript));
     }
   }, [transcript, showSignLanguage]);
 
@@ -903,6 +905,7 @@ const LiveSession = () => {
               <Card className="overflow-hidden">
                 <SignLanguagePanel 
                   currentSign={currentSign} 
+                  currentSentence={currentSentence}
                   isVisible={showSignLanguage}
                   videoEnabled={videoEnabled}
                   videoActive={videoActive}
