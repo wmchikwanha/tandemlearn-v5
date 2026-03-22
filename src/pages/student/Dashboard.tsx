@@ -6,10 +6,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, TrendingUp, BookOpen, Hand, Mic, Calendar, MessageSquare } from "lucide-react";
+import { ArrowLeft, TrendingUp, BookOpen, Hand, Mic, Calendar, MessageSquare, Sparkles } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import Footer from "@/components/Footer";
 import { ProgressTrendChart } from "@/components/lessons/ProgressCharts";
+import { AchievementsList } from "@/components/student/AchievementsList";
+import { LessonSummaryCard } from "@/components/student/LessonSummaryCard";
+import { checkAndAwardAchievements, calculateStreak } from "@/utils/achievementChecker";
 
 interface ParticipationRecord {
   id: string;
@@ -36,6 +39,20 @@ interface ProgressRecord {
   session_date: string;
 }
 
+interface EarnedAchievement {
+  achievement_type: string;
+  earned_at: string;
+}
+
+interface TranscriptForSummary {
+  id: string;
+  title: string;
+  transcript_text: string;
+  lesson_session_name: string;
+  lessonId?: string;
+  lessonTitle?: string;
+}
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -43,6 +60,9 @@ export default function Dashboard() {
   const [participationHistory, setParticipationHistory] = useState<ParticipationRecord[]>([]);
   const [assignedLessons, setAssignedLessons] = useState<LessonInfo[]>([]);
   const [progressRecords, setProgressRecords] = useState<ProgressRecord[]>([]);
+  const [achievements, setAchievements] = useState<EarnedAchievement[]>([]);
+  const [streak, setStreak] = useState(0);
+  const [recentTranscripts, setRecentTranscripts] = useState<TranscriptForSummary[]>([]);
   const [stats, setStats] = useState({
     totalSessions: 0,
     timesHandRaised: 0,
@@ -57,17 +77,13 @@ export default function Dashboard() {
   const loadDashboardData = async () => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        navigate("/auth");
-        return;
-      }
+      if (!user) { navigate("/auth"); return; }
 
       // Load assigned lessons
       const { data: assignments, error: assignError } = await supabase
         .from("lesson_assignments")
         .select("lesson_id, lessons(id, title, session_name, day_of_week, start_time)")
         .eq("student_id", user.id);
-
       if (assignError) throw assignError;
 
       const lessons = assignments?.map(a => ({
@@ -77,7 +93,6 @@ export default function Dashboard() {
         day_of_week: (a.lessons as any).day_of_week,
         start_time: (a.lessons as any).start_time,
       })) || [];
-
       setAssignedLessons(lessons);
 
       // Load participation history
@@ -86,22 +101,13 @@ export default function Dashboard() {
         .select("*")
         .eq("user_id", user.id)
         .order("joined_at", { ascending: false });
-
       if (partError) throw partError;
-
       setParticipationHistory(participation || []);
 
-      // Calculate stats
       const totalSessions = participation?.length || 0;
       const timesHandRaised = participation?.filter(p => p.hand_raised).length || 0;
       const timesContributed = participation?.filter(p => p.is_unmuted).length || 0;
-
-      setStats({
-        totalSessions,
-        timesHandRaised,
-        timesContributed,
-        totalLessons: lessons.length,
-      });
+      setStats({ totalSessions, timesHandRaised, timesContributed, totalLessons: lessons.length });
 
       // Load progress records
       const { data: progress } = await supabase
@@ -113,28 +119,94 @@ export default function Dashboard() {
       if (progress && lessons.length > 0) {
         const records: ProgressRecord[] = progress.map((p: any) => {
           const lesson = lessons.find((l) => l.id === p.lesson_id);
-          return {
-            id: p.id,
-            lesson_id: p.lesson_id,
-            lessonTitle: lesson?.title || "Unknown Lesson",
-            mark: p.mark,
-            comment: p.comment,
-            session_date: p.session_date,
-          };
+          return { id: p.id, lesson_id: p.lesson_id, lessonTitle: lesson?.title || "Unknown Lesson", mark: p.mark, comment: p.comment, session_date: p.session_date };
         });
         setProgressRecords(records);
       }
 
+      // Load achievements
+      const { data: achievementData } = await (supabase
+        .from("student_achievements" as any)
+        .select("achievement_type, earned_at")
+        .eq("student_id", user.id) as any);
+      setAchievements((achievementData as EarnedAchievement[]) || []);
+
+      // Calculate streak
+      const currentStreak = await calculateStreak(user.id);
+      setStreak(currentStreak);
+
+      // Load recent transcripts for AI summary
+      const { data: transcripts } = await supabase
+        .from("saved_transcripts")
+        .select("id, title, transcript_text, session_name")
+        .eq("saved_by", user.id)
+        .order("saved_at", { ascending: false })
+        .limit(3);
+
+      if (transcripts) {
+        const mapped: TranscriptForSummary[] = transcripts.map(t => {
+          const lesson = lessons.find(l => l.session_name === t.session_name);
+          return {
+            id: t.id,
+            title: t.title,
+            transcript_text: t.transcript_text,
+            lesson_session_name: t.session_name,
+            lessonId: lesson?.id,
+            lessonTitle: lesson?.title,
+          };
+        });
+        setRecentTranscripts(mapped);
+      }
+
+      // Check for new achievements
+      const highestMark = progress?.reduce((max: number, p: any) => (p.mark > max ? p.mark : max), 0) || 0;
+      const { data: summaryCount } = await (supabase
+        .from("lesson_summaries" as any)
+        .select("id", { count: "exact", head: true })
+        .eq("student_id", user.id) as any);
+      const { data: vocabCount } = await (supabase
+        .from("student_vocabulary" as any)
+        .select("id", { count: "exact", head: true })
+        .eq("student_id", user.id) as any);
+      const { data: masteredCount } = await (supabase
+        .from("student_vocabulary" as any)
+        .select("id", { count: "exact", head: true })
+        .eq("student_id", user.id)
+        .eq("mastered", true) as any);
+
+      await checkAndAwardAchievements(
+        {
+          userId: user.id,
+          totalSessions,
+          timesHandRaised,
+          timesContributed,
+          highestMark,
+          currentStreak,
+          totalSummaries: (summaryCount as any[])?.length || 0,
+          totalVocab: (vocabCount as any[])?.length || 0,
+          masteredVocab: (masteredCount as any[])?.length || 0,
+        },
+        (_type, title, emoji) => {
+          toast({ title: `${emoji} Achievement Unlocked!`, description: title });
+          // Refresh achievements
+          loadAchievements(user.id);
+        }
+      );
+
       setLoading(false);
     } catch (error: any) {
       console.error("Error loading dashboard:", error);
-      toast({
-        title: "Error",
-        description: "Failed to load dashboard data",
-        variant: "destructive",
-      });
+      toast({ title: "Error", description: "Failed to load dashboard data", variant: "destructive" });
       setLoading(false);
     }
+  };
+
+  const loadAchievements = async (userId: string) => {
+    const { data } = await (supabase
+      .from("student_achievements" as any)
+      .select("achievement_type, earned_at")
+      .eq("student_id", userId) as any);
+    setAchievements((data as EarnedAchievement[]) || []);
   };
 
   const getDayName = (day: number) => {
@@ -147,10 +219,7 @@ export default function Dashboard() {
       <div className="min-h-screen bg-background p-8">
         <Skeleton className="h-12 w-64 mb-8" />
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-          <Skeleton className="h-32" />
-          <Skeleton className="h-32" />
-          <Skeleton className="h-32" />
-          <Skeleton className="h-32" />
+          <Skeleton className="h-32" /><Skeleton className="h-32" /><Skeleton className="h-32" /><Skeleton className="h-32" />
         </div>
       </div>
     );
@@ -161,11 +230,7 @@ export default function Dashboard() {
       <header className="border-b bg-card">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => navigate("/student/timetable")}
-            >
+            <Button variant="ghost" size="icon" onClick={() => navigate("/student/timetable")}>
               <ArrowLeft className="h-5 w-5" />
             </Button>
             <div>
@@ -173,12 +238,16 @@ export default function Dashboard() {
               <p className="text-sm text-muted-foreground">Track your learning journey</p>
             </div>
           </div>
+          <Button variant="outline" className="gap-2" onClick={() => navigate("/student/vocabulary")}>
+            <BookOpen className="h-4 w-4" />
+            My Word Bank
+          </Button>
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-8">
+      <main className="container mx-auto px-4 py-8 space-y-8">
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium">Total Lessons</CardTitle>
@@ -189,7 +258,6 @@ export default function Dashboard() {
               <p className="text-xs text-muted-foreground">Assigned to you</p>
             </CardContent>
           </Card>
-
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium">Sessions Attended</CardTitle>
@@ -200,7 +268,6 @@ export default function Dashboard() {
               <p className="text-xs text-muted-foreground">Total participations</p>
             </CardContent>
           </Card>
-
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium">Hand Raised</CardTitle>
@@ -211,7 +278,6 @@ export default function Dashboard() {
               <p className="text-xs text-muted-foreground">Times asked questions</p>
             </CardContent>
           </Card>
-
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium">Contributions</CardTitle>
@@ -224,8 +290,31 @@ export default function Dashboard() {
           </Card>
         </div>
 
+        {/* Achievements */}
+        <AchievementsList earned={achievements} streak={streak} />
+
+        {/* AI Lesson Summaries */}
+        {recentTranscripts.length > 0 && (
+          <div>
+            <h2 className="text-lg font-semibold flex items-center gap-2 mb-4">
+              <Sparkles className="h-5 w-5 text-primary" />
+              AI Lesson Summaries
+            </h2>
+            <div className="grid gap-4">
+              {recentTranscripts.filter(t => t.lessonId).map((t) => (
+                <LessonSummaryCard
+                  key={t.id}
+                  lessonId={t.lessonId!}
+                  lessonTitle={t.lessonTitle || t.title}
+                  transcriptText={t.transcript_text}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Assigned Lessons */}
-        <Card className="mb-8">
+        <Card>
           <CardHeader>
             <CardTitle>My Lessons</CardTitle>
             <CardDescription>All lessons you're enrolled in</CardDescription>
@@ -249,9 +338,7 @@ export default function Dashboard() {
                       <TableCell className="font-medium">{lesson.title}</TableCell>
                       <TableCell>{getDayName(lesson.day_of_week)}</TableCell>
                       <TableCell>{lesson.start_time}</TableCell>
-                      <TableCell>
-                        <Badge variant="secondary">{lesson.session_name}</Badge>
-                      </TableCell>
+                      <TableCell><Badge variant="secondary">{lesson.session_name}</Badge></TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -285,27 +372,18 @@ export default function Dashboard() {
                       <TableCell className="font-medium">{record.session_name}</TableCell>
                       <TableCell>
                         {new Date(record.joined_at).toLocaleDateString()} at{" "}
-                        {new Date(record.joined_at).toLocaleTimeString([], { 
-                          hour: '2-digit', 
-                          minute: '2-digit' 
-                        })}
+                        {new Date(record.joined_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </TableCell>
                       <TableCell>
                         {record.hand_raised ? (
-                          <Badge variant="default" className="gap-1">
-                            <Hand className="h-3 w-3" />
-                            Yes
-                          </Badge>
+                          <Badge variant="default" className="gap-1"><Hand className="h-3 w-3" />Yes</Badge>
                         ) : (
                           <Badge variant="outline">No</Badge>
                         )}
                       </TableCell>
                       <TableCell>
                         {record.is_unmuted ? (
-                          <Badge variant="default" className="gap-1">
-                            <Mic className="h-3 w-3" />
-                            Yes
-                          </Badge>
+                          <Badge variant="default" className="gap-1"><Mic className="h-3 w-3" />Yes</Badge>
                         ) : (
                           <Badge variant="outline">No</Badge>
                         )}
@@ -322,9 +400,7 @@ export default function Dashboard() {
         {progressRecords.filter(r => r.mark !== null).length > 0 && (
           <ProgressTrendChart
             data={progressRecords.filter(r => r.mark !== null).map(r => ({
-              session_date: r.session_date,
-              mark: r.mark,
-              lesson_title: r.lessonTitle,
+              session_date: r.session_date, mark: r.mark, lesson_title: r.lessonTitle,
             }))}
             groupBy="lesson"
             title="My Progress Over Time"
@@ -347,36 +423,24 @@ export default function Dashboard() {
             ) : (
               <div className="space-y-3">
                 {progressRecords.map((record) => (
-                  <div
-                    key={record.id}
-                    className="p-4 rounded-lg border bg-card hover:bg-accent/50 transition-colors"
-                  >
+                  <div key={record.id} className="p-4 rounded-lg border bg-card hover:bg-accent/50 transition-colors">
                     <div className="flex items-center justify-between mb-1">
                       <span className="font-medium">{record.lessonTitle}</span>
-                      <div className="flex items-center gap-2">
-                        {record.mark !== null && (
-                          <Badge
-                            variant="outline"
-                            className={`text-sm font-bold ${
-                              record.mark >= 75
-                                ? "text-green-600 border-green-500/30"
-                                : record.mark >= 50
-                                ? "text-amber-600 border-amber-500/30"
-                                : "text-red-600 border-red-500/30"
-                            }`}
-                          >
-                            {record.mark}%
-                          </Badge>
-                        )}
-                      </div>
+                      {record.mark !== null && (
+                        <Badge
+                          variant="outline"
+                          className={`text-sm font-bold ${
+                            record.mark >= 75 ? "text-green-600 border-green-500/30"
+                            : record.mark >= 50 ? "text-amber-600 border-amber-500/30"
+                            : "text-red-600 border-red-500/30"
+                          }`}
+                        >
+                          {record.mark}%
+                        </Badge>
+                      )}
                     </div>
                     <p className="text-xs text-muted-foreground mb-1">
-                      {new Date(record.session_date).toLocaleDateString("en-US", {
-                        weekday: "short",
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      })}
+                      {new Date(record.session_date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
                     </p>
                     {record.comment && (
                       <div className="flex items-start gap-2 mt-2 p-2 rounded bg-muted/50">

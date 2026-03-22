@@ -17,6 +17,7 @@ import TeacherLessons from "./pages/teacher/Lessons";
 import Student from "./pages/Student";
 import StudentTimetable from "./pages/student/Timetable";
 import StudentDashboard from "./pages/student/Dashboard";
+import VocabularyBank from "./components/student/VocabularyBank";
 import StudentLiveSession from "./pages/student/LiveSession";
 import Transcripts from "./pages/Transcripts";
 import Help from "./pages/Help";
@@ -54,6 +55,7 @@ const App = () => (
           <Route path="/student" element={<Student />} />
           <Route path="/student/timetable" element={<StudentTimetable />} />
           <Route path="/student/dashboard" element={<StudentDashboard />} />
+          <Route path="/student/vocabulary" element={<VocabularyBank />} />
           <Route path="/student/live/:sessionName" element={<StudentLiveSession />} />
           <Route path="/transcripts" element={<Transcripts />} />
           <Route path="/profile" element={<Profile />} />
