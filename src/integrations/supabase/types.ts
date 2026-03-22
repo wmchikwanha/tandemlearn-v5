@@ -191,6 +191,38 @@ export type Database = {
           },
         ]
       }
+      lesson_summaries: {
+        Row: {
+          created_at: string | null
+          id: string
+          lesson_id: string
+          student_id: string
+          summary_json: Json
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          lesson_id: string
+          student_id: string
+          summary_json: Json
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          lesson_id?: string
+          student_id?: string
+          summary_json?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_summaries_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lessons: {
         Row: {
           cancelled_message: string | null
@@ -451,6 +483,30 @@ export type Database = {
         }
         Relationships: []
       }
+      student_achievements: {
+        Row: {
+          achievement_type: string
+          earned_at: string | null
+          id: string
+          metadata: Json | null
+          student_id: string
+        }
+        Insert: {
+          achievement_type: string
+          earned_at?: string | null
+          id?: string
+          metadata?: Json | null
+          student_id: string
+        }
+        Update: {
+          achievement_type?: string
+          earned_at?: string | null
+          id?: string
+          metadata?: Json | null
+          student_id?: string
+        }
+        Relationships: []
+      }
       student_invitations: {
         Row: {
           created_at: string
@@ -518,6 +574,47 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "student_progress_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_vocabulary: {
+        Row: {
+          created_at: string | null
+          definition: string | null
+          example_sentence: string | null
+          id: string
+          lesson_id: string | null
+          mastered: boolean | null
+          student_id: string
+          term: string
+        }
+        Insert: {
+          created_at?: string | null
+          definition?: string | null
+          example_sentence?: string | null
+          id?: string
+          lesson_id?: string | null
+          mastered?: boolean | null
+          student_id: string
+          term: string
+        }
+        Update: {
+          created_at?: string | null
+          definition?: string | null
+          example_sentence?: string | null
+          id?: string
+          lesson_id?: string | null
+          mastered?: boolean | null
+          student_id?: string
+          term?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_vocabulary_lesson_id_fkey"
             columns: ["lesson_id"]
             isOneToOne: false
             referencedRelation: "lessons"
