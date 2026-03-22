@@ -1,45 +1,64 @@
 /**
  * Sign Language Configuration
  * 
- * Phase 1: Demo keywords with placeholder illustrations
- * Phase 2: Will be expanded to 500+ signs with video
- * Phase 3: Real-time ZSL translation with API integration
+ * Provider-agnostic architecture:
+ * - 'local': Free, offline SVG keyword signs (current default)
+ * - 'sign-speak': Sign-Speak Pro API ($20/month)
+ * - 'signvrse': Signvrse API (pending)
+ * - 'custom': Any custom provider
  */
+
+export type SignProvider = 'local' | 'sign-speak' | 'signvrse' | 'custom';
+
+export const SIGN_PROVIDER: SignProvider = 'local';
+
+export const SIGN_PROVIDER_CONFIG: Record<SignProvider, {
+  name: string;
+  apiUrl: string;
+  requiresApiKey: boolean;
+  supportsSentences: boolean;
+  supportsOffline: boolean;
+}> = {
+  local: {
+    name: 'Local Signs',
+    apiUrl: '',
+    requiresApiKey: false,
+    supportsSentences: false,
+    supportsOffline: true,
+  },
+  'sign-speak': {
+    name: 'Sign-Speak',
+    apiUrl: 'https://api.sign-speak.com',
+    requiresApiKey: true,
+    supportsSentences: true,
+    supportsOffline: false,
+  },
+  signvrse: {
+    name: 'Signvrse',
+    apiUrl: '',
+    requiresApiKey: true,
+    supportsSentences: true,
+    supportsOffline: false,
+  },
+  custom: {
+    name: 'Custom Provider',
+    apiUrl: '',
+    requiresApiKey: true,
+    supportsSentences: true,
+    supportsOffline: false,
+  },
+};
 
 export const SIGN_KEYWORDS = [
   // Classroom basics
-  'teacher',
-  'student',
-  'learn',
-  'learning',
-  'question',
-  'answer',
-  'help',
-  'listen',
-  'listening',
-  'understand',
-  'class',
-  
+  'teacher', 'student', 'learn', 'learning', 'question', 'answer',
+  'help', 'listen', 'listening', 'understand', 'class',
   // Actions
-  'read',
-  'reading',
-  'write',
-  'writing',
-  'think',
-  'thinking',
-  'remember',
-  'practice',
-  
+  'read', 'reading', 'write', 'writing', 'think', 'thinking',
+  'remember', 'practice',
   // Responses
-  'yes',
-  'no',
-  'please',
-  'thank you',
-  'thanks',
-  'good',
-  'correct',
-  'hello',
-  'welcome',
+  'yes', 'no', 'please', 'thank you', 'thanks', 'good',
+  'correct', 'hello', 'welcome',
 ] as const;
 
 export type SignKeyword = typeof SIGN_KEYWORDS[number];
@@ -63,15 +82,16 @@ export const SIGN_LANGUAGE_FEATURES = {
   BLUETOOTH_SYNC: false,
   
   // Analytics
-  USAGE_TRACKING: false, // Enable when ready for analytics
+  USAGE_TRACKING: false,
 } as const;
 
 /**
  * Configuration for sign display behavior
  */
 export const SIGN_DISPLAY_CONFIG = {
-  DISPLAY_DURATION: 4000, // How long to show each sign (ms)
-  FADE_DURATION: 300, // Fade in/out animation duration (ms)
-  COOLDOWN_PERIOD: 4000, // Minimum time between detections (ms)
-  MAX_RECENT_CONTEXT: 100, // Characters to analyze for keywords
+  DISPLAY_DURATION: 4000,
+  FADE_DURATION: 300,
+  COOLDOWN_PERIOD: 4000,
+  MAX_RECENT_CONTEXT: 100,
+  SENTENCE_BUFFER_SIZE: 200,
 } as const;

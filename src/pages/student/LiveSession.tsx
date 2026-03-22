@@ -71,7 +71,7 @@ const LiveSession = () => {
   const isUnmutedRef = useRef(false);
   const shouldRestartRef = useRef(false);
   const lastFinalTranscriptRef = useRef<string>("");
-  const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSpeechTimeRef = useRef<number>(Date.now());
   const pendingTranscriptRef = useRef<string>("");
   const currentSpeechBufferRef = useRef<string>(""); // Accumulates speech for current speaking session

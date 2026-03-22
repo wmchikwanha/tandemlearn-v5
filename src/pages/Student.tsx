@@ -350,7 +350,7 @@ const Student = () => {
     recognitionRef.current.maxAlternatives = 1;
 
     let transcriptBuffer = "";
-    let bufferTimeout: NodeJS.Timeout;
+    let bufferTimeout: ReturnType<typeof setTimeout>;
     let lastResultIndex = 0;
 
     recognitionRef.current.onstart = () => {

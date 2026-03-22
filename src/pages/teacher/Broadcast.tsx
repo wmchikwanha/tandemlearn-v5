@@ -80,7 +80,7 @@ const Broadcast = () => {
   
   const recognitionRef = useRef<any>(null);
   const transcriptRef = useRef<string>("");
-  const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSpeechTimeRef = useRef<number>(Date.now());
   const syncPendingRef = useRef<boolean>(false);
   const isRecordingRef = useRef<boolean>(false);

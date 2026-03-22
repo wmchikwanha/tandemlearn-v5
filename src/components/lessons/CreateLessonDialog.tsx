@@ -56,7 +56,7 @@ export const CreateLessonDialog = ({ open, onOpenChange, lesson, onSuccess }: Cr
     is_recurring: true,
     is_active: true,
   });
-  const autosaveTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isEditing = !!lesson;
 
   // Restore autosaved data when dialog opens (only for new lessons)
