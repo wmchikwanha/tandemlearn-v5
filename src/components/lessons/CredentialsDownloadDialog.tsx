@@ -127,11 +127,11 @@ export function CredentialsDownloadDialog({
   </style>
 </head>
 <body>
-  <h1 style="text-align: center; margin-bottom: 30px;">TandemLearn Student Login Credentials</h1>
+  <h1 style="text-align: center; margin-bottom: 30px; color: #2a9d8f;">TandemLearn™ Student Login Credentials</h1>
   <div class="card-grid">
     ${successfulResults.map(r => `
       <div class="card">
-        <div class="card-header">🎓 TandemLearn Login</div>
+        <div class="card-header" style="color: #2a9d8f;">🎓 TandemLearn™ Login</div>
         <div class="field">
           <div class="label">Student Name</div>
           <div class="value">${r.name}</div>
