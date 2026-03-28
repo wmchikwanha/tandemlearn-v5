@@ -319,6 +319,7 @@ export default function Dashboard() {
                   lessonId={t.lessonId!}
                   lessonTitle={t.lessonTitle || t.title}
                   transcriptText={t.transcript_text}
+                  existingSummary={t.existingSummary}
                 />
               ))}
             </div>
