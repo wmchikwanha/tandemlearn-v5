@@ -128,9 +128,9 @@ serve(async (req) => {
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
           </head>
           <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-            <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; border-radius: 12px 12px 0 0; text-align: center;">
-              <h1 style="color: white; margin: 0; font-size: 28px;">TandemLearn</h1>
-              <p style="color: rgba(255,255,255,0.9); margin: 10px 0 0 0;">Accessible Education Platform</p>
+            <div style="background: linear-gradient(135deg, #2a9d8f 0%, #1a7a6e 100%); padding: 30px; border-radius: 12px 12px 0 0; text-align: center;">
+              <h1 style="color: white; margin: 0; font-size: 28px;">TandemLearn™</h1>
+              <p style="color: rgba(255,255,255,0.9); margin: 10px 0 0 0;">The Classroom That Adapts to You</p>
             </div>
             
             <div style="background: #f8f9fa; padding: 30px; border-radius: 0 0 12px 12px;">
@@ -141,7 +141,7 @@ serve(async (req) => {
               </p>
               
               <div style="text-align: center; margin: 30px 0;">
-                <a href="${signupUrl}" style="display: inline-block; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; text-decoration: none; padding: 14px 30px; border-radius: 8px; font-weight: bold; font-size: 16px;">
+                <a href="${signupUrl}" style="display: inline-block; background: linear-gradient(135deg, #2a9d8f 0%, #1a7a6e 100%); color: white; text-decoration: none; padding: 14px 30px; border-radius: 8px; font-weight: bold; font-size: 16px;">
                   Accept Invitation & Sign Up
                 </a>
               </div>
@@ -149,7 +149,7 @@ serve(async (req) => {
               <p style="color: #666; font-size: 14px;">
                 Or copy and paste this link into your browser:
                 <br>
-                <a href="${signupUrl}" style="color: #667eea; word-break: break-all;">${signupUrl}</a>
+                <a href="${signupUrl}" style="color: #2a9d8f; word-break: break-all;">${signupUrl}</a>
               </p>
               
               <hr style="border: none; border-top: 1px solid #e0e0e0; margin: 25px 0;">

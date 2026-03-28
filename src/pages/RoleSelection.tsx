@@ -129,7 +129,8 @@ const RoleSelection = () => {
       <WelcomeTour steps={tourSteps} autoStart />
       <div className="max-w-4xl w-full space-y-8">
         <div className="text-center space-y-2">
-          <h1 className="text-4xl font-bold">Welcome to TandemLearn!</h1>
+          <img src="/logo.png" alt="TandemLearn™" className="h-16 w-16 mx-auto mb-2" />
+          <h1 className="text-4xl font-bold">Welcome to TandemLearn™!</h1>
           <p className="text-xl text-muted-foreground">
             Please select your role to continue
           </p>

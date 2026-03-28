@@ -6,6 +6,7 @@ import { UserCircle, Users } from "lucide-react";
 import Footer from "@/components/Footer";
 import { AboutDialog } from "@/components/AboutDialog";
 import { supabase } from "@/integrations/supabase/client";
+import logoText from "@/assets/logo-text.png";
 
 const Index = () => {
   const navigate = useNavigate();
@@ -16,7 +17,6 @@ const Index = () => {
       const { data: { session } } = await supabase.auth.getSession();
       
       if (session) {
-        // User is already logged in - redirect based on their role
         const { data: roleData } = await supabase
           .from('user_roles')
           .select('role')
@@ -57,12 +57,14 @@ const Index = () => {
       <AboutDialog />
       <div className="max-w-4xl w-full space-y-8">
         {/* Hero Section */}
-        <div className="text-center space-y-4">
-          <h1 className="text-5xl md:text-6xl font-bold bg-gradient-to-r from-primary via-secondary to-primary bg-clip-text text-transparent animate-in fade-in slide-in-from-top-4 duration-1000">
-            TandemLearn™
-          </h1>
-          <p className="text-xl md:text-2xl text-muted-foreground animate-in fade-in slide-in-from-top-6 duration-1000 delay-200">
-            Live Classroom Transcription
+        <div className="text-center space-y-4 animate-in fade-in slide-in-from-top-4 duration-1000">
+          <img 
+            src={logoText} 
+            alt="TandemLearn™" 
+            className="h-20 md:h-28 mx-auto object-contain"
+          />
+          <p className="text-xl md:text-2xl font-semibold text-primary animate-in fade-in slide-in-from-top-6 duration-1000 delay-200">
+            The Classroom That Adapts to You
           </p>
           <p className="text-base text-muted-foreground max-w-2xl mx-auto animate-in fade-in duration-1000 delay-300">
             Real-time speech-to-text for inclusive education. Teachers broadcast,

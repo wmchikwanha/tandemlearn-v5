@@ -662,8 +662,11 @@ const Auth = () => {
       <AboutDialog />
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
+          <div className="flex justify-center mb-2">
+            <img src="/logo.png" alt="TandemLearn™" className="h-14 w-14 object-contain" />
+          </div>
           <CardTitle className="text-3xl font-bold text-center bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-            TandemLearn
+            TandemLearn™
           </CardTitle>
           <CardDescription className="text-center">
             {showForgotPassword 

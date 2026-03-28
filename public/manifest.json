@@ -1,8 +1,8 @@
 {
   "name": "TandemLearn",
   "short_name": "TandemLearn",
-  "description": "Real-time speech-to-text transcription for inclusive education",
-  "theme_color": "#6366f1",
+  "description": "The Classroom That Adapts to You — Real-time speech-to-text transcription for inclusive education",
+  "theme_color": "#2a9d8f",
   "background_color": "#0f172a",
   "display": "standalone",
   "scope": "/",
@@ -10,15 +10,15 @@
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/pwa-192x192.svg",
+      "src": "/logo.png",
       "sizes": "192x192",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pwa-512x512.svg",
+      "src": "/logo.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ],
