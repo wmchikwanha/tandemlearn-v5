@@ -695,7 +695,7 @@ const Broadcast = () => {
             console.log('[Chidzidzo] Agent result:', agentData);
           }
         });
-    }
+      }
     
     // Also reset all participants for this session (mute everyone, lower hands)
     if (lesson?.session_name) {
