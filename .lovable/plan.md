@@ -1,123 +1,78 @@
 
 
-# Plan: Engagement Features — AI Summaries, Vocabulary Helper, Achievements
+# Rebrand: TandemLearn™ — "The Classroom That Adapts to You"
 
-## Why This Beats Google Classroom
-Google Classroom is a file-sharing and assignment tool. These three features create an **engagement loop** unique to deaf/inclusive education: attend class → AI generates visual summary → vocabulary cards reinforce learning → achievements reward consistency. No generic LMS does this.
+## New Brand Identity
 
-## Feature 1: AI Visual Lesson Summary
+From the logo, the two core brand colors are:
+- **Primary — Teal**: ~`174 55% 40%` (the sweeping teal curves)
+- **Accent — Coral/Salmon**: ~`12 70% 60%` (the warm accent shape)
 
-**What students see:** After a lesson ends, a "Review with AI" button appears on their dashboard and in the transcript view. Tapping it generates a structured summary with key points, vocabulary, and a "What to revise" section — all from the transcript text.
+These replace the current blue (`217 91% 60%`) primary and orange (`25 95% 53%`) accent.
 
-**Implementation:**
-- New edge function `generate-lesson-summary` that sends the transcript to Lovable AI (Gemini Flash) with a prompt tuned for deaf-education-friendly output (simple English, visual structure, vocabulary highlighted)
-- New `lesson_summaries` table to cache generated summaries (lesson_id, student_id, summary_json, created_at)
-- New `LessonSummaryCard` component on student dashboard showing the AI-generated summary in a clean card format with sections: Key Points, Vocabulary, What to Revise
-- Button on saved transcripts page to generate/view summary
-- RLS: students see own summaries, teachers see summaries for their lessons
+## What Changes
 
-## Feature 2: AI Vocabulary Helper
+### 1. Theme Colors (`src/index.css`)
+Update both light and dark mode CSS variables:
 
-**What students see:** Each lesson summary includes extracted key terms. Students can tap any term to see a simple definition, example sentence, and (future) sign language reference. Terms are saved to a personal "Word Bank" they can review anytime.
+| Variable | Current | New |
+|----------|---------|-----|
+| `--primary` | `217 91% 60%` (blue) | `174 55% 40%` (teal) |
+| `--accent` | `25 95% 53%` (orange) | `12 70% 60%` (coral) |
+| `--ring` | blue | teal |
+| `--live` / `--live-glow` | orange | coral |
+| `--secondary` | stays green (works with teal) | keep or shift slightly |
+| `--sidebar-*` | update primary/ring to teal | teal |
 
-**Implementation:**
-- The `generate-lesson-summary` edge function also extracts vocabulary with definitions (single AI call, structured output via tool calling)
-- New `student_vocabulary` table (student_id, term, definition, example_sentence, lesson_id, mastered boolean, created_at)
-- New `VocabularyBank` component — a flashcard-style review page accessible from student dashboard
-- Students can mark terms as "mastered" to track progress
-- RLS: students manage own vocabulary
+Dark mode variables adjusted accordingly.
 
-## Feature 3: Achievements & Streaks
+### 2. Logo Assets
+- Copy `TandemLearn_Logo_Text.png` → `src/assets/logo-text.png` (for landing, auth)
+- Copy `TandemLearn_Logo_Only.png` → `public/logo.png` (for favicon, PWA icons, compact spots)
+- Update PWA SVG icons (`pwa-192x192.svg`, `pwa-512x512.svg`) to use logo image or teal background
 
-**What students/teachers see:** Badges appear on dashboards. Students earn achievements for attendance streaks, participation milestones, vocabulary mastery, and lesson completion. A streak counter shows consecutive days of attendance.
+### 3. Landing Page (`src/pages/Index.tsx`)
+- Replace text-only "TandemLearn™" heading with the logo image
+- Add tagline: **"The Classroom That Adapts to You"**
+- Keep "Live Classroom Transcription" as secondary subtitle
+- Keep TM symbol (™)
+- Update gradient classes from blue/green to teal/coral
 
-**Achievements include:**
-- 🔥 Attendance streaks (3-day, 7-day, 30-day)
-- 📚 "Bookworm" — reviewed 5 lesson summaries
-- 🗣️ "Active Learner" — raised hand 10 times
-- 📝 "Word Collector" — added 20 words to vocabulary bank
-- ⭐ "Top Marks" — scored 90%+ on any lesson
-- 🎓 "First Steps" — completed first lesson
+### 4. Meta & Manifest
+- `index.html`: update `theme-color` to teal (`#2a9d8f`)
+- `manifest.json`: update `theme_color`, `background_color`
+- Update OG/Twitter meta tags description
 
-**Implementation:**
-- New `student_achievements` table (student_id, achievement_type, earned_at, metadata jsonb)
-- New `achievement_definitions` — hardcoded in a config file (no table needed), defines thresholds
-- Achievement check runs client-side after key actions (joining session, saving transcript, adding vocab)
-- New `AchievementBadge` component and `AchievementsList` component on student dashboard
-- Streak calculated from `lesson_attendance` table (already exists)
-- Toast notification when a new achievement is unlocked
-- Teachers see aggregate achievement stats for their class
+### 5. Cascade Across App (24 files reference "TandemLearn")
+- **Footer**: branding line already says "TandemLearn™" — keep text, theme colors cascade automatically via CSS vars
+- **AboutDialog**: update gradient/icon colors (automatic via CSS vars)
+- **Auth page**: add logo image above the auth card
+- **RoleSelection**: update welcome heading
+- **Legal pages** (Terms, Privacy, Safeguarding, Accessibility): colors cascade automatically
+- **Edge functions** (email templates): update gradient colors in inline styles from purple/blue to teal
+- **Install page**: colors cascade automatically
+- **CredentialsDownloadDialog**: update print template header colors
 
-## Database Changes (2 migrations)
-
-**Migration 1 — Summaries & Vocabulary:**
-```sql
-CREATE TABLE lesson_summaries (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  lesson_id uuid NOT NULL,
-  student_id uuid NOT NULL,
-  summary_json jsonb NOT NULL,
-  created_at timestamptz DEFAULT now()
-);
-
-CREATE TABLE student_vocabulary (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  student_id uuid NOT NULL,
-  lesson_id uuid,
-  term text NOT NULL,
-  definition text,
-  example_sentence text,
-  mastered boolean DEFAULT false,
-  created_at timestamptz DEFAULT now()
-);
-```
-
-**Migration 2 — Achievements:**
-```sql
-CREATE TABLE student_achievements (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  student_id uuid NOT NULL,
-  achievement_type text NOT NULL,
-  earned_at timestamptz DEFAULT now(),
-  metadata jsonb DEFAULT '{}',
-  UNIQUE(student_id, achievement_type)
-);
-```
-
-All three tables get RLS policies for student self-access and teacher/admin read access.
-
-## New Files
-
-| File | Purpose |
-|------|---------|
-| `supabase/functions/generate-lesson-summary/index.ts` | AI summary + vocabulary extraction |
-| `src/components/student/LessonSummaryCard.tsx` | Displays AI summary |
-| `src/components/student/VocabularyBank.tsx` | Flashcard-style word review |
-| `src/components/student/AchievementsList.tsx` | Badge grid display |
-| `src/components/student/AchievementBadge.tsx` | Individual badge component |
-| `src/utils/achievementChecker.ts` | Logic to check/award achievements |
-| `src/utils/achievementDefinitions.ts` | Achievement types and thresholds |
-
-## Modified Files
+### 6. Files Modified
 
 | File | Change |
-|------|---------|
-| `src/pages/student/Dashboard.tsx` | Add summary cards, achievements section, streak counter |
-| `src/pages/Transcripts.tsx` | Add "Generate Summary" button |
-| `src/pages/teacher/Dashboard.tsx` | Show class achievement stats |
-| `src/App.tsx` | Add vocabulary bank route |
+|------|--------|
+| `src/index.css` | All CSS variables — teal/coral theme |
+| `index.html` | theme-color, favicon reference |
+| `public/manifest.json` | theme_color, background_color |
+| `public/pwa-192x192.svg` | Teal background |
+| `public/pwa-512x512.svg` | Teal background |
+| `src/pages/Index.tsx` | Logo image + tagline |
+| `src/pages/Auth.tsx` | Add logo above auth card |
+| `src/pages/RoleSelection.tsx` | Add logo |
+| `src/components/Footer.tsx` | No text change needed (colors cascade) |
+| `src/components/AboutDialog.tsx` | No change needed (colors cascade) |
+| `supabase/functions/send-student-invitation/index.ts` | Update inline gradient to teal |
+| `src/components/lessons/CredentialsDownloadDialog.tsx` | Update print header colors |
 
-## Build Order
-1. Database migrations (all 3 tables + RLS)
-2. Edge function for AI summary + vocabulary
-3. Summary card component + dashboard integration
-4. Vocabulary bank page
-5. Achievement system (definitions, checker, UI)
-6. Teacher-side achievement visibility
-
-## Technical Notes
-- AI summaries use Lovable AI (Gemini Flash) via the existing gateway — no new API keys needed
-- Structured output via tool calling ensures consistent JSON format for summaries
-- Achievement checking is lightweight client-side logic — no edge function needed
-- Streak calculation queries `lesson_attendance` which already tracks join dates
+### 7. What Stays the Same
+- "TandemLearn™" name and ™ symbol throughout
+- "© 2026 The Joint Venture" copyright
+- All functionality, routes, and components unchanged
+- Legal page content unchanged
 
