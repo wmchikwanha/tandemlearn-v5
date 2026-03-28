@@ -35,6 +35,54 @@ export type Database = {
         }
         Relationships: []
       }
+      agent_actions: {
+        Row: {
+          action_type: string
+          agent_name: string
+          created_at: string
+          duration_ms: number | null
+          error_message: string | null
+          id: string
+          impact_metric: Json | null
+          input_summary: string | null
+          lesson_id: string | null
+          output_summary: string | null
+          session_name: string | null
+          status: string
+          target_user_id: string | null
+        }
+        Insert: {
+          action_type: string
+          agent_name: string
+          created_at?: string
+          duration_ms?: number | null
+          error_message?: string | null
+          id?: string
+          impact_metric?: Json | null
+          input_summary?: string | null
+          lesson_id?: string | null
+          output_summary?: string | null
+          session_name?: string | null
+          status?: string
+          target_user_id?: string | null
+        }
+        Update: {
+          action_type?: string
+          agent_name?: string
+          created_at?: string
+          duration_ms?: number | null
+          error_message?: string | null
+          id?: string
+          impact_metric?: Json | null
+          input_summary?: string | null
+          lesson_id?: string | null
+          output_summary?: string | null
+          session_name?: string | null
+          status?: string
+          target_user_id?: string | null
+        }
+        Relationships: []
+      }
       guardian_access_codes: {
         Row: {
           access_code: string
