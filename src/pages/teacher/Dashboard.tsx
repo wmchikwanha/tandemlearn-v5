@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import Footer from "@/components/Footer";
 import { UserProfileMenu } from "@/components/UserProfileMenu";
+import { ClassAchievementStats } from "@/components/teacher/ClassAchievementStats";
 
 interface Lesson {
   id: string;
@@ -435,6 +436,13 @@ const TeacherDashboard = () => {
             </div>
           )}
         </section>
+
+        {/* Class Achievement Stats */}
+        {userId && (
+          <section className="mb-8">
+            <ClassAchievementStats teacherId={userId} />
+          </section>
+        )}
 
         {/* Quick Actions */}
         <section>
