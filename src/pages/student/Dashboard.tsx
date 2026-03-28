@@ -51,6 +51,7 @@ interface TranscriptForSummary {
   lesson_session_name: string;
   lessonId?: string;
   lessonTitle?: string;
+  existingSummary?: any;
 }
 
 export default function Dashboard() {
@@ -143,9 +144,19 @@ export default function Dashboard() {
         .order("saved_at", { ascending: false })
         .limit(3);
 
+      // Also load auto-generated summaries from Chidzidzo agent
+      const { data: autoSummaries } = await supabase
+        .from("lesson_summaries")
+        .select("lesson_id, summary_json, created_at")
+        .eq("student_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(5);
+
       if (transcripts) {
         const mapped: TranscriptForSummary[] = transcripts.map(t => {
           const lesson = lessons.find(l => l.session_name === t.session_name);
+          // Check if there's an auto-generated summary for this lesson
+          const autoSummary = autoSummaries?.find(s => s.lesson_id === lesson?.id);
           return {
             id: t.id,
             title: t.title,
@@ -153,6 +164,7 @@ export default function Dashboard() {
             lesson_session_name: t.session_name,
             lessonId: lesson?.id,
             lessonTitle: lesson?.title,
+            existingSummary: autoSummary?.summary_json || null,
           };
         });
         setRecentTranscripts(mapped);
