@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import Footer from "@/components/Footer";
 import { UserProfileMenu } from "@/components/UserProfileMenu";
+import { ClassAchievementStats } from "@/components/teacher/ClassAchievementStats";
 
 interface Lesson {
   id: string;
