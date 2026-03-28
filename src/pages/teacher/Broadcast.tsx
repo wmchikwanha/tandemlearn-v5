@@ -696,6 +696,7 @@ const Broadcast = () => {
           }
         });
       }
+    }
     
     // Also reset all participants for this session (mute everyone, lower hands)
     if (lesson?.session_name) {
