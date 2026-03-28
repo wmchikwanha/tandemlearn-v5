@@ -437,6 +437,13 @@ const TeacherDashboard = () => {
           )}
         </section>
 
+        {/* Class Achievement Stats */}
+        {userId && (
+          <section className="mb-8">
+            <ClassAchievementStats teacherId={userId} />
+          </section>
+        )}
+
         {/* Quick Actions */}
         <section>
           <h2 className="text-2xl font-semibold mb-4">Quick Actions</h2>
