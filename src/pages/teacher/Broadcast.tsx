@@ -683,6 +683,18 @@ const Broadcast = () => {
         });
       } else {
         console.log('[End Lesson] Session updated successfully:', data);
+        
+        // 🤖 Trigger Chidzidzo post-lesson agent autonomously
+        console.log('[Chidzidzo] Triggering post-lesson agent for session:', lesson.session_name);
+        supabase.functions.invoke('chidzidzo-post-lesson', {
+          body: { session_name: lesson.session_name }
+        }).then(({ data: agentData, error: agentError }) => {
+          if (agentError) {
+            console.error('[Chidzidzo] Agent error:', agentError);
+          } else {
+            console.log('[Chidzidzo] Agent result:', agentData);
+          }
+        });
       }
     }
     

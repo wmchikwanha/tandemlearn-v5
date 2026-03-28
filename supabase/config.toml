@@ -17,3 +17,9 @@ verify_jwt = true
 
 [functions.guardian-lookup]
 verify_jwt = false
+
+[functions.chidzidzo-post-lesson]
+verify_jwt = false
+
+[functions.generate-lesson-summary]
+verify_jwt = false
