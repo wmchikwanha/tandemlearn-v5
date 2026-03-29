@@ -83,6 +83,42 @@ export type Database = {
         }
         Relationships: []
       }
+      dialect_glossary: {
+        Row: {
+          created_at: string
+          cultural_definition: string
+          id: string
+          language_code: string
+          sign_language_ref: string | null
+          subject_area: string | null
+          term: string
+          updated_at: string
+          usage_context: string | null
+        }
+        Insert: {
+          created_at?: string
+          cultural_definition: string
+          id?: string
+          language_code: string
+          sign_language_ref?: string | null
+          subject_area?: string | null
+          term: string
+          updated_at?: string
+          usage_context?: string | null
+        }
+        Update: {
+          created_at?: string
+          cultural_definition?: string
+          id?: string
+          language_code?: string
+          sign_language_ref?: string | null
+          subject_area?: string | null
+          term?: string
+          updated_at?: string
+          usage_context?: string | null
+        }
+        Relationships: []
+      }
       guardian_access_codes: {
         Row: {
           access_code: string
