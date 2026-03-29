@@ -213,6 +213,41 @@ Generate a pre-lesson briefing card for students.`;
 
     const briefingData = JSON.parse(toolCall.function.arguments);
 
+    // 5b. Enrich vocabulary with Rurimi dialect definitions
+    const vocabTerms = briefingData.key_vocabulary?.map((v: any) => v.term) || [];
+    if (vocabTerms.length > 0) {
+      try {
+        const rurimiResponse = await fetch(`${supabaseUrl}/functions/v1/rurimi-enrich`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${supabaseKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            terms: vocabTerms,
+            language_code: lesson.language === "en" ? "sna" : (lesson.language || "sna"),
+            subject_area: lesson.title,
+          }),
+        });
+
+        if (rurimiResponse.ok) {
+          const rurimiData = await rurimiResponse.json();
+          if (rurimiData.dialect_map) {
+            briefingData.key_vocabulary = briefingData.key_vocabulary.map((v: any) => {
+              const dialect = rurimiData.dialect_map[v.term.toLowerCase()];
+              return dialect
+                ? { ...v, dialect_definition: dialect.cultural_definition, dialect_context: dialect.usage_context, dialect_language: rurimiData.language_code }
+                : v;
+            });
+            briefingData.dialect_language = rurimiData.language_code;
+            console.log(`[Mwalimu] Rurimi enriched ${Object.keys(rurimiData.dialect_map).length} terms`);
+          }
+        }
+      } catch (rurimiErr) {
+        console.error("[Mwalimu] Rurimi enrichment failed (non-fatal):", rurimiErr);
+      }
+    }
+
     // 6. Upsert briefings for all enrolled students
     const briefingRecords = studentIds.map((studentId: string) => ({
       lesson_id: lessonId,

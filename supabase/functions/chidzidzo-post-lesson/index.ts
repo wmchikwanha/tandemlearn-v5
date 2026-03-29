@@ -206,6 +206,41 @@ Please create:
     const summaryData = JSON.parse(toolCall.function.arguments);
     console.log(`[Chidzidzo] Summary generated: ${summaryData.key_points?.length} key points, ${summaryData.vocabulary?.length} vocab items`);
 
+    // 5b. Enrich vocabulary with Rurimi dialect definitions
+    const vocabTerms = summaryData.vocabulary?.map((v: any) => v.term) || [];
+    if (vocabTerms.length > 0) {
+      try {
+        const rurimiResponse = await fetch(`${supabaseUrl}/functions/v1/rurimi-enrich`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${supabaseServiceKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            terms: vocabTerms,
+            language_code: session.language === "en" ? "sna" : session.language,
+            subject_area: lesson.title,
+          }),
+        });
+
+        if (rurimiResponse.ok) {
+          const rurimiData = await rurimiResponse.json();
+          if (rurimiData.dialect_map) {
+            // Attach dialect definitions to each vocabulary item
+            summaryData.vocabulary = summaryData.vocabulary.map((v: any) => {
+              const dialect = rurimiData.dialect_map[v.term.toLowerCase()];
+              return dialect
+                ? { ...v, dialect_definition: dialect.cultural_definition, dialect_context: dialect.usage_context, dialect_language: rurimiData.language_code }
+                : v;
+            });
+            console.log(`[Chidzidzo] Rurimi enriched ${Object.keys(rurimiData.dialect_map).length} terms`);
+          }
+        }
+      } catch (rurimiErr) {
+        console.error("[Chidzidzo] Rurimi enrichment failed (non-fatal):", rurimiErr);
+      }
+    }
+
     // 6. Insert summaries for all new students
     const summaryRows = newStudentIds.map((studentId) => ({
       lesson_id: lesson.id,
