@@ -358,6 +358,39 @@ export type Database = {
         }
         Relationships: []
       }
+      pre_lesson_briefings: {
+        Row: {
+          briefing_json: Json
+          created_at: string
+          generated_by: string | null
+          id: string
+          language: string | null
+          lesson_id: string
+          student_id: string
+          updated_at: string
+        }
+        Insert: {
+          briefing_json?: Json
+          created_at?: string
+          generated_by?: string | null
+          id?: string
+          language?: string | null
+          lesson_id: string
+          student_id: string
+          updated_at?: string
+        }
+        Update: {
+          briefing_json?: Json
+          created_at?: string
+          generated_by?: string | null
+          id?: string
+          language?: string | null
+          lesson_id?: string
+          student_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       pre_registered_students: {
         Row: {
           activated_at: string | null
