@@ -3,12 +3,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { BookOpen, Lightbulb, HelpCircle, Sparkles, ChevronDown, ChevronUp } from "lucide-react";
+import { BookOpen, Lightbulb, HelpCircle, Sparkles, ChevronDown, ChevronUp, Globe } from "lucide-react";
 
 interface VocabTerm {
   term: string;
   definition: string;
   example?: string;
+  dialect_definition?: string;
+  dialect_context?: string;
+  dialect_language?: string;
 }
 
 interface BriefingData {
@@ -17,7 +20,21 @@ interface BriefingData {
   key_vocabulary: VocabTerm[];
   main_concepts: string[];
   think_about: string[];
+  dialect_language?: string;
 }
+
+const LANG_NAMES: Record<string, string> = {
+  sna: "chiShona",
+  nde: "isiNdebele",
+  zul: "isiZulu",
+  zsl: "ZSL",
+  swh: "Kiswahili",
+  bem: "Bemba",
+  xh: "isiXhosa",
+  st: "Sesotho",
+  tn: "Setswana",
+  af: "Afrikaans",
+};
 
 interface PreLessonBriefingProps {
   lessonId: string;
@@ -57,6 +74,9 @@ export const PreLessonBriefing = ({ lessonId, lessonTitle }: PreLessonBriefingPr
 
   if (loading || !briefing) return null;
 
+  const dialectLang = briefing.dialect_language || briefing.key_vocabulary?.[0]?.dialect_language;
+  const dialectName = dialectLang ? LANG_NAMES[dialectLang] || dialectLang : null;
+
   return (
     <Card className="border-primary/30 bg-gradient-to-br from-primary/5 to-accent/5">
       <CardHeader className="pb-2">
@@ -64,6 +84,12 @@ export const PreLessonBriefing = ({ lessonId, lessonTitle }: PreLessonBriefingPr
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-primary" />
             <CardTitle className="text-sm font-semibold">Mwalimu says: Get ready!</CardTitle>
+            {dialectName && (
+              <Badge variant="outline" className="text-[10px] gap-1">
+                <Globe className="h-2.5 w-2.5" />
+                {dialectName}
+              </Badge>
+            )}
           </div>
           <Button
             variant="ghost"
@@ -87,11 +113,26 @@ export const PreLessonBriefing = ({ lessonId, lessonTitle }: PreLessonBriefingPr
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {briefing.key_vocabulary.map((vocab, i) => (
-                <div key={i} className="p-2 rounded-md bg-background border text-xs">
-                  <span className="font-semibold text-primary">{vocab.term}</span>
-                  <span className="text-muted-foreground"> — {vocab.definition}</span>
-                  {vocab.example && (
-                    <p className="text-[10px] text-muted-foreground mt-0.5 italic">"{vocab.example}"</p>
+                <div key={i} className="p-2 rounded-md bg-background border text-xs space-y-1">
+                  <div>
+                    <span className="font-semibold text-primary">{vocab.term}</span>
+                    <span className="text-muted-foreground"> — {vocab.definition}</span>
+                  </div>
+                  {vocab.dialect_definition && (
+                    <div className="pl-2 border-l-2 border-accent">
+                      <p className="text-[10px] text-accent-foreground/80">
+                        <span className="font-medium">{dialectName}: </span>
+                        {vocab.dialect_definition}
+                      </p>
+                      {vocab.dialect_context && (
+                        <p className="text-[10px] text-muted-foreground italic mt-0.5">
+                          "{vocab.dialect_context}"
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {!vocab.dialect_definition && vocab.example && (
+                    <p className="text-[10px] text-muted-foreground italic">"{vocab.example}"</p>
                   )}
                 </div>
               ))}

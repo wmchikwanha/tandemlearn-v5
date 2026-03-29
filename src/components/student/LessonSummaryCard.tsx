@@ -2,14 +2,22 @@ import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Sparkles, BookOpen, RefreshCw, CheckCircle2, Plus } from "lucide-react";
+import { Sparkles, BookOpen, RefreshCw, CheckCircle2, Plus, Globe } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+
+const LANG_NAMES: Record<string, string> = {
+  sna: "chiShona", nde: "isiNdebele", zul: "isiZulu", zsl: "ZSL",
+  swh: "Kiswahili", bem: "Bemba", xh: "isiXhosa", st: "Sesotho",
+};
 
 interface VocabItem {
   term: string;
   definition: string;
   example_sentence: string;
+  dialect_definition?: string;
+  dialect_context?: string;
+  dialect_language?: string;
 }
 
 interface SummaryData {
@@ -170,9 +178,25 @@ export const LessonSummaryCard = ({
                   </Button>
                 </div>
                 <p className="text-sm text-muted-foreground">{vocab.definition}</p>
-                <p className="text-xs text-muted-foreground/70 mt-1 italic">
-                  "{vocab.example_sentence}"
-                </p>
+                {vocab.dialect_definition && (
+                  <div className="mt-1.5 pl-2 border-l-2 border-accent">
+                    <p className="text-xs text-accent-foreground/80">
+                      <Globe className="h-3 w-3 inline mr-1" />
+                      <span className="font-medium">{LANG_NAMES[vocab.dialect_language || 'sna'] || vocab.dialect_language}: </span>
+                      {vocab.dialect_definition}
+                    </p>
+                    {vocab.dialect_context && (
+                      <p className="text-[10px] text-muted-foreground italic mt-0.5">
+                        "{vocab.dialect_context}"
+                      </p>
+                    )}
+                  </div>
+                )}
+                {!vocab.dialect_definition && (
+                  <p className="text-xs text-muted-foreground/70 mt-1 italic">
+                    "{vocab.example_sentence}"
+                  </p>
+                )}
               </div>
             ))}
           </div>
