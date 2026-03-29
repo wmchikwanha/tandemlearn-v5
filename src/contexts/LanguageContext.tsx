@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 
-export type LanguageCode = 'en' | 'zu' | 'xh' | 'st' | 'tn' | 'af' | 'nso' | 'ts';
+export type LanguageCode = 'en' | 'zu' | 'xh' | 'st' | 'tn' | 'af' | 'nso' | 'ts' | 'sna' | 'nde';
 
 interface LanguageInfo {
   code: LanguageCode;
@@ -11,6 +11,8 @@ interface LanguageInfo {
 
 export const SUPPORTED_LANGUAGES: LanguageInfo[] = [
   { code: 'en', name: 'English', nativeName: 'English', flag: '🇬🇧' },
+  { code: 'sna', name: 'Shona', nativeName: 'chiShona', flag: '🇿🇼' },
+  { code: 'nde', name: 'Ndebele', nativeName: 'isiNdebele', flag: '🇿🇼' },
   { code: 'zu', name: 'Zulu', nativeName: 'isiZulu', flag: '🇿🇦' },
   { code: 'xh', name: 'Xhosa', nativeName: 'isiXhosa', flag: '🇿🇦' },
   { code: 'st', name: 'Sotho', nativeName: 'Sesotho', flag: '🇿🇦' },
@@ -122,6 +124,28 @@ const translations: Record<LanguageCode, Translations> = {
     'settings.textSize': 'Xikalo xa Tsalwa', 'settings.language': 'Ririmi', 'settings.dataSaver': 'Muhlayisi wa Data', 'settings.loadShedding': 'Modi ya Ku Tsema Gezi', 'settings.connectivity': 'Vuxokoxoko na Matimba', 'settings.batteryLow': 'Bhetri yi le hansi',
     'offline.youAreOffline': 'A wu hlangananga', 'offline.changesWillSync': 'Ku cinca ku ta lulamisiwa loko u hlangana nakambe', 'offline.backOnline': 'U tlhele u le ka inthanete',
     'data.estimatedUsage': 'Ku tirhisiwa ka data loku akaniwaka', 'data.saved': 'Data leyi hlayisiweke', 'data.mbUsed': 'MB leti tirhisiweke',
+  },
+  sna: {
+    'nav.home': 'Kumba', 'nav.dashboard': 'Dheshibhodhi', 'nav.lessons': 'Zvidzidzo', 'nav.transcripts': 'Zvinyorwa', 'nav.help': 'Rubatsiro & Masettings', 'nav.profile': 'Profairi Yangu', 'nav.logout': 'Buda', 'nav.install': 'Isa App',
+    'common.loading': 'Iri kurodha...', 'common.save': 'Sevha', 'common.cancel': 'Kanzura', 'common.delete': 'Bvisa', 'common.edit': 'Gadziridza', 'common.back': 'Shure', 'common.next': 'Inotevera', 'common.search': 'Tsvaka', 'common.noResults': 'Hapana zvawanikwa', 'common.welcome': 'Mauya',
+    'auth.login': 'Pinda', 'auth.signup': 'Nyoresa', 'auth.email': 'Imeiri', 'auth.password': 'Pasiwedhi', 'auth.forgotPassword': 'Wakanganwa pasiwedhi?', 'auth.confirmEmail': 'Tarisa imeiri yako kuti usimbise akaundi yako',
+    'teacher.dashboard': 'Dheshibhodhi yeMudzidzisi', 'teacher.startLesson': 'Tanga Chidzidzo', 'teacher.manageLessons': 'Rongedza Zvidzidzo', 'teacher.todaysLessons': 'Zvidzidzo zveNhasi', 'teacher.upcomingLessons': 'Zvidzidzo Zvinouya', 'teacher.students': 'Vadzidzi', 'teacher.materials': 'Zvekushandisa', 'teacher.attendance': 'Kupinda', 'teacher.noLessonsToday': 'Hapana zvidzidzo zvakagadzirirwa nhasi', 'teacher.quickActions': 'Zvekuita Zvekukurumidza', 'teacher.broadcast': 'Tanga Chidzidzo', 'teacher.continueBroadcast': 'Enderera Kusakaza', 'teacher.copyLink': 'Kopera Linki', 'teacher.shareWhatsApp': 'Govana neWhatsApp',
+    'student.timetable': 'Timetable Yangu', 'student.joinNow': 'Pinda Iye Zvino', 'student.liveNow': 'Makirasi Ari Kuitika Iye Zvino', 'student.noLessons': 'Hapana zvidzidzo zvaunayo', 'student.contactTeacher': 'Taura nemudzidzisi wako kuti unyoreswe muzvidzidzo', 'student.weeklySchedule': 'Purani yeVhiki', 'student.todaySchedule': 'Purani yeNhasi', 'student.myTranscripts': 'Zvinyorwa Zvangu',
+    'lesson.title': 'Musoro weChidzidzo', 'lesson.description': 'Tsananguro', 'lesson.day': 'Zuva', 'lesson.time': 'Nguva', 'lesson.recurring': 'Inodzokororwa Vhiki neVhiki', 'lesson.session': 'Sesheni', 'lesson.create': 'Gadzira Chidzidzo', 'lesson.duplicate': 'Dhabhura Chidzidzo',
+    'settings.textSize': 'Kukura kweChinyorwa', 'settings.language': 'Mutauro', 'settings.dataSaver': 'Musevhi weData', 'settings.loadShedding': 'Modhi yeLoad Shedding', 'settings.connectivity': 'Kubatana neSimba', 'settings.batteryLow': 'Bhatiri yapera',
+    'offline.youAreOffline': 'Hausi pane intaneti', 'offline.changesWillSync': 'Shanduko dzichauya kana wabatana zvakare', 'offline.backOnline': 'Wadzoka paIntaneti',
+    'data.estimatedUsage': 'Kushandiswa kwedata kunofungidzirwa', 'data.saved': 'Data yakachengetwa', 'data.mbUsed': 'MB dzakashandiswa',
+  },
+  nde: {
+    'nav.home': 'Ekhaya', 'nav.dashboard': 'Ideshibhodi', 'nav.lessons': 'Izifundo', 'nav.transcripts': 'Imibhalo', 'nav.help': 'Uncedo & Imithetho', 'nav.profile': 'Iphrofayili Yami', 'nav.logout': 'Phuma', 'nav.install': 'Faka i-App',
+    'common.loading': 'Iyalayisha...', 'common.save': 'Gcina', 'common.cancel': 'Khansela', 'common.delete': 'Susa', 'common.edit': 'Lungisa', 'common.back': 'Emuva', 'common.next': 'Elandelayo', 'common.search': 'Dinga', 'common.noResults': 'Akukho okufunyenweyo', 'common.welcome': 'Siyakwemukela',
+    'auth.login': 'Ngena', 'auth.signup': 'Bhalisa', 'auth.email': 'I-imeyli', 'auth.password': 'Iphasiwedi', 'auth.forgotPassword': 'Ukhohlwe iphasiwedi?', 'auth.confirmEmail': 'Khangela i-imeyli yakho ukuqinisekisa i-akhawunti yakho',
+    'teacher.dashboard': 'Ideshibhodi Kambalisi', 'teacher.startLesson': 'Qalisa Isifundo', 'teacher.manageLessons': 'Phatha Izifundo', 'teacher.todaysLessons': 'Izifundo Zalamuhla', 'teacher.upcomingLessons': 'Izifundo Ezizayo', 'teacher.students': 'Abafundi', 'teacher.materials': 'Izinto Zokusebenza', 'teacher.attendance': 'Ukuba Khona', 'teacher.noLessonsToday': 'Akulazifundo ezibekelwe lamuhla', 'teacher.quickActions': 'Izenzo Eziphangisayo', 'teacher.broadcast': 'Qalisa Isifundo', 'teacher.continueBroadcast': 'Qhubeka Ukusakaza', 'teacher.copyLink': 'Kopela Ilinki', 'teacher.shareWhatsApp': 'Yabelana ngeWhatsApp',
+    'student.timetable': 'Ithayimuthebuli Yami', 'student.joinNow': 'Ngena Khathesi', 'student.liveNow': 'Amaklasi Aphilayo Khathesi', 'student.noLessons': 'Akulazifundo ozinikwe zona', 'student.contactTeacher': 'Xhumana lombalisi wakho ukuze ubhaliswe ezifundweni', 'student.weeklySchedule': 'Ishedyuli yeViki', 'student.todaySchedule': 'Ishedyuli Yalamuhla', 'student.myTranscripts': 'Imibhalo Yami',
+    'lesson.title': 'Isihloko Sesifundo', 'lesson.description': 'Incazelo', 'lesson.day': 'Ilanga', 'lesson.time': 'Isikhathi', 'lesson.recurring': 'Iyaphindaphinda Iviki Neviki', 'lesson.session': 'Iseshini', 'lesson.create': 'Dala Isifundo', 'lesson.duplicate': 'Phinda Isifundo',
+    'settings.textSize': 'Ubukhulu Bombhalo', 'settings.language': 'Ulimi', 'settings.dataSaver': 'Isigcini seData', 'settings.loadShedding': 'Imodi yeLoad Shedding', 'settings.connectivity': 'Ukuxhumana & Amandla', 'settings.batteryLow': 'Ibhethri iphansi',
+    'offline.youAreOffline': 'Awuxhunyiwe', 'offline.changesWillSync': 'Izinguquko zizavumelaniswa nxa uxhuma futhi', 'offline.backOnline': 'Usubuyile ku-inthaneti',
+    'data.estimatedUsage': 'Ukusetshenziswa kwe-data okulinganiselweyo', 'data.saved': 'I-data egcinwe', 'data.mbUsed': 'MB ezisetshenzisiwe',
   },
 };
 
