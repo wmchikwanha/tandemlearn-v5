@@ -107,6 +107,9 @@ export const LessonMaterialsUpload = ({ lessonId, onUploadComplete }: LessonMate
 
       setSelectedFiles([]);
       onUploadComplete?.();
+
+      // Trigger Mwalimu preparation agent in background
+      triggerMwalimu(lessonId);
     } catch (error) {
       console.error("Upload error:", error);
       toast({
@@ -180,6 +183,22 @@ export const LessonMaterialsUpload = ({ lessonId, onUploadComplete }: LessonMate
       });
     } finally {
       setUploading(false);
+    }
+  };
+
+  const triggerMwalimu = async (targetLessonId: string) => {
+    try {
+      const response = await supabase.functions.invoke("mwalimu-prepare-lesson", {
+        body: { lessonId: targetLessonId },
+      });
+      if (response.data?.success) {
+        toast({
+          title: "🤖 Mwalimu is preparing students",
+          description: `Vocabulary preview cards generated for ${response.data.studentsServed} student(s)`,
+        });
+      }
+    } catch (error) {
+      console.error("Mwalimu trigger error:", error);
     }
   };
 

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Clock, Calendar, User, Radio, FileText } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { LessonMaterialsList } from "@/components/lessons/LessonMaterialsList";
+import { PreLessonBriefing } from "@/components/student/PreLessonBriefing";
 
 interface Lesson {
   id: string;
@@ -184,6 +185,9 @@ export const UpcomingLessonCard = ({ lessons, isLessonLive, onJoinSession }: Upc
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
+        {/* Mwalimu Pre-Lesson Briefing */}
+        <PreLessonBriefing lessonId={nextLesson.id} lessonTitle={nextLesson.title} />
+
         <div>
           <h3 className="text-xl font-semibold mb-1">{nextLesson.title}</h3>
           {nextLesson.description && (

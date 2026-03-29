@@ -23,3 +23,6 @@ verify_jwt = false
 
 [functions.generate-lesson-summary]
 verify_jwt = false
+
+[functions.mwalimu-prepare-lesson]
+verify_jwt = false
