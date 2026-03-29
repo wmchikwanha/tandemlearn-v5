@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 
-export type LanguageCode = 'en' | 'zu' | 'xh' | 'st' | 'tn' | 'af' | 'nso' | 'ts';
+export type LanguageCode = 'en' | 'zu' | 'xh' | 'st' | 'tn' | 'af' | 'nso' | 'ts' | 'sna' | 'nde';
 
 interface LanguageInfo {
   code: LanguageCode;
@@ -11,6 +11,8 @@ interface LanguageInfo {
 
 export const SUPPORTED_LANGUAGES: LanguageInfo[] = [
   { code: 'en', name: 'English', nativeName: 'English', flag: '🇬🇧' },
+  { code: 'sna', name: 'Shona', nativeName: 'chiShona', flag: '🇿🇼' },
+  { code: 'nde', name: 'Ndebele', nativeName: 'isiNdebele', flag: '🇿🇼' },
   { code: 'zu', name: 'Zulu', nativeName: 'isiZulu', flag: '🇿🇦' },
   { code: 'xh', name: 'Xhosa', nativeName: 'isiXhosa', flag: '🇿🇦' },
   { code: 'st', name: 'Sotho', nativeName: 'Sesotho', flag: '🇿🇦' },
