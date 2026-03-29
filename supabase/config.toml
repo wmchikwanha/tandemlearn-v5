@@ -26,3 +26,6 @@ verify_jwt = false
 
 [functions.mwalimu-prepare-lesson]
 verify_jwt = false
+
+[functions.rurimi-enrich]
+verify_jwt = false
