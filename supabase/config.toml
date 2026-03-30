@@ -29,3 +29,6 @@ verify_jwt = false
 
 [functions.rurimi-enrich]
 verify_jwt = false
+
+[functions.muchinda-class-report]
+verify_jwt = false
