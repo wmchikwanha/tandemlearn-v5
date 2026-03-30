@@ -22,6 +22,7 @@ import Footer from "@/components/Footer";
 import { UserProfileMenu } from "@/components/UserProfileMenu";
 import { ClassAchievementStats } from "@/components/teacher/ClassAchievementStats";
 import { AgentActivityIndicator } from "@/components/teacher/AgentActivityIndicator";
+import { ClassIntelligenceReport } from "@/components/teacher/ClassIntelligenceReport";
 
 interface Lesson {
   id: string;
@@ -441,6 +442,7 @@ const TeacherDashboard = () => {
         {/* Class Achievement Stats */}
         {userId && (
           <section className="mb-8 space-y-6">
+            <ClassIntelligenceReport teacherId={userId} />
             <AgentActivityIndicator />
             <ClassAchievementStats teacherId={userId} />
           </section>
