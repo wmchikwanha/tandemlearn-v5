@@ -1106,6 +1106,15 @@ const Broadcast = () => {
               </div>
             )}
 
+            {/* Nzwisiso Edu Comprehension Monitor */}
+            {isRecording && (
+              <ComprehensionMonitor
+                sessionName={lesson.session_name}
+                transcript={transcript}
+                connectedStudents={connectedStudents}
+              />
+            )}
+
             {/* Controls */}
             <Card className="p-4 space-y-4">
               <div className="flex flex-wrap gap-3">
