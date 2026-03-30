@@ -32,3 +32,6 @@ verify_jwt = false
 
 [functions.muchinda-class-report]
 verify_jwt = false
+
+[functions.nzwisiso-comprehension]
+verify_jwt = false

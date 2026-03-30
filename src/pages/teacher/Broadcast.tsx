@@ -45,6 +45,7 @@ import { useOfflineSync } from "@/hooks/useOfflineSync";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { QuickAssignStudentDialog } from "@/components/lessons/QuickAssignStudentDialog";
 import { SignLanguageVideoPublisher, SignLanguageVideoPublisherRef } from "@/components/SignLanguageVideoPublisher";
+import { ComprehensionMonitor } from "@/components/teacher/ComprehensionMonitor";
 
 interface Lesson {
   id: string;
@@ -1103,6 +1104,15 @@ const Broadcast = () => {
               <div className="text-xs text-muted-foreground text-center">
                 Your microphone is paused while {speakingStudentName} speaks
               </div>
+            )}
+
+            {/* Nzwisiso Edu Comprehension Monitor */}
+            {isRecording && (
+              <ComprehensionMonitor
+                sessionName={lesson.session_name}
+                transcript={transcript}
+                connectedStudents={connectedStudents}
+              />
             )}
 
             {/* Controls */}
