@@ -808,6 +808,7 @@ export type Database = {
         Args: { _lesson_id: string; _user_id: string }
         Returns: boolean
       }
+      validate_invitation_token: { Args: { _token: string }; Returns: Json }
     }
     Enums: {
       app_role: "teacher" | "student" | "admin"
