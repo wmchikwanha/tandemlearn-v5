@@ -112,10 +112,19 @@ const Auth = () => {
     setValidatingInvite(true);
     try {
       // Validate invitation token via secure RPC (avoids exposing tokens table)
-      const { data: invitation, error } = await supabase
+      const { data: rawInvitation, error } = await supabase
         .rpc("validate_invitation_token", { _token: token });
 
       if (error) throw error;
+
+      const invitation = rawInvitation as unknown as {
+        id: string;
+        teacher_id: string;
+        invited_email: string;
+        status: string;
+        expires_at: string;
+        created_at: string;
+      } | null;
 
       if (!invitation) {
         toast({
