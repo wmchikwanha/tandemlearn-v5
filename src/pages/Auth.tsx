@@ -111,13 +111,9 @@ const Auth = () => {
   const validateInvitation = async (token: string) => {
     setValidatingInvite(true);
     try {
-      // Fetch invitation details
+      // Validate invitation token via secure RPC (avoids exposing tokens table)
       const { data: invitation, error } = await supabase
-        .from("student_invitations")
-        .select("*")
-        .eq("invitation_token", token)
-        .eq("status", "pending")
-        .maybeSingle();
+        .rpc("validate_invitation_token", { _token: token });
 
       if (error) throw error;
 
