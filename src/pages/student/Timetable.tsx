@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useRoleProtection } from "@/hooks/useRoleProtection";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { ArrowLeft, Calendar, Clock, Radio, BookOpen, User } from "lucide-react";
 import { UpcomingLessonCard } from "@/components/timetable/UpcomingLessonCard";
 import { WeeklyTimetable } from "@/components/timetable/WeeklyTimetable";
@@ -28,11 +29,12 @@ interface Lesson {
   teacher_name?: string;
 }
 
-const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const dayKeys = ['day.sunday', 'day.monday', 'day.tuesday', 'day.wednesday', 'day.thursday', 'day.friday', 'day.saturday'];
 
 const StudentTimetable = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { t } = useLanguage();
   const { isAuthorized, isLoading: authLoading, userId } = useRoleProtection({ 
     requiredRole: 'student' 
   });
@@ -235,21 +237,21 @@ const StudentTimetable = () => {
             </Button>
             <div>
               <h1 className="text-4xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-                My Timetable
+                {t('student.timetable')}
               </h1>
               <p className="text-muted-foreground mt-1">
-                Welcome, {studentName || "Student"}
+                {t('common.welcome')}, {studentName || "Student"}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="outline" onClick={() => navigate("/student/dashboard")}>
               <User className="mr-2 h-4 w-4" />
-              Dashboard
+              {t('nav.dashboard')}
             </Button>
             <Button variant="outline" onClick={() => navigate("/transcripts")}>
               <BookOpen className="mr-2 h-4 w-4" />
-              My Transcripts
+              {t('student.myTranscripts')}
             </Button>
             <UserProfileMenu userName={studentName} userRole="student" />
           </div>
@@ -263,7 +265,7 @@ const StudentTimetable = () => {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Radio className="h-5 w-5 text-green-500 animate-pulse" />
-                    <CardTitle className="text-green-600">Live Classes Now</CardTitle>
+                    <CardTitle className="text-green-600">{t('student.liveNow')}</CardTitle>
                   </div>
                   {liveLessons.length > 2 && (
                     <Badge variant="secondary">{liveLessons.length} classes</Badge>
@@ -287,7 +289,7 @@ const StudentTimetable = () => {
                             onClick={() => joinLiveSession(lesson.session_name)}
                           >
                             <Radio className="mr-2 h-4 w-4" />
-                            Join Now
+                            {t('student.joinNow')}
                           </Button>
                         </div>
                       </CardContent>
@@ -304,9 +306,9 @@ const StudentTimetable = () => {
             <div className="inline-flex h-20 w-20 rounded-full bg-secondary/10 items-center justify-center mb-4">
               <Calendar className="h-10 w-10 text-secondary" />
             </div>
-            <h3 className="text-xl font-semibold mb-2">No lessons assigned yet</h3>
+            <h3 className="text-xl font-semibold mb-2">{t('student.noLessons')}</h3>
             <p className="text-muted-foreground mb-6">
-              Contact your teacher to be enrolled in lessons
+              {t('student.contactTeacher')}
             </p>
           </div>
         ) : (
@@ -318,7 +320,7 @@ const StudentTimetable = () => {
 
               {/* Weekly Timetable */}
               <div className="space-y-4">
-                <h2 className="text-2xl font-semibold">Weekly Schedule</h2>
+                <h2 className="text-2xl font-semibold">{t('student.weeklySchedule')}</h2>
                 <WeeklyTimetable lessons={lessons} />
               </div>
             </div>

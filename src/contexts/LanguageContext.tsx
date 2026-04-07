@@ -32,11 +32,14 @@ type TranslationKey =
   | 'lesson.title' | 'lesson.description' | 'lesson.day' | 'lesson.time' | 'lesson.recurring' | 'lesson.session' | 'lesson.create' | 'lesson.duplicate'
   | 'settings.textSize' | 'settings.language' | 'settings.dataSaver' | 'settings.loadShedding' | 'settings.connectivity' | 'settings.batteryLow'
   | 'offline.youAreOffline' | 'offline.changesWillSync' | 'offline.backOnline'
-  | 'data.estimatedUsage' | 'data.saved' | 'data.mbUsed';
+  | 'data.estimatedUsage' | 'data.saved' | 'data.mbUsed'
+  | 'day.sunday' | 'day.monday' | 'day.tuesday' | 'day.wednesday' | 'day.thursday' | 'day.friday' | 'day.saturday'
+  | 'common.students' | 'common.start' | 'common.viewAll' | 'common.helpCenter' | 'common.installApp' | 'common.noUpcoming' | 'common.createLesson' | 'common.welcomeBack' | 'common.live' | 'common.readyToStart' | 'common.classTime';
 
 type Translations = Record<TranslationKey, string>;
+type PartialTranslations = Partial<Translations>;
 
-const translations: Record<LanguageCode, Translations> = {
+const translations: Record<LanguageCode, PartialTranslations> = {
   en: {
     'nav.home': 'Home', 'nav.dashboard': 'Dashboard', 'nav.lessons': 'Lessons', 'nav.transcripts': 'Transcripts', 'nav.help': 'Help & Settings', 'nav.profile': 'My Profile', 'nav.logout': 'Logout', 'nav.install': 'Install App',
     'common.loading': 'Loading...', 'common.save': 'Save', 'common.cancel': 'Cancel', 'common.delete': 'Delete', 'common.edit': 'Edit', 'common.back': 'Back', 'common.next': 'Next', 'common.search': 'Search', 'common.noResults': 'No results found', 'common.welcome': 'Welcome',
@@ -47,6 +50,8 @@ const translations: Record<LanguageCode, Translations> = {
     'settings.textSize': 'Text Size', 'settings.language': 'Language', 'settings.dataSaver': 'Data Saver', 'settings.loadShedding': 'Load Shedding Mode', 'settings.connectivity': 'Connectivity & Power', 'settings.batteryLow': 'Battery is low',
     'offline.youAreOffline': 'You are offline', 'offline.changesWillSync': 'Changes will sync when you reconnect', 'offline.backOnline': 'Back online',
     'data.estimatedUsage': 'Estimated data usage', 'data.saved': 'Data saved', 'data.mbUsed': 'MB used',
+    'day.sunday': 'Sunday', 'day.monday': 'Monday', 'day.tuesday': 'Tuesday', 'day.wednesday': 'Wednesday', 'day.thursday': 'Thursday', 'day.friday': 'Friday', 'day.saturday': 'Saturday',
+    'common.students': 'students', 'common.start': 'Start', 'common.viewAll': 'View All', 'common.helpCenter': 'Help Center', 'common.installApp': 'Install App', 'common.noUpcoming': 'No upcoming lessons this week', 'common.createLesson': 'Create a new lesson', 'common.welcomeBack': 'Welcome back', 'common.live': 'LIVE', 'common.readyToStart': 'Ready to Start', 'common.classTime': 'Class Time',
   },
   zu: {
     'nav.home': 'Ikhaya', 'nav.dashboard': 'Ideshbhodi', 'nav.lessons': 'Izifundo', 'nav.transcripts': 'Imibhalo', 'nav.help': 'Usizo Nezilungiselelo', 'nav.profile': 'Iphrofayela Yami', 'nav.logout': 'Phuma', 'nav.install': 'Faka Uhlelo Lokusebenza',
@@ -58,6 +63,8 @@ const translations: Record<LanguageCode, Translations> = {
     'settings.textSize': 'Usayizi Wombhalo', 'settings.language': 'Ulimi', 'settings.dataSaver': 'Isigcini Sedatha', 'settings.loadShedding': 'Imodi Yokucisha Ugesi', 'settings.connectivity': 'Ukuxhumana Namandla', 'settings.batteryLow': 'Ibhethri liphansi',
     'offline.youAreOffline': 'Awuxhunyiwe', 'offline.changesWillSync': 'Izinguquko zizovumelaniswa uma uxhuma kabusha', 'offline.backOnline': 'Usuxhunyiwe futhi',
     'data.estimatedUsage': 'Ukusetshenziswa kwedatha okulinganiselwe', 'data.saved': 'Idatha egcinwe', 'data.mbUsed': 'MB ezisetshenzisiwe',
+    'day.sunday': 'ISonto', 'day.monday': 'UMsombuluko', 'day.tuesday': 'ULwesibili', 'day.wednesday': 'ULwesithathu', 'day.thursday': 'ULwesine', 'day.friday': 'ULwesihlanu', 'day.saturday': 'UMgqibelo',
+    'common.students': 'abafundi', 'common.start': 'Qala', 'common.viewAll': 'Buka Konke', 'common.helpCenter': 'Isikhungo Sosizo', 'common.installApp': 'Faka Uhlelo', 'common.noUpcoming': 'Azikho izifundo ezizayo kule viki', 'common.createLesson': 'Dala isifundo esisha', 'common.welcomeBack': 'Siyakwamukela futhi', 'common.live': 'BUKHOMA', 'common.readyToStart': 'Kulungile Ukuqala', 'common.classTime': 'Isikhathi Sekilasi',
   },
   xh: {
     'nav.home': 'Ikhaya', 'nav.dashboard': 'Idashbhodi', 'nav.lessons': 'Izifundo', 'nav.transcripts': 'Imibhalo', 'nav.help': 'Uncedo Nezicwangciso', 'nav.profile': 'Iprofayile Yam', 'nav.logout': 'Phuma', 'nav.install': 'Faka i-App',
@@ -135,6 +142,8 @@ const translations: Record<LanguageCode, Translations> = {
     'settings.textSize': 'Kukura kweChinyorwa', 'settings.language': 'Mutauro', 'settings.dataSaver': 'Musevhi weData', 'settings.loadShedding': 'Modhi yeLoad Shedding', 'settings.connectivity': 'Kubatana neSimba', 'settings.batteryLow': 'Bhatiri yapera',
     'offline.youAreOffline': 'Hausi pane intaneti', 'offline.changesWillSync': 'Shanduko dzichauya kana wabatana zvakare', 'offline.backOnline': 'Wadzoka paIntaneti',
     'data.estimatedUsage': 'Kushandiswa kwedata kunofungidzirwa', 'data.saved': 'Data yakachengetwa', 'data.mbUsed': 'MB dzakashandiswa',
+    'day.sunday': 'Svondo', 'day.monday': 'Muvhuro', 'day.tuesday': 'Chipiri', 'day.wednesday': 'Chitatu', 'day.thursday': 'China', 'day.friday': 'Chishanu', 'day.saturday': 'Mugovera',
+    'common.students': 'vadzidzi', 'common.start': 'Tanga', 'common.viewAll': 'Ona Zvose', 'common.helpCenter': 'Nzvimbo yeRubatsiro', 'common.installApp': 'Isa App', 'common.noUpcoming': 'Hapana zvidzidzo zvinouya vhiki rino', 'common.createLesson': 'Gadzira chidzidzo chitsva', 'common.welcomeBack': 'Mauya zvakare', 'common.live': 'KUITIKA', 'common.readyToStart': 'Zvagadzirira Kutanga', 'common.classTime': 'Nguva yeKirasi',
   },
   nde: {
     'nav.home': 'Ekhaya', 'nav.dashboard': 'Ideshibhodi', 'nav.lessons': 'Izifundo', 'nav.transcripts': 'Imibhalo', 'nav.help': 'Uncedo & Imithetho', 'nav.profile': 'Iphrofayili Yami', 'nav.logout': 'Phuma', 'nav.install': 'Faka i-App',
