@@ -267,21 +267,21 @@ const TeacherDashboard = () => {
             </Button>
             <div>
               <h1 className="text-4xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-                Teacher Dashboard
+                {t('teacher.dashboard')}
               </h1>
               <p className="text-muted-foreground mt-1">
-                Welcome back, {teacherName || "Teacher"}
+                {t('common.welcomeBack')}, {teacherName || "Teacher"}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="outline" onClick={() => navigate("/teacher/lessons")}>
               <BookOpen className="mr-2 h-4 w-4" />
-              Manage Lessons
+              {t('teacher.manageLessons')}
             </Button>
             <Button variant="outline" onClick={() => navigate("/transcripts")}>
               <FileText className="mr-2 h-4 w-4" />
-              Transcripts
+              {t('nav.transcripts')}
             </Button>
             <UserProfileMenu userName={teacherName} userRole="teacher" />
           </div>
@@ -297,7 +297,7 @@ const TeacherDashboard = () => {
           {todaysLessons.length === 0 ? (
             <Card className="border-dashed">
               <CardContent className="py-8 text-center">
-                <p className="text-muted-foreground">No lessons scheduled for today</p>
+                <p className="text-muted-foreground">{t('teacher.noLessonsToday')}</p>
               </CardContent>
             </Card>
           ) : (
