@@ -37,6 +37,7 @@ type TranslationKey =
   | 'common.students' | 'common.start' | 'common.viewAll' | 'common.helpCenter' | 'common.installApp' | 'common.noUpcoming' | 'common.createLesson' | 'common.welcomeBack' | 'common.live' | 'common.readyToStart' | 'common.classTime';
 
 type Translations = Record<TranslationKey, string>;
+type PartialTranslations = Partial<Translations>;
 
 const translations: Record<LanguageCode, Translations> = {
   en: {
