@@ -325,17 +325,17 @@ const TeacherDashboard = () => {
                         {status === "broadcasting" && (
                           <Badge className="bg-green-500 hover:bg-green-600 animate-pulse">
                             <Radio className="mr-1 h-3 w-3" />
-                            LIVE
+                            {t('common.live')}
                           </Badge>
                         )}
                         {status === "ready" && (
                           <Badge className="bg-primary hover:bg-primary/90">
-                            Ready to Start
+                            {t('common.readyToStart')}
                           </Badge>
                         )}
                         {status === "in_window" && (
                           <Badge variant="secondary">
-                            Class Time
+                            {t('common.classTime')}
                           </Badge>
                         )}
                       </div>
@@ -348,7 +348,7 @@ const TeacherDashboard = () => {
                       <div className="flex items-center gap-4 text-sm text-muted-foreground">
                         <div className="flex items-center gap-1">
                           <Users className="h-4 w-4" />
-                          <span>{lesson.student_count} students</span>
+                          <span>{lesson.student_count} {t('common.students')}</span>
                         </div>
                       </div>
                       
@@ -358,7 +358,7 @@ const TeacherDashboard = () => {
                           onClick={() => startBroadcast(lesson.id)}
                         >
                           <Radio className="mr-2 h-4 w-4" />
-                          Continue Broadcast
+                          {t('teacher.continueBroadcast')}
                         </Button>
                       ) : (
                         <Button 
@@ -366,7 +366,7 @@ const TeacherDashboard = () => {
                           onClick={() => startBroadcast(lesson.id)}
                         >
                           <Play className="mr-2 h-4 w-4" />
-                          Start Lesson
+                          {t('teacher.startLesson')}
                         </Button>
                       )}
                     </CardContent>
@@ -382,23 +382,23 @@ const TeacherDashboard = () => {
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <Clock className="h-5 w-5 text-secondary" />
-              <h2 className="text-2xl font-semibold">Upcoming Lessons</h2>
+              <h2 className="text-2xl font-semibold">{t('teacher.upcomingLessons')}</h2>
             </div>
             <Button variant="ghost" onClick={() => navigate("/teacher/lessons")}>
-              View All <ChevronRight className="ml-1 h-4 w-4" />
+              {t('common.viewAll')} <ChevronRight className="ml-1 h-4 w-4" />
             </Button>
           </div>
 
           {upcomingLessons.length === 0 ? (
             <Card className="border-dashed">
               <CardContent className="py-8 text-center">
-                <p className="text-muted-foreground">No upcoming lessons this week</p>
+                <p className="text-muted-foreground">{t('common.noUpcoming')}</p>
                 <Button 
                   variant="link" 
                   className="mt-2"
                   onClick={() => navigate("/teacher/lessons")}
                 >
-                  Create a new lesson
+                  {t('common.createLesson')}
                 </Button>
               </CardContent>
             </Card>
@@ -430,7 +430,7 @@ const TeacherDashboard = () => {
                           onClick={() => startBroadcast(lesson.id)}
                         >
                           <Play className="mr-1 h-3 w-3" />
-                          Start
+                          {t('common.start')}
                         </Button>
                       </div>
                     </div>
@@ -452,7 +452,7 @@ const TeacherDashboard = () => {
 
         {/* Quick Actions */}
         <section>
-          <h2 className="text-2xl font-semibold mb-4">Quick Actions</h2>
+          <h2 className="text-2xl font-semibold mb-4">{t('teacher.quickActions')}</h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <Card 
               className="cursor-pointer hover:bg-muted/50 transition-colors"
@@ -460,7 +460,7 @@ const TeacherDashboard = () => {
             >
               <CardContent className="py-6 text-center">
                 <BookOpen className="h-8 w-8 mx-auto mb-2 text-primary" />
-                <p className="font-medium">Manage Lessons</p>
+                <p className="font-medium">{t('teacher.manageLessons')}</p>
               </CardContent>
             </Card>
             <Card 
@@ -469,7 +469,7 @@ const TeacherDashboard = () => {
             >
               <CardContent className="py-6 text-center">
                 <FileText className="h-8 w-8 mx-auto mb-2 text-secondary" />
-                <p className="font-medium">View Transcripts</p>
+                <p className="font-medium">{t('nav.transcripts')}</p>
               </CardContent>
             </Card>
             <Card 
@@ -478,7 +478,7 @@ const TeacherDashboard = () => {
             >
               <CardContent className="py-6 text-center">
                 <Users className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
-                <p className="font-medium">Help Center</p>
+                <p className="font-medium">{t('common.helpCenter')}</p>
               </CardContent>
             </Card>
             <Card 
@@ -487,7 +487,7 @@ const TeacherDashboard = () => {
             >
               <CardContent className="py-6 text-center">
                 <Calendar className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
-                <p className="font-medium">Install App</p>
+                <p className="font-medium">{t('common.installApp')}</p>
               </CardContent>
             </Card>
           </div>
