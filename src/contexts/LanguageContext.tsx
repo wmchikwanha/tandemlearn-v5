@@ -50,6 +50,8 @@ const translations: Record<LanguageCode, PartialTranslations> = {
     'settings.textSize': 'Text Size', 'settings.language': 'Language', 'settings.dataSaver': 'Data Saver', 'settings.loadShedding': 'Load Shedding Mode', 'settings.connectivity': 'Connectivity & Power', 'settings.batteryLow': 'Battery is low',
     'offline.youAreOffline': 'You are offline', 'offline.changesWillSync': 'Changes will sync when you reconnect', 'offline.backOnline': 'Back online',
     'data.estimatedUsage': 'Estimated data usage', 'data.saved': 'Data saved', 'data.mbUsed': 'MB used',
+    'day.sunday': 'Sunday', 'day.monday': 'Monday', 'day.tuesday': 'Tuesday', 'day.wednesday': 'Wednesday', 'day.thursday': 'Thursday', 'day.friday': 'Friday', 'day.saturday': 'Saturday',
+    'common.students': 'students', 'common.start': 'Start', 'common.viewAll': 'View All', 'common.helpCenter': 'Help Center', 'common.installApp': 'Install App', 'common.noUpcoming': 'No upcoming lessons this week', 'common.createLesson': 'Create a new lesson', 'common.welcomeBack': 'Welcome back', 'common.live': 'LIVE', 'common.readyToStart': 'Ready to Start', 'common.classTime': 'Class Time',
   },
   zu: {
     'nav.home': 'Ikhaya', 'nav.dashboard': 'Ideshbhodi', 'nav.lessons': 'Izifundo', 'nav.transcripts': 'Imibhalo', 'nav.help': 'Usizo Nezilungiselelo', 'nav.profile': 'Iphrofayela Yami', 'nav.logout': 'Phuma', 'nav.install': 'Faka Uhlelo Lokusebenza',
