@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useRoleProtection } from "@/hooks/useRoleProtection";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { 
   ArrowLeft, 
   Play, 
@@ -36,11 +37,12 @@ interface Lesson {
   student_count?: number;
 }
 
-const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const dayKeys = ['day.sunday', 'day.monday', 'day.tuesday', 'day.wednesday', 'day.thursday', 'day.friday', 'day.saturday'];
 
 const TeacherDashboard = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { t } = useLanguage();
   const { isAuthorized, isLoading: authLoading, userId } = useRoleProtection({ 
     requiredRole: 'teacher' 
   });
