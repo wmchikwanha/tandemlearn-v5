@@ -39,7 +39,7 @@ type TranslationKey =
 type Translations = Record<TranslationKey, string>;
 type PartialTranslations = Partial<Translations>;
 
-const translations: Record<LanguageCode, Translations> = {
+const translations: Record<LanguageCode, PartialTranslations> = {
   en: {
     'nav.home': 'Home', 'nav.dashboard': 'Dashboard', 'nav.lessons': 'Lessons', 'nav.transcripts': 'Transcripts', 'nav.help': 'Help & Settings', 'nav.profile': 'My Profile', 'nav.logout': 'Logout', 'nav.install': 'Install App',
     'common.loading': 'Loading...', 'common.save': 'Save', 'common.cancel': 'Cancel', 'common.delete': 'Delete', 'common.edit': 'Edit', 'common.back': 'Back', 'common.next': 'Next', 'common.search': 'Search', 'common.noResults': 'No results found', 'common.welcome': 'Welcome',
