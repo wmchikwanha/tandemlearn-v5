@@ -32,7 +32,9 @@ type TranslationKey =
   | 'lesson.title' | 'lesson.description' | 'lesson.day' | 'lesson.time' | 'lesson.recurring' | 'lesson.session' | 'lesson.create' | 'lesson.duplicate'
   | 'settings.textSize' | 'settings.language' | 'settings.dataSaver' | 'settings.loadShedding' | 'settings.connectivity' | 'settings.batteryLow'
   | 'offline.youAreOffline' | 'offline.changesWillSync' | 'offline.backOnline'
-  | 'data.estimatedUsage' | 'data.saved' | 'data.mbUsed';
+  | 'data.estimatedUsage' | 'data.saved' | 'data.mbUsed'
+  | 'day.sunday' | 'day.monday' | 'day.tuesday' | 'day.wednesday' | 'day.thursday' | 'day.friday' | 'day.saturday'
+  | 'common.students' | 'common.start' | 'common.viewAll' | 'common.helpCenter' | 'common.installApp' | 'common.noUpcoming' | 'common.createLesson' | 'common.welcomeBack' | 'common.live' | 'common.readyToStart' | 'common.classTime';
 
 type Translations = Record<TranslationKey, string>;
 
