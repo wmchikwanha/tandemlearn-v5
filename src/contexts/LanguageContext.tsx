@@ -142,6 +142,8 @@ const translations: Record<LanguageCode, PartialTranslations> = {
     'settings.textSize': 'Kukura kweChinyorwa', 'settings.language': 'Mutauro', 'settings.dataSaver': 'Musevhi weData', 'settings.loadShedding': 'Modhi yeLoad Shedding', 'settings.connectivity': 'Kubatana neSimba', 'settings.batteryLow': 'Bhatiri yapera',
     'offline.youAreOffline': 'Hausi pane intaneti', 'offline.changesWillSync': 'Shanduko dzichauya kana wabatana zvakare', 'offline.backOnline': 'Wadzoka paIntaneti',
     'data.estimatedUsage': 'Kushandiswa kwedata kunofungidzirwa', 'data.saved': 'Data yakachengetwa', 'data.mbUsed': 'MB dzakashandiswa',
+    'day.sunday': 'Svondo', 'day.monday': 'Muvhuro', 'day.tuesday': 'Chipiri', 'day.wednesday': 'Chitatu', 'day.thursday': 'China', 'day.friday': 'Chishanu', 'day.saturday': 'Mugovera',
+    'common.students': 'vadzidzi', 'common.start': 'Tanga', 'common.viewAll': 'Ona Zvose', 'common.helpCenter': 'Nzvimbo yeRubatsiro', 'common.installApp': 'Isa App', 'common.noUpcoming': 'Hapana zvidzidzo zvinouya vhiki rino', 'common.createLesson': 'Gadzira chidzidzo chitsva', 'common.welcomeBack': 'Mauya zvakare', 'common.live': 'KUITIKA', 'common.readyToStart': 'Zvagadzirira Kutanga', 'common.classTime': 'Nguva yeKirasi',
   },
   nde: {
     'nav.home': 'Ekhaya', 'nav.dashboard': 'Ideshibhodi', 'nav.lessons': 'Izifundo', 'nav.transcripts': 'Imibhalo', 'nav.help': 'Uncedo & Imithetho', 'nav.profile': 'Iphrofayili Yami', 'nav.logout': 'Phuma', 'nav.install': 'Faka i-App',
