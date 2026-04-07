@@ -63,6 +63,8 @@ const translations: Record<LanguageCode, PartialTranslations> = {
     'settings.textSize': 'Usayizi Wombhalo', 'settings.language': 'Ulimi', 'settings.dataSaver': 'Isigcini Sedatha', 'settings.loadShedding': 'Imodi Yokucisha Ugesi', 'settings.connectivity': 'Ukuxhumana Namandla', 'settings.batteryLow': 'Ibhethri liphansi',
     'offline.youAreOffline': 'Awuxhunyiwe', 'offline.changesWillSync': 'Izinguquko zizovumelaniswa uma uxhuma kabusha', 'offline.backOnline': 'Usuxhunyiwe futhi',
     'data.estimatedUsage': 'Ukusetshenziswa kwedatha okulinganiselwe', 'data.saved': 'Idatha egcinwe', 'data.mbUsed': 'MB ezisetshenzisiwe',
+    'day.sunday': 'ISonto', 'day.monday': 'UMsombuluko', 'day.tuesday': 'ULwesibili', 'day.wednesday': 'ULwesithathu', 'day.thursday': 'ULwesine', 'day.friday': 'ULwesihlanu', 'day.saturday': 'UMgqibelo',
+    'common.students': 'abafundi', 'common.start': 'Qala', 'common.viewAll': 'Buka Konke', 'common.helpCenter': 'Isikhungo Sosizo', 'common.installApp': 'Faka Uhlelo', 'common.noUpcoming': 'Azikho izifundo ezizayo kule viki', 'common.createLesson': 'Dala isifundo esisha', 'common.welcomeBack': 'Siyakwamukela futhi', 'common.live': 'BUKHOMA', 'common.readyToStart': 'Kulungile Ukuqala', 'common.classTime': 'Isikhathi Sekilasi',
   },
   xh: {
     'nav.home': 'Ikhaya', 'nav.dashboard': 'Idashbhodi', 'nav.lessons': 'Izifundo', 'nav.transcripts': 'Imibhalo', 'nav.help': 'Uncedo Nezicwangciso', 'nav.profile': 'Iprofayile Yam', 'nav.logout': 'Phuma', 'nav.install': 'Faka i-App',
