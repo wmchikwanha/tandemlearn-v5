@@ -291,7 +291,7 @@ const TeacherDashboard = () => {
         <section className="mb-8">
           <div className="flex items-center gap-2 mb-4">
             <Calendar className="h-5 w-5 text-primary" />
-            <h2 className="text-2xl font-semibold">Today's Lessons - {dayNames[new Date().getDay()]}</h2>
+            <h2 className="text-2xl font-semibold">{t('teacher.todaysLessons')} - {t(dayKeys[new Date().getDay()])}</h2>
           </div>
 
           {todaysLessons.length === 0 ? (
@@ -415,7 +415,7 @@ const TeacherDashboard = () => {
                         <div>
                           <h3 className="font-medium">{lesson.title}</h3>
                           <p className="text-sm text-muted-foreground">
-                            {dayNames[lesson.day_of_week]} at {formatTime(lesson.start_time)}
+                            {t(dayKeys[lesson.day_of_week])} at {formatTime(lesson.start_time)}
                           </p>
                         </div>
                       </div>
