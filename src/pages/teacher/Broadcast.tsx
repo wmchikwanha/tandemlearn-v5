@@ -513,25 +513,32 @@ const Broadcast = () => {
     };
 
     recognition.onend = () => {
+      console.log('[Broadcast] recognition.onend fired, shouldRestart:', shouldRestartRef.current, 
+                  'isRecording:', isRecordingRef.current, 'isPaused:', isPausedRef.current);
       if (shouldRestartRef.current && isRecordingRef.current && !isPausedRef.current) {
-        if (isMobile) {
-          isPausedRef.current = true;
-          setIsPaused(true);
-          if (silenceTimerRef.current) {
-            clearTimeout(silenceTimerRef.current);
-          }
-          return;
-        }
-        
+        const restartDelay = isMobile ? 300 : 100;
         setTimeout(() => {
           if (shouldRestartRef.current && isRecordingRef.current && !isPausedRef.current) {
             try {
+              console.log('[Broadcast] Restarting speech recognition');
               recognition.start();
             } catch (e) {
               console.error('Failed to restart recognition:', e);
+              // Retry once more on mobile
+              if (isMobile) {
+                setTimeout(() => {
+                  if (shouldRestartRef.current && isRecordingRef.current && !isPausedRef.current) {
+                    try {
+                      recognition.start();
+                    } catch (e2) {
+                      console.error('Failed second restart attempt:', e2);
+                    }
+                  }
+                }, 500);
+              }
             }
           }
-        }, 100);
+        }, restartDelay);
       }
     };
 
