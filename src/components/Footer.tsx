@@ -20,10 +20,10 @@ const Footer = () => {
         {/* Branding - right side */}
         <div className="text-right space-y-0.5 select-none">
           <div className="text-muted-foreground opacity-70 font-medium text-xs tracking-wide">
-            TandemLearn™ | © {currentYear} The Joint Venture
+            TandemLearn™ © {currentYear} — Developed by Walt C.
           </div>
           <div className="text-muted-foreground opacity-50 font-normal text-[10px]">
-            v1.0.0
+            v0.3
           </div>
         </div>
       </div>
