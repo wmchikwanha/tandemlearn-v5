@@ -445,6 +445,7 @@ const TeacherDashboard = () => {
         {/* Class Achievement Stats */}
         {userId && (
           <section className="mb-8 space-y-6">
+            <StudentFeedbackInbox teacherId={userId} />
             <ClassIntelligenceReport teacherId={userId} />
             <AgentActivityIndicator />
             <ClassAchievementStats teacherId={userId} />
