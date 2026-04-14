@@ -13,6 +13,7 @@ import { ProgressTrendChart } from "@/components/lessons/ProgressCharts";
 import { AchievementsList } from "@/components/student/AchievementsList";
 import { LessonSummaryCard } from "@/components/student/LessonSummaryCard";
 import { checkAndAwardAchievements, calculateStreak } from "@/utils/achievementChecker";
+import { StudentFeedbackForm } from "@/components/student/StudentFeedbackForm";
 
 interface ParticipationRecord {
   id: string;
