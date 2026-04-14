@@ -35,3 +35,6 @@ verify_jwt = false
 
 [functions.nzwisiso-comprehension]
 verify_jwt = false
+
+[functions.generate-support-material]
+verify_jwt = false

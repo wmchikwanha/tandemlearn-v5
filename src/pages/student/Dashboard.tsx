@@ -13,6 +13,7 @@ import { ProgressTrendChart } from "@/components/lessons/ProgressCharts";
 import { AchievementsList } from "@/components/student/AchievementsList";
 import { LessonSummaryCard } from "@/components/student/LessonSummaryCard";
 import { checkAndAwardAchievements, calculateStreak } from "@/utils/achievementChecker";
+import { StudentFeedbackForm } from "@/components/student/StudentFeedbackForm";
 
 interface ParticipationRecord {
   id: string;
@@ -304,6 +305,11 @@ export default function Dashboard() {
 
         {/* Achievements */}
         <AchievementsList earned={achievements} streak={streak} />
+
+        {/* Student Feedback Form */}
+        {assignedLessons.length > 0 && (
+          <StudentFeedbackForm lessons={assignedLessons.map(l => ({ id: l.id, title: l.title }))} />
+        )}
 
         {/* AI Lesson Summaries */}
         {recentTranscripts.length > 0 && (

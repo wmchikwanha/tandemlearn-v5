@@ -624,6 +624,39 @@ export type Database = {
         }
         Relationships: []
       }
+      student_feedback: {
+        Row: {
+          created_at: string
+          feedback_text: string
+          feedback_type: Database["public"]["Enums"]["feedback_type"]
+          id: string
+          lesson_id: string
+          student_id: string
+          teacher_acknowledged: boolean
+          teacher_response: string | null
+        }
+        Insert: {
+          created_at?: string
+          feedback_text: string
+          feedback_type?: Database["public"]["Enums"]["feedback_type"]
+          id?: string
+          lesson_id: string
+          student_id: string
+          teacher_acknowledged?: boolean
+          teacher_response?: string | null
+        }
+        Update: {
+          created_at?: string
+          feedback_text?: string
+          feedback_type?: Database["public"]["Enums"]["feedback_type"]
+          id?: string
+          lesson_id?: string
+          student_id?: string
+          teacher_acknowledged?: boolean
+          teacher_response?: string | null
+        }
+        Relationships: []
+      }
       student_invitations: {
         Row: {
           created_at: string
@@ -812,6 +845,7 @@ export type Database = {
     }
     Enums: {
       app_role: "teacher" | "student" | "admin"
+      feedback_type: "challenge" | "question" | "reflection"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -940,6 +974,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["teacher", "student", "admin"],
+      feedback_type: ["challenge", "question", "reflection"],
     },
   },
 } as const
