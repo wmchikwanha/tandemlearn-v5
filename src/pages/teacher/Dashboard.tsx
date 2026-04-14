@@ -24,6 +24,7 @@ import { UserProfileMenu } from "@/components/UserProfileMenu";
 import { ClassAchievementStats } from "@/components/teacher/ClassAchievementStats";
 import { AgentActivityIndicator } from "@/components/teacher/AgentActivityIndicator";
 import { ClassIntelligenceReport } from "@/components/teacher/ClassIntelligenceReport";
+import { StudentFeedbackInbox } from "@/components/teacher/StudentFeedbackInbox";
 
 interface Lesson {
   id: string;
