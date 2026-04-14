@@ -1,133 +1,100 @@
+# Three-Pillar Knowledge & Personalisation System
 
-
-# Agentic Architecture for TandemLearn™ — Grant-Ready Vision
-
-## The Strategic Insight
-
-You've already built Nzwisiso as proof that your architecture works: unstructured voice → structured clinical output, multilingual, culturally sensitive, AI-governed. TandemLearn needs the **same philosophical spine** applied to education: unstructured classroom interaction → structured learning outcomes, in local languages, with cultural intelligence that Western edtech cannot replicate.
-
-The grant argument writes itself: **"We already proved this works in mental health (Nzwisiso). Now we're applying the same architecture to education — the other pillar of human development that sub-Saharan Africa is underserved in."**
+This plan introduces three interconnected features: an admin-only Curriculum Repository, a Student Profile Hub, and a Student Feedback Portal. Together they enable personalised, inclusive lesson generation powered by the existing agentic architecture.
 
 ---
 
-## What "Agentic" Means Here (Not Buzzword — Functional)
+## Pillar 1: Curriculum Repository (Admin-Only Knowledge Base)
 
-Today TandemLearn is **reactive**: teacher broadcasts → student receives → student manually requests AI summary. The shift is to **proactive AI agents** that observe, adapt, and act autonomously within the classroom flow.
+**Purpose**: A private repository where admins upload national curriculum documents, syllabi, and standards. Teachers use AI to generate bespoke lessons from this corpus.
 
-```text
-CURRENT (Manual/CRUD)              AGENTIC (Autonomous)
-─────────────────────              ────────────────────
-Teacher uploads material    →   Agent pre-reads material, generates 
-                                vocabulary preview for students BEFORE class
+### Database
 
-Teacher broadcasts          →   Agent monitors comprehension signals in 
-                                real-time (emoji reactions, silence patterns)
+- New `curriculum_documents` table: `id`, `title`, `description`, `subject_area`, `grade_level`, `file_name`, `file_path`, `file_type`, `file_size`, `uploaded_by`, `created_at`
+- RLS: Admin-only for INSERT/UPDATE/DELETE. Teachers get SELECT access for AI-assisted lesson generation.
+- Storage bucket `curriculum_repository` (private, admin-write only).
 
-Student requests summary    →   Agent auto-generates summary at lesson end,
-                                pushes to student with personalized gaps
+### UI
 
-Teacher grades manually     →   Agent identifies struggling students from
-                                participation patterns, alerts teacher
+- New tab "Curriculum" on Admin Dashboard with upload interface (reuse `LessonMaterialsUpload` pattern) and document list.
+- New "Generate from Curriculum" button on Teacher Lessons page that opens a dialog where teachers describe what they need, selects curriculum docs, and an edge function uses AI to produce a draft lesson plan with materials list.
 
-One language fits all       →   Agent detects student's dialect preference,
-                                adapts vocabulary definitions accordingly
-```
+### Edge Function
+
+- `generate-from-curriculum/index.ts`: Fetches selected curriculum doc content, combines with teacher's prompt (grade, subject, learning objectives, accessibility needs), calls Lovable AI to generate structured lesson plan JSON. Teacher reviews and saves as a new lesson.
 
 ---
 
-## Five Agentic Capabilities (Phased)
+## Pillar 2: Student Profile Hub (Learner Dossier)
 
-### Agent 1: "Mwalimu" — The Preparation Agent
-**Before class starts**, this agent:
-- Pre-scans uploaded lesson materials
-- Generates a **vocabulary preview** with simplified definitions in the student's preferred language
-- Creates a **pre-lesson briefing card** on the student dashboard: "Today you'll learn about photosynthesis. Here are 5 words to know before class starts."
-- For deaf students: maps key terms to sign language references
+**Purpose**: A comprehensive per-student view aggregating results, history, uploaded reports (doctor's notes, IEP documents), and external SMS links. Enables personalised homework and assessment generation. The teacher can pass on lessons/homework individually to a student feeding into the students personal learning materials inbox
 
-**Grant narrative**: "No student walks into a classroom cold. The AI prepares them in their language."
+### Database
 
-**Technical**: Edge function triggered when teacher uploads material or 30 mins before scheduled lesson. Uses existing `lesson_materials` + `student_vocabulary` tables.
+- New `student_documents` table: `id`, `student_id`, `document_type` (enum: medical_report, iep, assessment, other), `title`, `file_name`, `file_path`, `file_type`, `file_size`, `link_url`, `uploaded_by`, `notes`, `is_confidential`, `created_at`
+- RLS: Admin full access. Teachers can SELECT for their linked students only. Students cannot see (confidential by default).
+- Storage bucket `student_documents` (private).
 
-### Agent 2: "Nzwisiso Edu" — The Comprehension Monitor
-**During live sessions**, this agent:
-- Analyzes transcript flow for complexity spikes (sentence length, vocabulary level)
-- Auto-generates **inline simplifications** when complex language is detected
-- Tracks student engagement signals (hand raises, emoji reactions, silence)
-- Sends **teacher-side alerts**: "3 students haven't interacted in 8 minutes" or "Vocabulary complexity jumped — consider pausing"
+### UI
 
-**Grant narrative**: "The AI watches what the teacher cannot — 30 students' comprehension simultaneously."
+- New "Student Hub" tab on Admin Dashboard showing student list. Clicking a student opens a comprehensive profile dialog with tabs:
+  - **Overview**: Name, enrolled lessons, attendance rate, average marks (pulled from existing `student_progress`, `lesson_attendance`).
+  - **Documents**: Upload/view medical reports, IEP docs, external links to SMS systems.
+  - **AI Actions**: "Generate Personalised Homework" and "Generate Adapted Assessment" buttons.
+- Teachers see a simplified version when viewing their own students (via existing student progress dialog), with a "View Learner Profile" link.
 
-**Technical**: Lightweight client-side analysis of transcript chunks + periodic edge function calls for complexity scoring. No new tables needed — uses existing `session_participants` + `live_transcription`.
+### Edge Function
 
-### Agent 3: "Chidzidzo" — The Post-Lesson Agent
-**After class ends**, this agent autonomously:
-- Generates the lesson summary (already built — but now **auto-triggered**, not manual)
-- Identifies **knowledge gaps** by comparing lesson vocabulary against student's word bank mastery
-- Creates **personalized revision cards** highlighting what THIS student likely missed
-- Pushes a notification: "Your lesson summary is ready. You have 3 new words to learn."
+- `generate-personalised-work/index.ts`: Takes student_id, lesson_id, work_type (homework/assessment). Fetches student's documents, progress history, vocabulary mastery, attendance patterns, and any feedback. Calls AI to generate work adapted to the learner's needs (simplified language for ESL, visual descriptions for blind learners, structured format for neurodiverse). Returns structured JSON. Could be triggered by Muchinda when at-risk students are identified.
 
-**Grant narrative**: "Every student gets a personal tutor that knows what they missed."
+### Integration with Muchinda
 
-**Technical**: Trigger on session end (when `is_active` flips to false). Edge function chains: summary → gap analysis → notification. Uses existing `lesson_summaries`, `student_vocabulary`, `push_subscriptions`.
-
-### Agent 4: "Rurimi" — The Language Intelligence Agent
-**Continuously**, this agent:
-- Maintains a **Southern African dialect glossary** that maps standard English educational terms to local equivalents (Shona idioms, Ndebele expressions, Zulu educational vocabulary)
-- When generating summaries or vocabulary, automatically produces **parallel definitions** in the student's selected language
-- Future: processes ZSL sub-dialect variations (Harare ZSL vs Bulawayo ZSL)
-
-**Grant narrative**: "Built FROM Africa, not retrofitted FOR Africa. The same cultural sensitivity layer proven in clinical mental health (Nzwisiso) now applied to education."
-
-**Technical**: New `dialect_glossary` table (term, language_code, cultural_definition, usage_context). Edge function layer that wraps all AI calls with dialect context injection. Extends existing `LanguageContext`.
-
-### Agent 5: "Muchinda" — The Teacher Intelligence Agent
-**For teachers**, this agent:
-- Generates **weekly class intelligence reports**: attendance trends, vocabulary mastery rates, engagement patterns
-- Identifies **at-risk students** based on declining participation, missed sessions, low vocabulary mastery
-- Suggests **lesson plan adjustments**: "Your class struggled with fractions vocabulary. Consider revisiting before advancing."
-
-**Grant narrative**: "Teachers in understaffed schools get AI-powered classroom intelligence that wealthy schools achieve with 3 teaching assistants."
-
-**Technical**: Scheduled edge function (or on-demand from teacher dashboard). Aggregates from `lesson_attendance`, `student_achievements`, `student_vocabulary`, `student_progress`.
+- Extend `muchinda-class-report` to include a `personalised_recommendations` field per at-risk student, referencing their uploaded documents and suggesting specific interventions.
 
 ---
 
-## Database Changes
+## Pillar 3: Student Feedback Portal (Post-Lesson Response)
 
-| Table | Purpose |
-|-------|---------|
-| `agent_actions` | Logs every autonomous action (audit trail for grants) |
-| `dialect_glossary` | Cultural term mappings per language |
-| `student_learning_profile` | Aggregated per-student intelligence (preferred language, vocabulary level, engagement pattern) |
-| `pre_lesson_briefings` | Cached preparation cards |
+**Purpose**: A private channel where students submit post-lesson reflections, challenges, and questions. Teachers receive these and can generate targeted support materials.
 
----
+### Database
 
-## What Makes This Grant-Compelling
+- New `student_feedback` table: `id`, `student_id`, `lesson_id`, `feedback_text`, `feedback_type` (challenge, question, reflection), `teacher_acknowledged`, `teacher_response`, `created_at`
+- RLS: Students can INSERT/SELECT own feedback. Teachers can SELECT/UPDATE feedback for their lesson students. Admins full access.
 
-1. **Proven architecture**: Same voice→structured-output→culturally-adapted pipeline as Nzwisiso (health), now applied to education
-2. **Not retrofitted**: Built ground-up for Southern African languages, not a translation layer on English
-3. **Agent autonomy with governance**: AI suggests, teacher/student decides (same principle as Nzwisiso's "AI suggests, clinician decides")
-4. **Measurable impact**: Every agent action is logged — grant reports write themselves from `agent_actions`
-5. **Progressive language expansion**: Zimbabwe-first (Shona, Ndebele, ZSL), then Zulu, Swahili, Bemba — same architecture, new glossary entries
+### UI
 
----
+- **Student side**: New "How did the lesson go?" card on Student Dashboard (post-lesson, time-windowed or always available). Simple form: select lesson, choose feedback type, text area. Emphasise privacy ("Only your teacher sees this").
+- **Teacher side**: New "Student Feedback" section on Teacher Dashboard or Lessons page. Shows unacknowledged feedback with student name, lesson, and content. Teacher can:
+  - Acknowledge/respond with a text note.
+  - Click "Generate Support Material" which calls AI to create targeted exercises based on the student's specific challenge.
+- Notification: When feedback is submitted, teacher gets a badge/indicator on their dashboard.
 
-## Recommended Build Order
+### Edge Function
 
-| Phase | Agent | Timeline | Grant Impact |
-|-------|-------|----------|-------------|
-| **Phase 1** | Chidzidzo (post-lesson auto-summary) | 1-2 weeks | Demonstrates autonomous AI acting on student's behalf |
-| **Phase 2** | Mwalimu (preparation agent) | 2-3 weeks | Shows proactive, not reactive, AI |
-| **Phase 3** | Rurimi (language intelligence) | 3-4 weeks | The Africa differentiator — no competitor has this |
-| **Phase 4** | Muchinda (teacher intelligence) | 2-3 weeks | Institutional value — schools buy this |
-| **Phase 5** | Nzwisiso Edu (live comprehension) | 4-6 weeks | The hardest but most impressive for demos |
+- `generate-support-material/index.ts`: Takes feedback_id, fetches the student's feedback text, lesson materials, and student profile data. Generates a focused worksheet or explanation addressing the specific challenge. Returns structured content the teacher can review and share.
 
 ---
 
-## Immediate Next Step
+## Technical Summary
 
-I recommend we start with **Phase 1: Chidzidzo** — converting the existing manual AI summary into an autonomous agent that fires when a lesson ends. This is the lowest-effort, highest-visibility change: the student opens their dashboard after class and the summary is already waiting. No button press needed. That single shift from "request AI" to "AI already acted" is the entire agentic thesis in one feature.
 
-Shall I proceed with the detailed implementation plan for Phase 1, or do you want to discuss the overall architecture further first?
+| Component       | Tables                 | Storage                        | Edge Functions               | Pages/Components               |
+| --------------- | ---------------------- | ------------------------------ | ---------------------------- | ------------------------------ |
+| Curriculum Repo | `curriculum_documents` | `curriculum_repository` bucket | `generate-from-curriculum`   | Admin tab + Teacher dialog     |
+| Student Hub     | `student_documents`    | `student_documents` bucket     | `generate-personalised-work` | Admin tab + profile dialog     |
+| Feedback Portal | `student_feedback`     | —                              | `generate-support-material`  | Student card + Teacher section |
 
+
+### Build Order (recommended)
+
+1. **Pillar 3 first** (Student Feedback Portal) — lowest complexity, highest immediate classroom value, no file storage needed.
+2. **Pillar 1 second** (Curriculum Repository) — enables AI lesson generation, admin-facing so lower risk.
+3. **Pillar 2 third** (Student Profile Hub) — most complex due to confidential document handling and multi-source aggregation, but builds on patterns from Pillars 1 and 3.
+
+### Security Considerations
+
+- Student documents marked `is_confidential` are admin-only by default (medical/IEP records).
+- Student feedback is strictly private between student and their teacher.
+- Curriculum documents are school-wide but admin-managed.
+- All AI generation actions logged in `agent_actions` for audit trail.
