@@ -83,6 +83,48 @@ export type Database = {
         }
         Relationships: []
       }
+      curriculum_documents: {
+        Row: {
+          created_at: string
+          description: string | null
+          file_name: string
+          file_path: string
+          file_size: number | null
+          file_type: string
+          grade_level: string | null
+          id: string
+          subject_area: string | null
+          title: string
+          uploaded_by: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          file_name: string
+          file_path: string
+          file_size?: number | null
+          file_type: string
+          grade_level?: string | null
+          id?: string
+          subject_area?: string | null
+          title: string
+          uploaded_by: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          file_name?: string
+          file_path?: string
+          file_size?: number | null
+          file_type?: string
+          grade_level?: string | null
+          id?: string
+          subject_area?: string | null
+          title?: string
+          uploaded_by?: string
+        }
+        Relationships: []
+      }
       dialect_glossary: {
         Row: {
           created_at: string
