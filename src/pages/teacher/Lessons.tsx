@@ -265,6 +265,10 @@ const Lessons = () => {
             </div>
           </div>
           <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setIsGenerateDialogOpen(true)}>
+              <Sparkles className="mr-2 h-4 w-4" />
+              Generate from Curriculum
+            </Button>
             <Button onClick={() => setIsCreateDialogOpen(true)} size="lg">
               <Plus className="mr-2 h-5 w-5" />
               Create Lesson
