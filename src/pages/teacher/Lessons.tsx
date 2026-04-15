@@ -444,6 +444,12 @@ const Lessons = () => {
           onOpenChange={setIsInviteDialogOpen}
           onInviteSent={loadStudentsData}
         />
+
+        {/* Generate from Curriculum Dialog */}
+        <GenerateFromCurriculumDialog
+          open={isGenerateDialogOpen}
+          onOpenChange={setIsGenerateDialogOpen}
+        />
       </div>
       <Footer />
     </div>
