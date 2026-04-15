@@ -4,11 +4,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useRoleProtection } from "@/hooks/useRoleProtection";
-import { Plus, Calendar, ArrowLeft, Users, UserPlus, Mail, LogOut } from "lucide-react";
+import { Plus, Calendar, ArrowLeft, Users, UserPlus, Mail, LogOut, Sparkles } from "lucide-react";
 import { LessonCard } from "@/components/lessons/LessonCard";
 import { CreateLessonDialog } from "@/components/lessons/CreateLessonDialog";
 import { WeeklyScheduleView } from "@/components/lessons/WeeklyScheduleView";
 import { InviteStudentDialog } from "@/components/lessons/InviteStudentDialog";
+import { GenerateFromCurriculumDialog } from "@/components/lessons/GenerateFromCurriculumDialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import Footer from "@/components/Footer";
@@ -61,6 +62,7 @@ const Lessons = () => {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
   const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false);
+  const [isGenerateDialogOpen, setIsGenerateDialogOpen] = useState(false);
   const [linkedStudents, setLinkedStudents] = useState<LinkedStudent[]>([]);
   const [pendingInvitations, setPendingInvitations] = useState<PendingInvitation[]>([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
@@ -263,6 +265,10 @@ const Lessons = () => {
             </div>
           </div>
           <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setIsGenerateDialogOpen(true)}>
+              <Sparkles className="mr-2 h-4 w-4" />
+              Generate from Curriculum
+            </Button>
             <Button onClick={() => setIsCreateDialogOpen(true)} size="lg">
               <Plus className="mr-2 h-5 w-5" />
               Create Lesson
@@ -437,6 +443,12 @@ const Lessons = () => {
           open={isInviteDialogOpen}
           onOpenChange={setIsInviteDialogOpen}
           onInviteSent={loadStudentsData}
+        />
+
+        {/* Generate from Curriculum Dialog */}
+        <GenerateFromCurriculumDialog
+          open={isGenerateDialogOpen}
+          onOpenChange={setIsGenerateDialogOpen}
         />
       </div>
       <Footer />

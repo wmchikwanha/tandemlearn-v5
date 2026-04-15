@@ -38,3 +38,6 @@ verify_jwt = false
 
 [functions.generate-support-material]
 verify_jwt = false
+
+[functions.generate-from-curriculum]
+verify_jwt = false
