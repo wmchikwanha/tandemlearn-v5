@@ -666,6 +666,54 @@ export type Database = {
         }
         Relationships: []
       }
+      student_documents: {
+        Row: {
+          created_at: string
+          document_type: Database["public"]["Enums"]["document_type"]
+          file_name: string | null
+          file_path: string | null
+          file_size: number | null
+          file_type: string | null
+          id: string
+          is_confidential: boolean
+          link_url: string | null
+          notes: string | null
+          student_id: string
+          title: string
+          uploaded_by: string
+        }
+        Insert: {
+          created_at?: string
+          document_type?: Database["public"]["Enums"]["document_type"]
+          file_name?: string | null
+          file_path?: string | null
+          file_size?: number | null
+          file_type?: string | null
+          id?: string
+          is_confidential?: boolean
+          link_url?: string | null
+          notes?: string | null
+          student_id: string
+          title: string
+          uploaded_by: string
+        }
+        Update: {
+          created_at?: string
+          document_type?: Database["public"]["Enums"]["document_type"]
+          file_name?: string | null
+          file_path?: string | null
+          file_size?: number | null
+          file_type?: string | null
+          id?: string
+          is_confidential?: boolean
+          link_url?: string | null
+          notes?: string | null
+          student_id?: string
+          title?: string
+          uploaded_by?: string
+        }
+        Relationships: []
+      }
       student_feedback: {
         Row: {
           created_at: string
@@ -887,6 +935,7 @@ export type Database = {
     }
     Enums: {
       app_role: "teacher" | "student" | "admin"
+      document_type: "medical_report" | "iep" | "assessment" | "other"
       feedback_type: "challenge" | "question" | "reflection"
     }
     CompositeTypes: {
@@ -1016,6 +1065,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["teacher", "student", "admin"],
+      document_type: ["medical_report", "iep", "assessment", "other"],
       feedback_type: ["challenge", "question", "reflection"],
     },
   },
