@@ -295,6 +295,10 @@ export default function AdminDashboard() {
             <AllStudentsView key={`students-${refreshKey}`} />
           </TabsContent>
 
+          <TabsContent value="student-hub">
+            <StudentHub key={`hub-${refreshKey}`} />
+          </TabsContent>
+
           <TabsContent value="curriculum">
             <CurriculumRepository key={`curriculum-${refreshKey}`} />
           </TabsContent>
