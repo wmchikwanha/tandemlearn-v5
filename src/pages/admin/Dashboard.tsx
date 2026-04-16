@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { LogOut, Users, GraduationCap, BookOpen, Radio, Plus, RefreshCw, Library } from "lucide-react";
+import { LogOut, Users, GraduationCap, BookOpen, Radio, Plus, RefreshCw, Library, UserSearch } from "lucide-react";
 import Footer from "@/components/Footer";
 import { TeachersList } from "@/components/admin/TeachersList";
 import { AllLessonsView } from "@/components/admin/AllLessonsView";
@@ -14,6 +14,7 @@ import { AllStudentsView } from "@/components/admin/AllStudentsView";
 import { AdminOwnLessons } from "@/components/admin/AdminOwnLessons";
 import { CreateLessonDialog } from "@/components/lessons/CreateLessonDialog";
 import { CurriculumRepository } from "@/components/admin/CurriculumRepository";
+import { StudentHub } from "@/components/admin/StudentHub";
 
 interface SchoolStats {
   totalTeachers: number;
