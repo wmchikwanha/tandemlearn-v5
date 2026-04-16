@@ -219,11 +219,15 @@ export default function AdminDashboard() {
 
         {/* Main Tabs */}
         <Tabs defaultValue="overview" className="space-y-4">
-          <TabsList className="grid grid-cols-6 w-full max-w-3xl">
+          <TabsList className="grid grid-cols-7 w-full max-w-4xl">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="teachers">Teachers</TabsTrigger>
             <TabsTrigger value="lessons">All Lessons</TabsTrigger>
             <TabsTrigger value="students">All Students</TabsTrigger>
+            <TabsTrigger value="student-hub">
+              <UserSearch className="mr-1 h-4 w-4" />
+              Student Hub
+            </TabsTrigger>
             <TabsTrigger value="curriculum">
               <Library className="mr-1 h-4 w-4" />
               Curriculum
