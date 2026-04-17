@@ -1,7 +1,9 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Bot, Sparkles, BookOpen, Brain } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Bot, Sparkles, BookOpen, Brain, ExternalLink } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 
 interface AgentAction {
@@ -34,8 +36,37 @@ const agentColors: Record<string, string> = {
 };
 
 export const AgentActivityIndicator = ({ lessonId, showRecent = 3 }: AgentActivityIndicatorProps) => {
+  const navigate = useNavigate();
   const [actions, setActions] = useState<AgentAction[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Map an agent action to a destination + label so teachers can see WHERE the output landed.
+  const getArtifactLink = (action: AgentAction): { label: string; onClick: () => void } | null => {
+    const agent = action.agent_name;
+    const lid = action.lesson_id;
+
+    if (agent === "Mwalimu" && lid) {
+      // Pre-lesson briefings live in the lesson detail / student dashboards
+      return { label: "Open lesson briefing", onClick: () => navigate(`/teacher/lessons?lesson=${lid}`) };
+    }
+    if (agent === "Chidzidzo" && lid) {
+      // Post-lesson summaries are written into student dashboards + saved transcripts
+      return { label: "View summaries & transcripts", onClick: () => navigate(`/transcripts?lesson=${lid}`) };
+    }
+    if (agent === "Nzwisiso" && lid) {
+      // Live comprehension alerts shown on the broadcast screen
+      return { label: "Open broadcast monitor", onClick: () => navigate(`/teacher/broadcast/${lid}`) };
+    }
+    if (agent === "Muchinda") {
+      // Class intelligence / weekly reports rendered on the teacher dashboard
+      return { label: "View class report", onClick: () => navigate(`/teacher`) };
+    }
+    if (agent === "Rurimi") {
+      // Glossary additions surface in the student vocabulary bank
+      return { label: "Open vocabulary bank", onClick: () => navigate(`/student/vocabulary`) };
+    }
+    return null;
+  };
 
   useEffect(() => {
     loadActions();
@@ -87,6 +118,7 @@ export const AgentActivityIndicator = ({ lessonId, showRecent = 3 }: AgentActivi
         const Icon = agentIcons[action.agent_name] || Bot;
         const colorClass = agentColors[action.agent_name] || "text-muted-foreground";
         const metric = action.impact_metric as any;
+        const artifact = getArtifactLink(action);
 
         return (
           <Card key={action.id} className="border-muted bg-muted/20">
@@ -121,6 +153,17 @@ export const AgentActivityIndicator = ({ lessonId, showRecent = 3 }: AgentActivi
                         <span>✅ {metric.key_points_generated} key points</span>
                       )}
                     </div>
+                  )}
+                  {artifact && action.status === "completed" && (
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0 mt-1.5 text-[11px] text-primary"
+                      onClick={artifact.onClick}
+                    >
+                      <ExternalLink className="h-3 w-3 mr-1" />
+                      {artifact.label}
+                    </Button>
                   )}
                 </div>
               </div>
