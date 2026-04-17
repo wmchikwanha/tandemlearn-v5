@@ -45,6 +45,7 @@ import { useOfflineSync } from "@/hooks/useOfflineSync";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { QuickAssignStudentDialog } from "@/components/lessons/QuickAssignStudentDialog";
 import { SignLanguageVideoPublisher, SignLanguageVideoPublisherRef } from "@/components/SignLanguageVideoPublisher";
+import { ClassroomVideoGrid } from "@/components/ClassroomVideoGrid";
 import { ComprehensionMonitor } from "@/components/teacher/ComprehensionMonitor";
 
 interface Lesson {

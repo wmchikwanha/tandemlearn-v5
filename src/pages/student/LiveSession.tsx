@@ -901,6 +901,14 @@ const LiveSession = () => {
 
           {/* Sidebar */}
           <div className="space-y-4">
+            {/* Student Video Publisher - auto-streams when unmuted */}
+            {lesson?.id && (
+              <StudentVideoPublisher
+                lessonId={lesson.id}
+                isUnmuted={isUnmuted}
+              />
+            )}
+
             {/* Sign Language Panel */}
             {showSignLanguage && (
               <Card className="overflow-hidden">
