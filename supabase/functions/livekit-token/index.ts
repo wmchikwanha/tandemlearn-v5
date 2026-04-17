@@ -153,30 +153,74 @@ serve(async (req) => {
 
     // Validate access based on role
     if (role === 'publisher') {
-      // Only teachers/admins can publish
-      if (userRole !== 'teacher' && userRole !== 'admin') {
-        return new Response(JSON.stringify({ error: 'Only teachers can publish video' }), {
-          status: 403,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
+      // Teachers/admins can publish freely; students can publish only when unmuted (have the floor)
+      if (userRole === 'teacher' || userRole === 'admin') {
+        // Verify teacher owns the lesson or is admin
+        const { data: lesson } = await supabase
+          .from('lessons')
+          .select('teacher_id, session_name')
+          .eq('id', lessonId)
+          .single();
 
-      // Verify teacher owns the lesson or is admin
-      const { data: lesson } = await supabase
-        .from('lessons')
-        .select('teacher_id')
-        .eq('id', lessonId)
-        .single();
+        if (!lesson) {
+          return new Response(JSON.stringify({ error: 'Lesson not found' }), {
+            status: 404,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
 
-      if (!lesson) {
-        return new Response(JSON.stringify({ error: 'Lesson not found' }), {
-          status: 404,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
+        if (userRole !== 'admin' && lesson.teacher_id !== user.id) {
+          return new Response(JSON.stringify({ error: 'You do not own this lesson' }), {
+            status: 403,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+      } else if (userRole === 'student') {
+        // Student can publish video only if they currently have the floor (is_unmuted=true)
+        const { data: lesson } = await supabase
+          .from('lessons')
+          .select('session_name')
+          .eq('id', lessonId)
+          .single();
 
-      if (userRole !== 'admin' && lesson.teacher_id !== user.id) {
-        return new Response(JSON.stringify({ error: 'You do not own this lesson' }), {
+        if (!lesson) {
+          return new Response(JSON.stringify({ error: 'Lesson not found' }), {
+            status: 404,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+
+        // Verify enrollment
+        const { data: enrollment } = await supabase
+          .from('lesson_assignments')
+          .select('id')
+          .eq('lesson_id', lessonId)
+          .eq('student_id', user.id)
+          .single();
+
+        if (!enrollment) {
+          return new Response(JSON.stringify({ error: 'You are not enrolled in this lesson' }), {
+            status: 403,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+
+        // Verify currently unmuted (has the floor)
+        const { data: participant } = await supabase
+          .from('session_participants')
+          .select('is_unmuted')
+          .eq('session_name', lesson.session_name)
+          .eq('user_id', user.id)
+          .single();
+
+        if (!participant?.is_unmuted) {
+          return new Response(JSON.stringify({ error: 'You do not have the floor. Raise hand and wait to be unmuted.' }), {
+            status: 403,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+      } else {
+        return new Response(JSON.stringify({ error: 'Not authorized to publish' }), {
           status: 403,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
