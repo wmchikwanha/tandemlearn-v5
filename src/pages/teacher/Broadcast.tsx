@@ -45,6 +45,7 @@ import { useOfflineSync } from "@/hooks/useOfflineSync";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { QuickAssignStudentDialog } from "@/components/lessons/QuickAssignStudentDialog";
 import { SignLanguageVideoPublisher, SignLanguageVideoPublisherRef } from "@/components/SignLanguageVideoPublisher";
+import { ClassroomVideoGrid } from "@/components/ClassroomVideoGrid";
 import { ComprehensionMonitor } from "@/components/teacher/ComprehensionMonitor";
 
 interface Lesson {
@@ -1234,7 +1235,7 @@ const Broadcast = () => {
                 Assign Students
               </Button>
               
-              {/* Sign Language Video Publisher */}
+              {/* Sign Language Video Publisher (interpreter camera) */}
               <Card className="p-4">
                 <div className="flex items-center gap-2 mb-3">
                   <Video className="h-4 w-4 text-primary" />
@@ -1245,6 +1246,22 @@ const Broadcast = () => {
                   lessonId={lesson.id}
                   sessionName={lesson.session_name}
                 />
+              </Card>
+
+              {/* Classroom Video Grid - shows active signing students */}
+              <Card className="p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <Video className="h-4 w-4 text-primary" />
+                  <h3 className="font-semibold text-sm">Class Video</h3>
+                  {speakingStudentName && (
+                    <span className="text-xs text-muted-foreground ml-auto">
+                      {speakingStudentName} signing
+                    </span>
+                  )}
+                </div>
+                <div className="h-48">
+                  <ClassroomVideoGrid lessonId={lesson.id} active={isRecording || !!speakingStudentName} />
+                </div>
               </Card>
               
               <SessionParticipantsPanel sessionName={lesson.session_name} />

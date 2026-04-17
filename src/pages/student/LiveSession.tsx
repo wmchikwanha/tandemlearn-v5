@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { SignLanguagePanel } from "@/components/SignLanguagePanel";
+import { StudentVideoPublisher } from "@/components/StudentVideoPublisher";
 import { detectSignKeyword, extractRecentSentence } from "@/utils/signLanguageDetector";
 import { TextToSpeech } from "@/components/TextToSpeech";
 import Footer from "@/components/Footer";
@@ -900,6 +901,14 @@ const LiveSession = () => {
 
           {/* Sidebar */}
           <div className="space-y-4">
+            {/* Student Video Publisher - auto-streams when unmuted */}
+            {lesson?.id && (
+              <StudentVideoPublisher
+                lessonId={lesson.id}
+                isUnmuted={isUnmuted}
+              />
+            )}
+
             {/* Sign Language Panel */}
             {showSignLanguage && (
               <Card className="overflow-hidden">
