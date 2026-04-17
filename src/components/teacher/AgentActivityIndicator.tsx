@@ -14,6 +14,7 @@ interface AgentAction {
   output_summary: string | null;
   impact_metric: any;
   created_at: string;
+  lesson_id: string | null;
 }
 
 interface AgentActivityIndicatorProps {
