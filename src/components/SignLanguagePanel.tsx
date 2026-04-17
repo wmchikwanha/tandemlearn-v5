@@ -9,7 +9,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { SignLanguageVideoViewer } from "./SignLanguageVideoViewer";
+import { ClassroomVideoGrid } from "./ClassroomVideoGrid";
 import { SignLanguageAvatar } from "./SignLanguageAvatar";
 import { SIGN_PROVIDER, SIGN_PROVIDER_CONFIG } from "@/utils/signLanguageConfig";
 
@@ -89,9 +89,10 @@ export const SignLanguagePanel = ({
       </div>
 
       {/* Content Area */}
-      {(videoEnabled || videoActive) && lessonId ? (
+      {lessonId ? (
         <div className="flex-1 min-h-0">
-          <SignLanguageVideoViewer lessonId={lessonId} videoActive={videoActive} />
+          {/* Multi-feed grid: shows teacher/interpreter + any student who currently has the floor */}
+          <ClassroomVideoGrid lessonId={lessonId} active={true} />
         </div>
       ) : (
         <SignLanguageAvatar 
