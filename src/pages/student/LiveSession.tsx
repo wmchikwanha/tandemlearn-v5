@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { SignLanguagePanel } from "@/components/SignLanguagePanel";
+import { StudentVideoPublisher } from "@/components/StudentVideoPublisher";
 import { detectSignKeyword, extractRecentSentence } from "@/utils/signLanguageDetector";
 import { TextToSpeech } from "@/components/TextToSpeech";
 import Footer from "@/components/Footer";
