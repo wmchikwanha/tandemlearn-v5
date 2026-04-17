@@ -107,29 +107,39 @@ export function StudentFeedbackForm({ lessons }: { lessons: LessonOption[] }) {
               <p className="font-medium">Feedback sent!</p>
               <p className="text-sm text-muted-foreground">Your teacher will review it soon.</p>
             </div>
+          ) : lessons.length === 0 ? (
+            <div className="py-4 text-center text-sm text-muted-foreground">
+              You don't have any lessons assigned yet. Once a teacher enrolls you in a lesson, you can share private feedback here.
+            </div>
           ) : (
             <>
-              <Select value={lessonId} onValueChange={setLessonId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a lesson" />
-                </SelectTrigger>
-                <SelectContent>
-                  {lessons.map(l => (
-                    <SelectItem key={l.id} value={l.id}>{l.title}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-muted-foreground">Which lesson?</label>
+                <Select value={lessonId} onValueChange={setLessonId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Pick a lesson to give feedback on" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {lessons.map(l => (
+                      <SelectItem key={l.id} value={l.id}>{l.title}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-              <Select value={feedbackType} onValueChange={setFeedbackType}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="challenge">🔴 I found something difficult</SelectItem>
-                  <SelectItem value="question">❓ I have a question</SelectItem>
-                  <SelectItem value="reflection">💭 General reflection</SelectItem>
-                </SelectContent>
-              </Select>
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-muted-foreground">Type of feedback</label>
+                <Select value={feedbackType} onValueChange={setFeedbackType}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="challenge">🔴 I found something difficult</SelectItem>
+                    <SelectItem value="question">❓ I have a question</SelectItem>
+                    <SelectItem value="reflection">💭 General reflection</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
 
               <Textarea
                 placeholder="Tell your teacher what you need help with, or share how the lesson went..."

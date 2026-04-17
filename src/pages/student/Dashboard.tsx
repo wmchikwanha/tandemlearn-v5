@@ -306,10 +306,9 @@ export default function Dashboard() {
         {/* Achievements */}
         <AchievementsList earned={achievements} streak={streak} />
 
-        {/* Student Feedback Form */}
-        {assignedLessons.length > 0 && (
-          <StudentFeedbackForm lessons={assignedLessons.map(l => ({ id: l.id, title: l.title }))} />
-        )}
+        {/* Student Feedback Form - always visible so students can reflect on any lesson */}
+        <StudentFeedbackForm lessons={assignedLessons.map(l => ({ id: l.id, title: l.title }))} />
+
 
         {/* AI Lesson Summaries */}
         {recentTranscripts.length > 0 && (
