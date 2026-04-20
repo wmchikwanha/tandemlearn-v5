@@ -450,11 +450,6 @@ export function StudentProfileDialog({
             </div>
           </TabsContent>
 
-          {/* AI ACTIONS TAB */}
-          <TabsContent value="ai-actions">
-
-          </TabsContent>
-
           {/* REPORTS TAB - placeholder, real content below */}
           <TabsContent value="reports">
             <div className="space-y-4 mt-2">
@@ -468,8 +463,8 @@ export function StudentProfileDialog({
             </div>
           </TabsContent>
 
-          {/* AI ACTIONS TAB (continued) */}
-          <TabsContent value="ai-actions-dup" className="hidden">
+          {/* AI ACTIONS TAB */}
+          <TabsContent value="ai-actions">
             <div className="space-y-4 mt-2">
               <Card>
                 <CardHeader className="pb-3">
