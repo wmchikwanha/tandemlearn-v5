@@ -101,6 +101,14 @@ const LiveSession = () => {
     };
   }, [sessionName]);
 
+  // ASL usage logging — only while ASL Bridge is the active provider.
+  const activeSignProvider = useActiveSignProvider();
+  useEffect(() => {
+    if (activeSignProvider !== 'asl-bridge') return;
+    startAslUsageLogging({ lessonId: lesson?.id ?? null, sessionName: sessionName ?? null });
+    return () => { void stopAslUsageLogging(); };
+  }, [activeSignProvider, lesson?.id, sessionName]);
+
   useEffect(() => {
     transcriptEndRef.current?.scrollIntoView({ behavior: "smooth" });
     
