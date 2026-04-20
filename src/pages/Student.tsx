@@ -11,7 +11,7 @@ import { useRoleProtection } from "@/hooks/useRoleProtection";
 import { ArrowLeft, Download, Wifi, WifiOff, Save, BookOpen, Eye, Calendar, Mic, MicOff, Hand, Send, BarChart3 } from "lucide-react";
 import { SignLanguagePanel } from "@/components/SignLanguagePanel";
 import { detectSignKeyword, extractRecentSentence, feedTranscriptToAsl } from "@/utils/signLanguageDetector";
-import { SIGN_PROVIDER } from "@/utils/signLanguageConfig";
+import { getActiveSignProvider } from "@/utils/signLanguageConfig";
 import { TextToSpeech } from "@/components/TextToSpeech";
 import Footer from "@/components/Footer";
 import { AboutDialog } from "@/components/AboutDialog";
@@ -80,7 +80,7 @@ const Student = () => {
         setCurrentSign(detectedSign);
       }
       setCurrentSentence(extractRecentSentence(transcript));
-      if (SIGN_PROVIDER === 'asl-bridge') {
+      if (getActiveSignProvider() === 'asl-bridge') {
         feedTranscriptToAsl(transcript);
       }
     }

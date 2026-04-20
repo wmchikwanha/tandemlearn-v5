@@ -25,7 +25,7 @@ import { Input } from "@/components/ui/input";
 import { SignLanguagePanel } from "@/components/SignLanguagePanel";
 import { StudentVideoPublisher } from "@/components/StudentVideoPublisher";
 import { detectSignKeyword, extractRecentSentence, feedTranscriptToAsl } from "@/utils/signLanguageDetector";
-import { SIGN_PROVIDER } from "@/utils/signLanguageConfig";
+import { getActiveSignProvider } from "@/utils/signLanguageConfig";
 import { TextToSpeech } from "@/components/TextToSpeech";
 import Footer from "@/components/Footer";
 import { useNetworkStatus } from "@/hooks/use-network-status";
@@ -108,7 +108,7 @@ const LiveSession = () => {
         setCurrentSign(detectedSign);
       }
       setCurrentSentence(extractRecentSentence(transcript));
-      if (SIGN_PROVIDER === 'asl-bridge') {
+      if (getActiveSignProvider() === 'asl-bridge') {
         feedTranscriptToAsl(transcript);
       }
     }
