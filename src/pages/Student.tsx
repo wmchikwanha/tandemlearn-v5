@@ -64,6 +64,13 @@ const Student = () => {
   const isUnmutedRef = useRef(false);
   const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
+  const activeSignProvider = useActiveSignProvider();
+  useEffect(() => {
+    if (activeSignProvider !== 'asl-bridge') return;
+    startAslUsageLogging({ sessionName: 'live_class' });
+    return () => { void stopAslUsageLogging(); };
+  }, [activeSignProvider]);
+
   useEffect(() => {
     if (isAuthorized) {
       initializeStudent();
