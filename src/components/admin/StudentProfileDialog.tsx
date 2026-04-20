@@ -14,6 +14,7 @@ import {
   User, BookOpen, FileText, Upload, Sparkles, ExternalLink,
   Trash2, Download, Brain, ClipboardList, Loader2, Link2
 } from "lucide-react";
+import { StudentReportGenerator } from "@/components/reports/StudentReportGenerator";
 
 interface StudentProfileDialogProps {
   open: boolean;
@@ -61,6 +62,7 @@ export function StudentProfileDialog({
   const [docFile, setDocFile] = useState<File | null>(null);
   const [docLink, setDocLink] = useState("");
   const [uploadMode, setUploadMode] = useState<"file" | "link">("file");
+  const [reportOpen, setReportOpen] = useState(false);
 
   // AI generation
   const [selectedLesson, setSelectedLesson] = useState("");
@@ -260,9 +262,10 @@ export function StudentProfileDialog({
         </DialogHeader>
 
         <Tabs defaultValue="overview" className="mt-2">
-          <TabsList className="grid grid-cols-3 w-full">
+          <TabsList className="grid grid-cols-4 w-full">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="documents">Documents</TabsTrigger>
+            <TabsTrigger value="reports">Reports</TabsTrigger>
             <TabsTrigger value="ai-actions">AI Actions</TabsTrigger>
           </TabsList>
 
