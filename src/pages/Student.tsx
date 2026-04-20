@@ -12,6 +12,8 @@ import { ArrowLeft, Download, Wifi, WifiOff, Save, BookOpen, Eye, Calendar, Mic,
 import { SignLanguagePanel } from "@/components/SignLanguagePanel";
 import { detectSignKeyword, extractRecentSentence, feedTranscriptToAsl } from "@/utils/signLanguageDetector";
 import { getActiveSignProvider } from "@/utils/signLanguageConfig";
+import { startAslUsageLogging, stopAslUsageLogging } from "@/utils/aslUsageLogger";
+import { useActiveSignProvider } from "@/hooks/useActiveSignProvider";
 import { TextToSpeech } from "@/components/TextToSpeech";
 import Footer from "@/components/Footer";
 import { AboutDialog } from "@/components/AboutDialog";
