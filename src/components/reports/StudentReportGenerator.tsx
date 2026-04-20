@@ -61,7 +61,7 @@ export const StudentReportGenerator = ({ open, onOpenChange, studentId, studentN
     }
   };
 
-  const updateReport = async (updates: Partial<StudentReport>) => {
+  const updateReport = async (updates: Record<string, any>) => {
     if (!report) return null;
     setSaving(true);
     try {
@@ -87,7 +87,7 @@ export const StudentReportGenerator = ({ open, onOpenChange, studentId, studentN
     const r = await updateReport({
       teacher_narrative: teacherNarrative,
       teacher_recommendations: teacherRecommendations,
-    } as any);
+    });
     if (r) toast({ title: "Draft saved" });
   };
 
@@ -96,7 +96,7 @@ export const StudentReportGenerator = ({ open, onOpenChange, studentId, studentN
       teacher_narrative: teacherNarrative,
       teacher_recommendations: teacherRecommendations,
       status: "finalised",
-    } as any);
+    });
     if (r) toast({ title: "Report finalised", description: "Student can now view this report." });
   };
 
@@ -106,7 +106,7 @@ export const StudentReportGenerator = ({ open, onOpenChange, studentId, studentN
       teacher_recommendations: teacherRecommendations,
       status: "shared",
       shared_with_guardian_at: new Date().toISOString(),
-    } as any);
+    });
     if (r) toast({ title: "Shared with guardian", description: "Visible via the Guardian Portal." });
   };
 
@@ -120,13 +120,14 @@ export const StudentReportGenerator = ({ open, onOpenChange, studentId, studentN
       .eq("is_active", true)
       .maybeSingle();
 
-    await updateReport({
+    const updates: Record<string, any> = {
       teacher_narrative: teacherNarrative,
       teacher_recommendations: teacherRecommendations,
       status: "shared",
-      shared_with_guardian_at: report.status === "shared" ? undefined : new Date().toISOString(),
       shared_via_whatsapp_at: new Date().toISOString(),
-    } as any);
+    };
+    if (report.status !== "shared") updates.shared_with_guardian_at = new Date().toISOString();
+    await updateReport(updates);
 
     const url = code
       ? `${window.location.origin}/guardian?code=${code.access_code}#report-${report.id}`
