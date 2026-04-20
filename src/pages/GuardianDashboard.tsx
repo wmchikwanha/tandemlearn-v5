@@ -508,7 +508,20 @@ const GuardianDashboard = () => {
                       </div>
                     </div>
                     <div className="flex gap-1">
-                      <Button size="sm" variant="ghost" onClick={() => setViewingReport(r)}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setViewingReport(r);
+                          const pref = data.preferredLanguage || "en";
+                          if (pref !== "en" && !r.report_json?.translations?.[pref]) {
+                            // Trigger translation in guardian's preferred language
+                            setTimeout(() => handleTranslateGuardianReport(pref), 0);
+                          } else {
+                            setReportLanguage(pref);
+                          }
+                        }}
+                      >
                         <Eye className="h-4 w-4 mr-1" />View
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => exportStudentReportPDF(r)}>
@@ -527,7 +540,7 @@ const GuardianDashboard = () => {
           onOpenChange={(o) => {
             if (!o) {
               setViewingReport(null);
-              setReportLanguage("en");
+              setReportLanguage(data.preferredLanguage || "en");
             }
           }}
         >
