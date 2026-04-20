@@ -8,13 +8,27 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { 
   ArrowLeft, Shield, Calendar, Clock, Users, BookOpen, 
-  FileText, CheckCircle, XCircle, TrendingUp, MessageSquare, Download, Eye
+  FileText, CheckCircle, XCircle, TrendingUp, MessageSquare, Download, Eye, Languages, Loader2
 } from "lucide-react";
 import Footer from "@/components/Footer";
 import { ProgressTrendChart } from "@/components/lessons/ProgressCharts";
 import { StudentReportView, type StudentReport } from "@/components/reports/StudentReportView";
 import { exportStudentReportPDF } from "@/utils/studentReportPDF";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+const REPORT_LANGUAGES: { code: string; label: string }[] = [
+  { code: "en", label: "English" },
+  { code: "sna", label: "Shona (chiShona)" },
+  { code: "nde", label: "Ndebele (isiNdebele)" },
+  { code: "zul", label: "isiZulu" },
+  { code: "xh", label: "isiXhosa" },
+  { code: "st", label: "Sesotho" },
+  { code: "tn", label: "Setswana" },
+  { code: "af", label: "Afrikaans" },
+  { code: "swh", label: "Swahili" },
+  { code: "bem", label: "Bemba" },
+];
 
 interface Lesson {
   id: string;
@@ -72,6 +86,8 @@ const GuardianDashboard = () => {
   const [data, setData] = useState<GuardianData | null>(null);
   const [error, setError] = useState("");
   const [viewingReport, setViewingReport] = useState<StudentReport | null>(null);
+  const [reportLanguage, setReportLanguage] = useState("en");
+  const [translatingReport, setTranslatingReport] = useState(false);
 
   const handleLookup = async () => {
     if (!accessCode.trim()) return;
@@ -95,6 +111,44 @@ const GuardianDashboard = () => {
       setError("Unable to look up this code. Please check and try again.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleTranslateGuardianReport = async (lang: string) => {
+    setReportLanguage(lang);
+    if (!viewingReport || lang === "en") return;
+    if (viewingReport.report_json?.translations?.[lang]) return;
+
+    setTranslatingReport(true);
+    try {
+      const { data: result, error: fnError } = await supabase.functions.invoke(
+        "walifaki-translate-report",
+        { body: { reportId: viewingReport.id, targetLanguage: lang } },
+      );
+      if (fnError) throw fnError;
+      if (result?.error) throw new Error(result.error);
+
+      // Merge translation into the local copy so the view re-renders
+      setViewingReport((prev) =>
+        prev
+          ? {
+              ...prev,
+              report_json: {
+                ...prev.report_json,
+                translations: {
+                  ...(prev.report_json.translations || {}),
+                  [lang]: result.translation,
+                },
+              },
+            }
+          : prev,
+      );
+      toast({ title: "Report translated", description: `Now showing in ${REPORT_LANGUAGES.find(l => l.code === lang)?.label}.` });
+    } catch (err: any) {
+      toast({ title: "Translation unavailable", description: err.message, variant: "destructive" });
+      setReportLanguage("en");
+    } finally {
+      setTranslatingReport(false);
     }
   };
 
@@ -464,12 +518,52 @@ const GuardianDashboard = () => {
           </section>
         )}
 
-        <Dialog open={!!viewingReport} onOpenChange={(o) => !o && setViewingReport(null)}>
+        <Dialog
+          open={!!viewingReport}
+          onOpenChange={(o) => {
+            if (!o) {
+              setViewingReport(null);
+              setReportLanguage("en");
+            }
+          }}
+        >
           <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Performance Report</DialogTitle>
             </DialogHeader>
-            {viewingReport && <StudentReportView report={viewingReport} />}
+            {viewingReport && (
+              <>
+                <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-muted/40 mb-3">
+                  <div className="flex items-center gap-2 text-sm">
+                    <Languages className="h-4 w-4 text-primary" />
+                    <span className="font-medium">Read in</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {translatingReport && (
+                      <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                    )}
+                    <Select
+                      value={reportLanguage}
+                      onValueChange={handleTranslateGuardianReport}
+                      disabled={translatingReport}
+                    >
+                      <SelectTrigger className="w-[180px] h-8 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {REPORT_LANGUAGES.map((l) => (
+                          <SelectItem key={l.code} value={l.code} className="text-xs">
+                            {l.label}
+                            {viewingReport.report_json?.translations?.[l.code] && l.code !== "en" && " ✓"}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <StudentReportView report={viewingReport} translationLanguage={reportLanguage} />
+              </>
+            )}
           </DialogContent>
         </Dialog>
       </div>
