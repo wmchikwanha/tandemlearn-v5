@@ -27,11 +27,14 @@ type Listener = (e: AslPlaybackEvent | null) => void;
 interface ManifestEntry {
   file: string;
   durationMs?: number;
+  source?: string;
+  license?: string;
 }
 
 interface Manifest {
   version: number;
   defaultDurationMs?: number;
+  attribution?: string;
   words: Record<string, ManifestEntry>;
 }
 
@@ -198,4 +201,38 @@ export const prewarmAslAssets = async () => {
   } catch (err) {
     console.warn('[ASL] prewarm failed', err);
   }
+};
+
+export interface AslAttributionSummary {
+  attribution?: string;
+  totalWords: number;
+  bySource: Array<{ source: string; license: string; count: number; samples: string[] }>;
+}
+
+/**
+ * Roll up the per-clip source+license fields from manifest.json into a
+ * small summary suitable for surfacing in the in-app info dialog.
+ */
+export const getAslAttribution = async (): Promise<AslAttributionSummary | null> => {
+  const m = await loadAslManifest();
+  if (!m) return null;
+  const entries = Object.entries(m.words || {});
+  const buckets = new Map<string, { source: string; license: string; count: number; samples: string[] }>();
+  for (const [word, entry] of entries) {
+    const source = entry.source || 'Unknown';
+    const license = entry.license || 'Unspecified';
+    const key = `${source}::${license}`;
+    let b = buckets.get(key);
+    if (!b) {
+      b = { source, license, count: 0, samples: [] };
+      buckets.set(key, b);
+    }
+    b.count += 1;
+    if (b.samples.length < 4) b.samples.push(word);
+  }
+  return {
+    attribution: m.attribution,
+    totalWords: entries.length,
+    bySource: Array.from(buckets.values()).sort((a, b) => b.count - a.count),
+  };
 };
