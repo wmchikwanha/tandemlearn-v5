@@ -1,4 +1,5 @@
 import { SIGN_KEYWORDS } from './signLanguageConfig';
+import { enqueueAslWords } from './aslPlayer';
 
 let lastDetectedSign: string | null = null;
 let lastDetectionTime: number = 0;
@@ -64,4 +65,50 @@ export const extractRecentSentence = (transcriptText: string): string | null => 
 export const resetSignDetection = () => {
   lastDetectedSign = null;
   lastDetectionTime = 0;
+  lastAslOffset = 0;
+  lastAslText = '';
+};
+
+/**
+ * Tokenises raw transcript text into a stream of words for the ASL Bridge
+ * provider. Maintains an internal cursor so only NEW text since the previous
+ * call is enqueued — preventing the avatar from re-signing the entire
+ * transcript on every update.
+ */
+let lastAslText = '';
+let lastAslOffset = 0;
+
+export const tokenizeForAsl = (transcriptText: string): string[] => {
+  if (!transcriptText) return [];
+
+  // If transcript was reset/shortened, restart tracking.
+  if (!transcriptText.startsWith(lastAslText) || transcriptText.length < lastAslOffset) {
+    lastAslText = '';
+    lastAslOffset = 0;
+  }
+
+  const fresh = transcriptText.slice(lastAslOffset);
+  if (!fresh.trim()) {
+    lastAslText = transcriptText;
+    return [];
+  }
+
+  const words = fresh
+    .toLowerCase()
+    .replace(/[^a-z'\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+
+  lastAslText = transcriptText;
+  lastAslOffset = transcriptText.length;
+  return words;
+};
+
+/**
+ * Convenience helper: tokenise + enqueue. Returns the words enqueued.
+ */
+export const feedTranscriptToAsl = (transcriptText: string): string[] => {
+  const words = tokenizeForAsl(transcriptText);
+  if (words.length) enqueueAslWords(words);
+  return words;
 };
