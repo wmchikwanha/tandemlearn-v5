@@ -451,6 +451,21 @@ export function StudentProfileDialog({
 
           {/* AI ACTIONS TAB */}
           <TabsContent value="ai-actions">
+
+          </TabsContent>
+
+          {/* REPORTS TAB - placeholder, real content below */}
+          <TabsContent value="reports">
+            <div className="space-y-4 mt-2">
+              <Button onClick={() => setReportOpen(true)} className="w-full">
+                <Sparkles className="h-4 w-4 mr-2" />Generate New Performance Report
+              </Button>
+              <ReportsHistoryListInline studentId={studentId} onOpen={() => setReportOpen(true)} />
+            </div>
+          </TabsContent>
+
+          {/* AI ACTIONS TAB (continued) */}
+          <TabsContent value="ai-actions-dup" className="hidden">
             <div className="space-y-4 mt-2">
               <Card>
                 <CardHeader className="pb-3">
