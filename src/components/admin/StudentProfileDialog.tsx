@@ -15,6 +15,7 @@ import {
   Trash2, Download, Brain, ClipboardList, Loader2, Link2
 } from "lucide-react";
 import { StudentReportGenerator } from "@/components/reports/StudentReportGenerator";
+import { ReportsHistoryList } from "@/components/reports/ReportsHistoryList";
 
 interface StudentProfileDialogProps {
   open: boolean;
