@@ -8,10 +8,13 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { 
   ArrowLeft, Shield, Calendar, Clock, Users, BookOpen, 
-  FileText, CheckCircle, XCircle, TrendingUp, MessageSquare 
+  FileText, CheckCircle, XCircle, TrendingUp, MessageSquare, Download, Eye
 } from "lucide-react";
 import Footer from "@/components/Footer";
 import { ProgressTrendChart } from "@/components/lessons/ProgressCharts";
+import { StudentReportView, type StudentReport } from "@/components/reports/StudentReportView";
+import { exportStudentReportPDF } from "@/utils/studentReportPDF";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 interface Lesson {
   id: string;
@@ -56,6 +59,7 @@ interface GuardianData {
   attendance: AttendanceRecord[];
   materials: Material[];
   progress: ProgressRecord[];
+  reports?: StudentReport[];
 }
 
 const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -67,6 +71,7 @@ const GuardianDashboard = () => {
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<GuardianData | null>(null);
   const [error, setError] = useState("");
+  const [viewingReport, setViewingReport] = useState<StudentReport | null>(null);
 
   const handleLookup = async () => {
     if (!accessCode.trim()) return;
@@ -423,6 +428,50 @@ const GuardianDashboard = () => {
         <div className="text-center text-xs text-muted-foreground py-4">
           <p>This is a read-only view. For questions about your child's progress, please contact their teacher directly.</p>
         </div>
+
+        {/* Performance Reports */}
+        {data.reports && data.reports.length > 0 && (
+          <section className="mb-8">
+            <h2 className="text-2xl font-semibold mb-4 flex items-center gap-2">
+              <FileText className="h-5 w-5 text-primary" />
+              Performance Reports
+            </h2>
+            <div className="space-y-2">
+              {data.reports.map((r) => (
+                <Card key={r.id}>
+                  <CardContent className="p-3 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <FileText className="h-4 w-4 text-primary" />
+                      <div>
+                        <p className="text-sm font-medium">
+                          {new Date(r.period_start).toLocaleDateString("en-ZA", { day: "numeric", month: "short" })} – {new Date(r.period_end).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" })}
+                        </p>
+                        <p className="text-xs text-muted-foreground">Shared report</p>
+                      </div>
+                    </div>
+                    <div className="flex gap-1">
+                      <Button size="sm" variant="ghost" onClick={() => setViewingReport(r)}>
+                        <Eye className="h-4 w-4 mr-1" />View
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => exportStudentReportPDF(r)}>
+                        <Download className="h-4 w-4 mr-1" />PDF
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <Dialog open={!!viewingReport} onOpenChange={(o) => !o && setViewingReport(null)}>
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Performance Report</DialogTitle>
+            </DialogHeader>
+            {viewingReport && <StudentReportView report={viewingReport} />}
+          </DialogContent>
+        </Dialog>
       </div>
       <Footer />
     </div>

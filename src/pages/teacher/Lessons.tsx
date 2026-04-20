@@ -4,7 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useRoleProtection } from "@/hooks/useRoleProtection";
-import { Plus, Calendar, ArrowLeft, Users, UserPlus, Mail, LogOut, Sparkles } from "lucide-react";
+import { Plus, Calendar, ArrowLeft, Users, UserPlus, Mail, LogOut, Sparkles, FileText } from "lucide-react";
+import { StudentReportGenerator } from "@/components/reports/StudentReportGenerator";
 import { LessonCard } from "@/components/lessons/LessonCard";
 import { CreateLessonDialog } from "@/components/lessons/CreateLessonDialog";
 import { WeeklyScheduleView } from "@/components/lessons/WeeklyScheduleView";
@@ -66,6 +67,7 @@ const Lessons = () => {
   const [linkedStudents, setLinkedStudents] = useState<LinkedStudent[]>([]);
   const [pendingInvitations, setPendingInvitations] = useState<PendingInvitation[]>([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
+  const [reportStudent, setReportStudent] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
     if (isAuthorized && userId) {
@@ -391,6 +393,17 @@ const Lessons = () => {
                           <div className="text-xs text-muted-foreground mt-2">
                             Joined {formatDate(student.joined_at)}
                           </div>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="w-full mt-3"
+                            onClick={() => setReportStudent({
+                              id: student.student_id,
+                              name: student.profile?.full_name || student.profile?.email || "Student",
+                            })}
+                          >
+                            <FileText className="h-4 w-4 mr-2" />Generate Report
+                          </Button>
                         </div>
                       ))}
                     </div>
@@ -450,6 +463,15 @@ const Lessons = () => {
           open={isGenerateDialogOpen}
           onOpenChange={setIsGenerateDialogOpen}
         />
+
+        {reportStudent && (
+          <StudentReportGenerator
+            open={!!reportStudent}
+            onOpenChange={(o) => !o && setReportStudent(null)}
+            studentId={reportStudent.id}
+            studentName={reportStudent.name}
+          />
+        )}
       </div>
       <Footer />
     </div>

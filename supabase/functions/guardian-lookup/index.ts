@@ -128,6 +128,15 @@ serve(async (req) => {
       progress = progressData || [];
     }
 
+    // Get shared performance reports
+    const { data: reportsData } = await supabase
+      .from('student_reports')
+      .select('id, period_start, period_end, status, teacher_narrative, teacher_recommendations, report_json, created_at, shared_with_guardian_at')
+      .eq('student_id', studentId)
+      .eq('status', 'shared')
+      .order('created_at', { ascending: false })
+      .limit(20);
+
     return new Response(
       JSON.stringify({
         studentName: codeData.student_name,
@@ -135,6 +144,7 @@ serve(async (req) => {
         attendance: attendance || [],
         materials,
         progress,
+        reports: reportsData || [],
       }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
