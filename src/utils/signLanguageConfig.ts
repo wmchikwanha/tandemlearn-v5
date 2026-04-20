@@ -8,7 +8,7 @@
  * - 'custom': Any custom provider
  */
 
-export type SignProvider = 'local' | 'sign-speak' | 'signvrse' | 'custom';
+export type SignProvider = 'local' | 'asl-bridge' | 'sign-speak' | 'signvrse' | 'custom';
 
 export const SIGN_PROVIDER: SignProvider = 'local';
 
@@ -24,6 +24,13 @@ export const SIGN_PROVIDER_CONFIG: Record<SignProvider, {
     apiUrl: '',
     requiresApiKey: false,
     supportsSentences: false,
+    supportsOffline: true,
+  },
+  'asl-bridge': {
+    name: 'ASL Bridge',
+    apiUrl: '',
+    requiresApiKey: false,
+    supportsSentences: true,
     supportsOffline: true,
   },
   'sign-speak': {

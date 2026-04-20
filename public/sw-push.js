@@ -69,3 +69,37 @@ self.addEventListener('notificationclick', function(event) {
 self.addEventListener('notificationclose', function(event) {
   console.log('[Service Worker] Notification closed');
 });
+
+// Pre-cache the 26 ASL fingerspelling clips so the ASL Bridge fallback
+// works fully offline. Word-level clips remain lazy-cached on first use.
+const ASL_LETTER_CACHE = 'asl-letters-v1';
+const ASL_LETTER_URLS = 'abcdefghijklmnopqrstuvwxyz'
+  .split('')
+  .map((l) => `/asl/letters/${l}.webm`);
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(ASL_LETTER_CACHE).then((cache) =>
+      Promise.all(
+        ASL_LETTER_URLS.map((url) =>
+          fetch(url, { cache: 'force-cache' })
+            .then((res) => (res.ok ? cache.put(url, res.clone()) : null))
+            .catch(() => null)
+        )
+      )
+    )
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (url.pathname.startsWith('/asl/letters/') || url.pathname === '/asl/manifest.json') {
+    event.respondWith(
+      caches.match(event.request).then((hit) => hit || fetch(event.request).then((res) => {
+        const copy = res.clone();
+        caches.open(ASL_LETTER_CACHE).then((c) => c.put(event.request, copy)).catch(() => null);
+        return res;
+      }).catch(() => caches.match(event.request)))
+    );
+  }
+});

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { SIGN_PROVIDER, SIGN_PROVIDER_CONFIG, type SignProvider } from "@/utils/signLanguageConfig";
+import { SignLanguageAslAvatar } from "./SignLanguageAslAvatar";
 
 interface SignLanguageAvatarProps {
   keyword: string | null;
@@ -37,6 +38,11 @@ export const SignLanguageAvatar = ({
       return () => clearTimeout(timer);
     }
   }, [keyword, provider]);
+
+  // ASL Bridge mode — delegate to the dedicated video player
+  if (provider === 'asl-bridge') {
+    return <SignLanguageAslAvatar sentence={sentence} />;
+  }
 
   // AI provider mode (future)
   if (provider !== 'local') {

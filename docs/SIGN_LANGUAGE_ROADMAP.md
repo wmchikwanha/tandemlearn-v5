@@ -33,6 +33,36 @@ Responses: Yes, No, Please, Thank You, Good, Correct, Hello, Welcome
 ### Cost
 **$0** - No ongoing costs, no API dependencies
 
+---
+
+## Phase 1.5: ASL Bridge (Placeholder Avatar) 🟡
+
+### Status: Implemented as a "bridge" while ZSL awaits a funder
+
+### Why
+SignVrse is currently developing **Kenyan Sign Language**; **Zimbabwean Sign Language (ZSL)** has no funder yet. To avoid leaving deaf students with only static keyword SVGs in the meantime, the platform ships an **American Sign Language (ASL) bridge avatar** that signs every spoken word — either as a pre-recorded ASL clip when the word is in our dictionary, or as letter-by-letter fingerspelling otherwise.
+
+### Capabilities
+- **Word clips**: ~150 classroom-essential words mapped to public-domain ASL video clips (`/asl/clips/{word}.webm`).
+- **Fingerspelling fallback**: 26 letter clips (`/asl/letters/{a..z}.webm`, ~1.3MB total) cached on service-worker install — every unknown word is spelled out, so the avatar never goes silent.
+- **Caption + badge**: The current word and a `[fingerspelled]` badge are shown so students know when the avatar is transliterating versus signing a known sign.
+- **Provider picker**: Teachers and students can switch between Local Signs / ASL Bridge / SignVrse (greyed) under Settings → Connectivity & Power.
+- **Offline-first**: Letter clips pre-cached, word clips cached on first use.
+
+### Honest Caveats (surfaced in the in-app info dialog)
+- This is **ASL transliteration**, not native ASL grammar — signs play in spoken English word order.
+- It is **not** Zimbabwean Sign Language. It is a bridge to enable communication while ZSL is being built with SignVrse.
+- Real ASL/ZSL signers should still be the primary teachers wherever possible.
+
+### Migration Path to SignVrse
+1. Flip `SIGN_PROVIDER` in `src/utils/signLanguageConfig.ts` from `'asl-bridge'` → `'signvrse'`.
+2. Mount the SignVrse SDK in `SignLanguageAvatar.tsx` (the non-local branch is already wired as a placeholder).
+3. Keep `'asl-bridge'` as a user-selectable fallback for offline / low-bandwidth.
+4. **Zero database or RLS changes required.**
+
+### Cost
+**$0** — public-domain clips, self-hosted, no API keys.
+
 ### Demo Script for Sponsors
 1. Teacher activates live transcription
 2. Teacher speaks: "Good morning class, please read the question and help each other understand"

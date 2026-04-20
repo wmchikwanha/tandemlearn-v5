@@ -32,6 +32,7 @@ export const SignLanguagePanel = ({
 }: SignLanguagePanelProps) => {
   const config = SIGN_PROVIDER_CONFIG[SIGN_PROVIDER];
   const isAiProvider = SIGN_PROVIDER !== 'local';
+  const isAslBridge = SIGN_PROVIDER === 'asl-bridge';
 
   if (!isVisible) return null;
 
@@ -44,6 +45,10 @@ export const SignLanguagePanel = ({
           {videoEnabled ? (
             <Badge variant="secondary" className="bg-green-500/10 text-green-600 border-green-500/20">
               Live Video
+            </Badge>
+          ) : isAslBridge ? (
+            <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20">
+              ASL Bridge
             </Badge>
           ) : isAiProvider ? (
             <Badge variant="secondary" className="bg-blue-500/10 text-blue-600 border-blue-500/20">
@@ -68,6 +73,17 @@ export const SignLanguagePanel = ({
                 <div>
                   <strong className="text-foreground">Phase 1 (Current):</strong>
                   <p>Local keyword signs with 20+ common educational terms. Provider: {config.name}</p>
+                </div>
+                <div>
+                  <strong className="text-foreground">Phase 1.5 (ASL Bridge):</strong>
+                  <p>
+                    American Sign Language video clips with automatic letter-by-letter
+                    fingerspelling fallback for unknown words. This is a transliteration
+                    in English word order, not native ASL grammar — a bridge to enable
+                    deaf students to follow non-signing teachers while Zimbabwean Sign
+                    Language support is being built with SignVrse. Real ASL/ZSL signers
+                    should still be the primary teachers where possible.
+                  </p>
                 </div>
                 <div>
                   <strong className="text-foreground">Phase 2 (Funded):</strong>
