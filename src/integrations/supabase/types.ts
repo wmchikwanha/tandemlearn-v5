@@ -821,6 +821,54 @@ export type Database = {
           },
         ]
       }
+      student_reports: {
+        Row: {
+          created_at: string
+          generated_by: string
+          id: string
+          period_end: string
+          period_start: string
+          report_json: Json
+          shared_via_whatsapp_at: string | null
+          shared_with_guardian_at: string | null
+          status: string
+          student_id: string
+          teacher_narrative: string | null
+          teacher_recommendations: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          generated_by: string
+          id?: string
+          period_end: string
+          period_start: string
+          report_json?: Json
+          shared_via_whatsapp_at?: string | null
+          shared_with_guardian_at?: string | null
+          status?: string
+          student_id: string
+          teacher_narrative?: string | null
+          teacher_recommendations?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          generated_by?: string
+          id?: string
+          period_end?: string
+          period_start?: string
+          report_json?: Json
+          shared_via_whatsapp_at?: string | null
+          shared_with_guardian_at?: string | null
+          status?: string
+          student_id?: string
+          teacher_narrative?: string | null
+          teacher_recommendations?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       student_vocabulary: {
         Row: {
           created_at: string | null

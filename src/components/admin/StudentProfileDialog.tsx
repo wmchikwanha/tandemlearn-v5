@@ -14,6 +14,8 @@ import {
   User, BookOpen, FileText, Upload, Sparkles, ExternalLink,
   Trash2, Download, Brain, ClipboardList, Loader2, Link2
 } from "lucide-react";
+import { StudentReportGenerator } from "@/components/reports/StudentReportGenerator";
+import { ReportsHistoryList } from "@/components/reports/ReportsHistoryList";
 
 interface StudentProfileDialogProps {
   open: boolean;
@@ -61,6 +63,7 @@ export function StudentProfileDialog({
   const [docFile, setDocFile] = useState<File | null>(null);
   const [docLink, setDocLink] = useState("");
   const [uploadMode, setUploadMode] = useState<"file" | "link">("file");
+  const [reportOpen, setReportOpen] = useState(false);
 
   // AI generation
   const [selectedLesson, setSelectedLesson] = useState("");
@@ -260,9 +263,10 @@ export function StudentProfileDialog({
         </DialogHeader>
 
         <Tabs defaultValue="overview" className="mt-2">
-          <TabsList className="grid grid-cols-3 w-full">
+          <TabsList className="grid grid-cols-4 w-full">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="documents">Documents</TabsTrigger>
+            <TabsTrigger value="reports">Reports</TabsTrigger>
             <TabsTrigger value="ai-actions">AI Actions</TabsTrigger>
           </TabsList>
 
@@ -448,6 +452,24 @@ export function StudentProfileDialog({
 
           {/* AI ACTIONS TAB */}
           <TabsContent value="ai-actions">
+
+          </TabsContent>
+
+          {/* REPORTS TAB - placeholder, real content below */}
+          <TabsContent value="reports">
+            <div className="space-y-4 mt-2">
+              <Button onClick={() => setReportOpen(true)} className="w-full">
+                <Sparkles className="h-4 w-4 mr-2" />Generate New Performance Report
+              </Button>
+              <ReportsHistoryList
+                studentId={studentId}
+                onView={() => setReportOpen(true)}
+              />
+            </div>
+          </TabsContent>
+
+          {/* AI ACTIONS TAB (continued) */}
+          <TabsContent value="ai-actions-dup" className="hidden">
             <div className="space-y-4 mt-2">
               <Card>
                 <CardHeader className="pb-3">
@@ -457,6 +479,9 @@ export function StudentProfileDialog({
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
+                  <Button onClick={() => setReportOpen(true)} variant="outline" size="sm" className="w-full mb-2">
+                    <FileText className="h-4 w-4 mr-2" />Generate Performance Report (Walifaki)
+                  </Button>
                   <p className="text-xs text-muted-foreground">
                     AI analyses this student's progress, documents, vocabulary, and feedback to generate adapted work.
                   </p>
@@ -551,6 +576,13 @@ export function StudentProfileDialog({
             </div>
           </TabsContent>
         </Tabs>
+
+        <StudentReportGenerator
+          open={reportOpen}
+          onOpenChange={setReportOpen}
+          studentId={studentId}
+          studentName={studentName}
+        />
       </DialogContent>
     </Dialog>
   );
