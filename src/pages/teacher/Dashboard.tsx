@@ -25,6 +25,7 @@ import { ClassAchievementStats } from "@/components/teacher/ClassAchievementStat
 import { AgentActivityIndicator } from "@/components/teacher/AgentActivityIndicator";
 import { ClassIntelligenceReport } from "@/components/teacher/ClassIntelligenceReport";
 import { StudentFeedbackInbox } from "@/components/teacher/StudentFeedbackInbox";
+import { AslClipUsageWidget } from "@/components/teacher/AslClipUsageWidget";
 
 interface Lesson {
   id: string;
@@ -449,6 +450,7 @@ const TeacherDashboard = () => {
             <ClassIntelligenceReport teacherId={userId} />
             <AgentActivityIndicator />
             <ClassAchievementStats teacherId={userId} />
+            <AslClipUsageWidget teacherId={userId} />
           </section>
         )}
 
