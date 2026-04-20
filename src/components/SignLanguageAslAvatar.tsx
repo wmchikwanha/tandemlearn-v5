@@ -77,7 +77,7 @@ export const SignLanguageAslAvatar = ({ sentence = null }: SignLanguageAslAvatar
           {event?.fingerspelled && (
             <Badge
               variant="secondary"
-              className="absolute top-1 right-1 text-[10px] bg-amber-500/15 text-amber-700 border-amber-500/30"
+              className="absolute top-1 right-1 text-[10px] bg-warning/15 text-warning border-warning/30"
             >
               fingerspelled
             </Badge>
