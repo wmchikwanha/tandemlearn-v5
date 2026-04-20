@@ -26,6 +26,8 @@ import { SignLanguagePanel } from "@/components/SignLanguagePanel";
 import { StudentVideoPublisher } from "@/components/StudentVideoPublisher";
 import { detectSignKeyword, extractRecentSentence, feedTranscriptToAsl } from "@/utils/signLanguageDetector";
 import { getActiveSignProvider } from "@/utils/signLanguageConfig";
+import { startAslUsageLogging, stopAslUsageLogging } from "@/utils/aslUsageLogger";
+import { useActiveSignProvider } from "@/hooks/useActiveSignProvider";
 import { TextToSpeech } from "@/components/TextToSpeech";
 import Footer from "@/components/Footer";
 import { useNetworkStatus } from "@/hooks/use-network-status";
@@ -98,6 +100,14 @@ const LiveSession = () => {
       }
     };
   }, [sessionName]);
+
+  // ASL usage logging — only while ASL Bridge is the active provider.
+  const activeSignProvider = useActiveSignProvider();
+  useEffect(() => {
+    if (activeSignProvider !== 'asl-bridge') return;
+    startAslUsageLogging({ lessonId: lesson?.id ?? null, sessionName: sessionName ?? null });
+    return () => { void stopAslUsageLogging(); };
+  }, [activeSignProvider, lesson?.id, sessionName]);
 
   useEffect(() => {
     transcriptEndRef.current?.scrollIntoView({ behavior: "smooth" });

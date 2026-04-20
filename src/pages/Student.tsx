@@ -12,6 +12,8 @@ import { ArrowLeft, Download, Wifi, WifiOff, Save, BookOpen, Eye, Calendar, Mic,
 import { SignLanguagePanel } from "@/components/SignLanguagePanel";
 import { detectSignKeyword, extractRecentSentence, feedTranscriptToAsl } from "@/utils/signLanguageDetector";
 import { getActiveSignProvider } from "@/utils/signLanguageConfig";
+import { startAslUsageLogging, stopAslUsageLogging } from "@/utils/aslUsageLogger";
+import { useActiveSignProvider } from "@/hooks/useActiveSignProvider";
 import { TextToSpeech } from "@/components/TextToSpeech";
 import Footer from "@/components/Footer";
 import { AboutDialog } from "@/components/AboutDialog";
@@ -61,6 +63,13 @@ const Student = () => {
   const isRecordingRef = useRef(false);
   const isUnmutedRef = useRef(false);
   const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
+  const activeSignProvider = useActiveSignProvider();
+  useEffect(() => {
+    if (activeSignProvider !== 'asl-bridge') return;
+    startAslUsageLogging({ sessionName: 'live_class' });
+    return () => { void stopAslUsageLogging(); };
+  }, [activeSignProvider]);
 
   useEffect(() => {
     if (isAuthorized) {
