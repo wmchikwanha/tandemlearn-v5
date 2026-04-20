@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { SIGN_PROVIDER, SIGN_PROVIDER_CONFIG, type SignProvider } from "@/utils/signLanguageConfig";
+import { SIGN_PROVIDER_CONFIG, type SignProvider } from "@/utils/signLanguageConfig";
+import { useActiveSignProvider } from "@/hooks/useActiveSignProvider";
 import { SignLanguageAslAvatar } from "./SignLanguageAslAvatar";
 
 interface SignLanguageAvatarProps {
@@ -16,14 +17,16 @@ interface SignLanguageAvatarProps {
 export const SignLanguageAvatar = ({ 
   keyword, 
   sentence, 
-  provider = SIGN_PROVIDER 
+  provider 
 }: SignLanguageAvatarProps) => {
   const [displayedSign, setDisplayedSign] = useState<string | null>(null);
   const [fadeIn, setFadeIn] = useState(false);
-  const config = SIGN_PROVIDER_CONFIG[provider];
+  const active = useActiveSignProvider();
+  const effective: SignProvider = provider ?? active;
+  const config = SIGN_PROVIDER_CONFIG[effective];
 
   useEffect(() => {
-    if (provider === 'local' && keyword) {
+    if (effective === 'local' && keyword) {
       setFadeIn(false);
       setTimeout(() => {
         setDisplayedSign(keyword);
@@ -37,15 +40,15 @@ export const SignLanguageAvatar = ({
 
       return () => clearTimeout(timer);
     }
-  }, [keyword, provider]);
+  }, [keyword, effective]);
 
   // ASL Bridge mode — delegate to the dedicated video player
-  if (provider === 'asl-bridge') {
+  if (effective === 'asl-bridge') {
     return <SignLanguageAslAvatar sentence={sentence} />;
   }
 
   // AI provider mode (future)
-  if (provider !== 'local') {
+  if (effective !== 'local') {
     return (
       <div className="flex-1 flex items-center justify-center">
         <div className="text-center space-y-4 p-6">

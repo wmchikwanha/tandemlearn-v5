@@ -12,7 +12,8 @@ import {
 } from "@/components/ui/dialog";
 import { ClassroomVideoGrid } from "./ClassroomVideoGrid";
 import { SignLanguageAvatar } from "./SignLanguageAvatar";
-import { SIGN_PROVIDER, SIGN_PROVIDER_CONFIG } from "@/utils/signLanguageConfig";
+import { SIGN_PROVIDER_CONFIG } from "@/utils/signLanguageConfig";
+import { useActiveSignProvider } from "@/hooks/useActiveSignProvider";
 import { getAslAttribution, type AslAttributionSummary } from "@/utils/aslPlayer";
 
 interface SignLanguagePanelProps {
@@ -32,9 +33,10 @@ export const SignLanguagePanel = ({
   videoActive = false,
   lessonId
 }: SignLanguagePanelProps) => {
-  const config = SIGN_PROVIDER_CONFIG[SIGN_PROVIDER];
-  const isAiProvider = SIGN_PROVIDER !== 'local';
-  const isAslBridge = SIGN_PROVIDER === 'asl-bridge';
+  const provider = useActiveSignProvider();
+  const config = SIGN_PROVIDER_CONFIG[provider];
+  const isAiProvider = provider !== 'local';
+  const isAslBridge = provider === 'asl-bridge';
   const [attribution, setAttribution] = useState<AslAttributionSummary | null>(null);
 
   useEffect(() => {

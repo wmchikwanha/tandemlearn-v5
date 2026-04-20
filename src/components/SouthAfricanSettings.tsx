@@ -4,10 +4,8 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Wifi, Zap, Battery, Signal, Hand } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { SIGN_PROVIDER, SIGN_PROVIDER_CONFIG, type SignProvider } from '@/utils/signLanguageConfig';
-import { useEffect, useState } from 'react';
-
-const SIGN_PROVIDER_STORAGE_KEY = 'tandemlearn.sign-provider';
+import { SIGN_PROVIDER_CONFIG, setActiveSignProvider, type SignProvider } from '@/utils/signLanguageConfig';
+import { useActiveSignProvider } from '@/hooks/useActiveSignProvider';
 
 const PROVIDER_OPTIONS: Array<{ value: SignProvider; label: string; hint: string; disabled?: boolean }> = [
   { value: 'local', label: 'Local Signs (keywords)', hint: 'Static SVG signs for ~20 classroom keywords. Lowest data.' },
@@ -22,17 +20,8 @@ export const SouthAfricanSettings = () => {
     batteryLevel, isLowBattery 
   } = useAccessibility();
 
-  const [signProvider, setSignProvider] = useState<SignProvider>(() => {
-    if (typeof window === 'undefined') return SIGN_PROVIDER;
-    const stored = window.localStorage.getItem(SIGN_PROVIDER_STORAGE_KEY) as SignProvider | null;
-    return (stored && PROVIDER_OPTIONS.some((p) => p.value === stored)) ? stored : SIGN_PROVIDER;
-  });
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(SIGN_PROVIDER_STORAGE_KEY, signProvider);
-    }
-  }, [signProvider]);
+  const signProvider = useActiveSignProvider();
+  const handleProviderChange = (v: SignProvider) => setActiveSignProvider(v);
 
   return (
     <Card>
@@ -52,7 +41,7 @@ export const SouthAfricanSettings = () => {
             <Hand className="h-4 w-4 text-primary" />
             Sign Language Provider
           </Label>
-          <Select value={signProvider} onValueChange={(v) => setSignProvider(v as SignProvider)}>
+          <Select value={signProvider} onValueChange={(v) => handleProviderChange(v as SignProvider)}>
             <SelectTrigger id="sign-provider">
               <SelectValue />
             </SelectTrigger>
@@ -66,7 +55,7 @@ export const SouthAfricanSettings = () => {
           </Select>
           <p className="text-xs text-muted-foreground">
             {PROVIDER_OPTIONS.find((p) => p.value === signProvider)?.hint}
-            {' '}Active build provider: <strong>{SIGN_PROVIDER_CONFIG[SIGN_PROVIDER].name}</strong>.
+            {' '}Active runtime provider: <strong>{SIGN_PROVIDER_CONFIG[signProvider].name}</strong>.
           </p>
         </div>
 
