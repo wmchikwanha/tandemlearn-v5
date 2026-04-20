@@ -461,7 +461,10 @@ export function StudentProfileDialog({
               <Button onClick={() => setReportOpen(true)} className="w-full">
                 <Sparkles className="h-4 w-4 mr-2" />Generate New Performance Report
               </Button>
-              <ReportsHistoryListInline studentId={studentId} onOpen={() => setReportOpen(true)} />
+              <ReportsHistoryList
+                studentId={studentId}
+                onView={() => setReportOpen(true)}
+              />
             </div>
           </TabsContent>
 
