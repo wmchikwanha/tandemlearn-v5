@@ -2,7 +2,18 @@ import { useAccessibility } from '@/contexts/AccessibilityContext';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Wifi, Zap, Battery, Signal } from 'lucide-react';
+import { Wifi, Zap, Battery, Signal, Hand } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SIGN_PROVIDER, SIGN_PROVIDER_CONFIG, type SignProvider } from '@/utils/signLanguageConfig';
+import { useEffect, useState } from 'react';
+
+const SIGN_PROVIDER_STORAGE_KEY = 'tandemlearn.sign-provider';
+
+const PROVIDER_OPTIONS: Array<{ value: SignProvider; label: string; hint: string; disabled?: boolean }> = [
+  { value: 'local', label: 'Local Signs (keywords)', hint: 'Static SVG signs for ~20 classroom keywords. Lowest data.' },
+  { value: 'asl-bridge', label: 'ASL Bridge (placeholder)', hint: 'American Sign Language video clips with fingerspelled fallback. Bridges every spoken word.' },
+  { value: 'signvrse', label: 'SignVrse (Zimbabwean SL)', hint: 'Coming soon — pending funder for Zimbabwean Sign Language.', disabled: true },
+];
 
 export const SouthAfricanSettings = () => {
   const { 
