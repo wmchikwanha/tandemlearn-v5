@@ -169,6 +169,7 @@ export type Database = {
           id: string
           is_active: boolean
           last_accessed_at: string | null
+          preferred_language: string
           student_id: string
           student_name: string
           teacher_id: string
@@ -180,6 +181,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           last_accessed_at?: string | null
+          preferred_language?: string
           student_id: string
           student_name: string
           teacher_id: string
@@ -191,6 +193,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           last_accessed_at?: string | null
+          preferred_language?: string
           student_id?: string
           student_name?: string
           teacher_id?: string
