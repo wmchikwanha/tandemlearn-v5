@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import {
 import { ClassroomVideoGrid } from "./ClassroomVideoGrid";
 import { SignLanguageAvatar } from "./SignLanguageAvatar";
 import { SIGN_PROVIDER, SIGN_PROVIDER_CONFIG } from "@/utils/signLanguageConfig";
+import { getAslAttribution, type AslAttributionSummary } from "@/utils/aslPlayer";
 
 interface SignLanguagePanelProps {
   currentSign: string | null;
@@ -33,6 +35,14 @@ export const SignLanguagePanel = ({
   const config = SIGN_PROVIDER_CONFIG[SIGN_PROVIDER];
   const isAiProvider = SIGN_PROVIDER !== 'local';
   const isAslBridge = SIGN_PROVIDER === 'asl-bridge';
+  const [attribution, setAttribution] = useState<AslAttributionSummary | null>(null);
+
+  useEffect(() => {
+    if (!isAslBridge) return;
+    let cancelled = false;
+    getAslAttribution().then((a) => { if (!cancelled) setAttribution(a); });
+    return () => { cancelled = true; };
+  }, [isAslBridge]);
 
   if (!isVisible) return null;
 
@@ -98,6 +108,33 @@ export const SignLanguagePanel = ({
                     This feature is designed for low-bandwidth rural environments and will be enhanced through partnerships with Zimbabwe Schools for the Deaf.
                   </p>
                 </div>
+                {isAslBridge && attribution && (
+                  <div className="pt-2 border-t space-y-2">
+                    <strong className="text-foreground text-sm">Clip Credits</strong>
+                    <p className="text-xs text-muted-foreground">
+                      {attribution.totalWords} word clip{attribution.totalWords === 1 ? '' : 's'} in dictionary, sourced from public-domain & Creative-Commons libraries:
+                    </p>
+                    <ul className="space-y-1.5">
+                      {attribution.bySource.map((b) => (
+                        <li key={`${b.source}-${b.license}`} className="text-xs">
+                          <span className="font-medium text-foreground">{b.source}</span>
+                          <span className="text-muted-foreground"> · {b.license} · {b.count} clip{b.count === 1 ? '' : 's'}</span>
+                          {b.samples.length > 0 && (
+                            <span className="block text-muted-foreground/80 italic">
+                              e.g. {b.samples.join(', ')}
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                    {attribution.attribution && (
+                      <p className="text-[11px] text-muted-foreground/80 pt-1">{attribution.attribution}</p>
+                    )}
+                    <p className="text-[11px] text-muted-foreground/80">
+                      Fingerspelling fallback uses the same sources for the 26-letter ASL alphabet.
+                    </p>
+                  </div>
+                )}
               </DialogDescription>
             </DialogHeader>
           </DialogContent>
