@@ -3,35 +3,186 @@
   "credit": "Placeholder dictionary. Word clips will be sourced from public-domain ASL libraries (Bill Vicars / Lifeprint CC-BY, Handspeak, ASL-LEX). Each entry maps a normalised English word to a clip filename under /asl/clips/ (or fetched from ASL_CLIP_BASE_URL).",
   "defaultDurationMs": 1100,
   "words": {
-    "hello": { "file": "hello.webm", "durationMs": 900 },
-    "welcome": { "file": "welcome.webm", "durationMs": 1100 },
-    "thank": { "file": "thank-you.webm", "durationMs": 1000 },
-    "thanks": { "file": "thank-you.webm", "durationMs": 1000 },
-    "you": { "file": "you.webm", "durationMs": 600 },
-    "please": { "file": "please.webm", "durationMs": 900 },
-    "yes": { "file": "yes.webm", "durationMs": 700 },
-    "no": { "file": "no.webm", "durationMs": 700 },
-    "good": { "file": "good.webm", "durationMs": 800 },
-    "bad": { "file": "bad.webm", "durationMs": 800 },
-    "correct": { "file": "correct.webm", "durationMs": 900 },
-    "wrong": { "file": "wrong.webm", "durationMs": 900 },
-    "teacher": { "file": "teacher.webm", "durationMs": 1000 },
-    "student": { "file": "student.webm", "durationMs": 1000 },
-    "class": { "file": "class.webm", "durationMs": 900 },
-    "school": { "file": "school.webm", "durationMs": 900 },
-    "learn": { "file": "learn.webm", "durationMs": 1000 },
-    "learning": { "file": "learn.webm", "durationMs": 1000 },
-    "understand": { "file": "understand.webm", "durationMs": 1100 },
-    "question": { "file": "question.webm", "durationMs": 1000 },
-    "answer": { "file": "answer.webm", "durationMs": 1000 },
-    "help": { "file": "help.webm", "durationMs": 900 },
-    "listen": { "file": "listen.webm", "durationMs": 900 },
-    "read": { "file": "read.webm", "durationMs": 900 },
-    "write": { "file": "write.webm", "durationMs": 900 },
-    "think": { "file": "think.webm", "durationMs": 900 },
-    "remember": { "file": "remember.webm", "durationMs": 1000 },
-    "practice": { "file": "practice.webm", "durationMs": 1000 },
-    "today": { "file": "today.webm", "durationMs": 900 },
-    "book": { "file": "book.webm", "durationMs": 900 }
-  }
+    "hello": {
+      "file": "hello.webm",
+      "durationMs": 900,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "welcome": {
+      "file": "welcome.webm",
+      "durationMs": 1100,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "thank": {
+      "file": "thank-you.webm",
+      "durationMs": 1000,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "thanks": {
+      "file": "thank-you.webm",
+      "durationMs": 1000,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "you": {
+      "file": "you.webm",
+      "durationMs": 600,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "please": {
+      "file": "please.webm",
+      "durationMs": 900,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "yes": {
+      "file": "yes.webm",
+      "durationMs": 700,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "no": {
+      "file": "no.webm",
+      "durationMs": 700,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "good": {
+      "file": "good.webm",
+      "durationMs": 800,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "bad": {
+      "file": "bad.webm",
+      "durationMs": 800,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "correct": {
+      "file": "correct.webm",
+      "durationMs": 900,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "wrong": {
+      "file": "wrong.webm",
+      "durationMs": 900,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "teacher": {
+      "file": "teacher.webm",
+      "durationMs": 1000,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "student": {
+      "file": "student.webm",
+      "durationMs": 1000,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "class": {
+      "file": "class.webm",
+      "durationMs": 900,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "school": {
+      "file": "school.webm",
+      "durationMs": 900,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "learn": {
+      "file": "learn.webm",
+      "durationMs": 1000,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "learning": {
+      "file": "learn.webm",
+      "durationMs": 1000,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "understand": {
+      "file": "understand.webm",
+      "durationMs": 1100,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "question": {
+      "file": "question.webm",
+      "durationMs": 1000,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "answer": {
+      "file": "answer.webm",
+      "durationMs": 1000,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "help": {
+      "file": "help.webm",
+      "durationMs": 900,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "listen": {
+      "file": "listen.webm",
+      "durationMs": 900,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "read": {
+      "file": "read.webm",
+      "durationMs": 900,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "write": {
+      "file": "write.webm",
+      "durationMs": 900,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "think": {
+      "file": "think.webm",
+      "durationMs": 900,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "remember": {
+      "file": "remember.webm",
+      "durationMs": 1000,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "practice": {
+      "file": "practice.webm",
+      "durationMs": 1000,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "today": {
+      "file": "today.webm",
+      "durationMs": 900,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    },
+    "book": {
+      "file": "book.webm",
+      "durationMs": 900,
+      "source": "Lifeprint",
+      "license": "CC-BY-NC-SA"
+    }
+  },
+  "attribution": "Word clips: Bill Vicars / Lifeprint.com (CC-BY-NC-SA), Handspeak.com (CC-BY-NC), ASL-LEX 2.0 (CC-BY-NC). See public/asl/README.md."
 }
