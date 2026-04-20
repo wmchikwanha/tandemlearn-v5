@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Info } from "lucide-react";
+import { Info, Hand } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,6 +15,8 @@ import { SignLanguageAvatar } from "./SignLanguageAvatar";
 import { SIGN_PROVIDER_CONFIG } from "@/utils/signLanguageConfig";
 import { useActiveSignProvider } from "@/hooks/useActiveSignProvider";
 import { getAslAttribution, type AslAttributionSummary } from "@/utils/aslPlayer";
+import { useAccessibility } from "@/contexts/AccessibilityContext";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface SignLanguagePanelProps {
   currentSign: string | null;
@@ -37,6 +39,7 @@ export const SignLanguagePanel = ({
   const config = SIGN_PROVIDER_CONFIG[provider];
   const isAiProvider = provider !== 'local';
   const isAslBridge = provider === 'asl-bridge';
+  const { dataSaver } = useAccessibility();
   const [attribution, setAttribution] = useState<AslAttributionSummary | null>(null);
 
   useEffect(() => {
@@ -70,6 +73,27 @@ export const SignLanguagePanel = ({
             <Badge variant="secondary" className="bg-amber-500/10 text-amber-600 border-amber-500/20">
               Local Signs
             </Badge>
+          )}
+          {dataSaver && isAslBridge && (
+            <TooltipProvider delayDuration={200}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Badge
+                    variant="secondary"
+                    className="bg-orange-500/10 text-orange-600 border-orange-500/20 gap-1 cursor-help"
+                  >
+                    <Hand className="h-3 w-3" />
+                    Low Data
+                  </Badge>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" className="max-w-xs">
+                  <p className="text-xs">
+                    Data-Saver is on. Word-clip downloads are skipped — every word is fingerspelled letter
+                    by letter from the pre-cached ASL alphabet to save bandwidth.
+                  </p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           )}
         </div>
         <Dialog>
