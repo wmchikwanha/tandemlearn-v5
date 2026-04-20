@@ -20,6 +20,8 @@ export interface AslPlaybackEvent {
   fingerspelled: boolean;
   index: number;         // position within the originating word (0 for whole-word clips, 0..n-1 for letters)
   totalInWord: number;   // total tokens for this word (1 for whole-word, length for fingerspelled)
+  source?: string;       // attribution: provider of the clip (e.g. Lifeprint)
+  license?: string;      // attribution: license terms (e.g. CC-BY-NC)
 }
 
 type Listener = (e: AslPlaybackEvent | null) => void;
@@ -42,6 +44,10 @@ const LETTER_DURATION_MS = 380;
 const DEFAULT_WORD_DURATION_MS = 1000;
 
 const DATA_SAVER_KEY = 'tandem-data-saver';
+
+/** Default attribution applied to fingerspelled letter clips when not in the manifest. */
+const LETTER_DEFAULT_SOURCE = 'ASL alphabet (public-domain)';
+const LETTER_DEFAULT_LICENSE = 'Public Domain';
 
 let manifest: Manifest | null = null;
 let manifestLoading: Promise<Manifest | null> | null = null;
@@ -97,6 +103,8 @@ const buildEventsForWord = (rawWord: string): AslPlaybackEvent[] => {
       fingerspelled: true,
       index: i,
       totalInWord: letters.length,
+      source: LETTER_DEFAULT_SOURCE,
+      license: LETTER_DEFAULT_LICENSE,
     }));
   }
 
@@ -110,6 +118,8 @@ const buildEventsForWord = (rawWord: string): AslPlaybackEvent[] => {
       fingerspelled: false,
       index: 0,
       totalInWord: 1,
+      source: entry.source,
+      license: entry.license,
     }];
   }
 
@@ -123,6 +133,8 @@ const buildEventsForWord = (rawWord: string): AslPlaybackEvent[] => {
     fingerspelled: true,
     index: i,
     totalInWord: letters.length,
+    source: LETTER_DEFAULT_SOURCE,
+    license: LETTER_DEFAULT_LICENSE,
   }));
 };
 
