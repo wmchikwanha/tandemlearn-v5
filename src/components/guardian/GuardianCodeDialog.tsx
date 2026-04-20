@@ -166,6 +166,24 @@ export const GuardianCodeDialog = ({ open, onOpenChange, studentId, studentName 
                         <> • Last used {new Date(code.last_accessed_at).toLocaleDateString('en-ZA')}</>
                       )}
                     </p>
+                    <div className="mt-2 flex items-center gap-2">
+                      <Label className="text-xs text-muted-foreground">Reports in:</Label>
+                      <Select
+                        value={code.preferred_language || "en"}
+                        onValueChange={(v) => updateCodeLanguage(code.id, v)}
+                      >
+                        <SelectTrigger className="w-[160px] h-7 text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {GUARDIAN_LANGUAGES.map((l) => (
+                            <SelectItem key={l.code} value={l.code} className="text-xs">
+                              {l.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
                   <div className="flex gap-1">
                     <Button variant="ghost" size="icon" onClick={() => copyCode(code.access_code)} title="Copy code">
@@ -188,6 +206,22 @@ export const GuardianCodeDialog = ({ open, onOpenChange, studentId, studentName 
               ))}
             </div>
           )}
+
+          <div className="space-y-2 p-3 rounded-lg border bg-muted/30">
+            <Label className="text-xs">Guardian's preferred language for new code</Label>
+            <Select value={newCodeLanguage} onValueChange={setNewCodeLanguage}>
+              <SelectTrigger className="w-full h-9 text-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {GUARDIAN_LANGUAGES.map((l) => (
+                  <SelectItem key={l.code} value={l.code}>
+                    {l.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
           <Button onClick={generateCode} disabled={loading} className="w-full">
             <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
