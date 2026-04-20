@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Info } from "lucide-react";
 import {
   type AslPlaybackEvent,
   prewarmAslAssets,
@@ -86,12 +88,40 @@ export const SignLanguageAslAvatar = ({ sentence = null }: SignLanguageAslAvatar
 
         {event ? (
           <div className="space-y-0.5">
-            <p className="text-lg font-bold text-primary capitalize">
+            <p className="text-lg font-bold text-primary capitalize inline-flex items-center gap-1">
               {event.word}
               {event.fingerspelled && event.totalInWord > 1 && (
                 <span className="ml-1 text-xs text-muted-foreground">
                   ({event.index + 1}/{event.totalInWord})
                 </span>
+              )}
+              {(event.source || event.license) && (
+                <TooltipProvider delayDuration={150}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label={`Clip credit: ${event.source ?? 'Unknown source'}${event.license ? `, ${event.license}` : ''}`}
+                        className="inline-flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <Info className="h-3 w-3" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top" className="text-xs max-w-[220px]">
+                      <div className="space-y-0.5">
+                        {event.source && (
+                          <div><span className="font-medium">Source:</span> {event.source}</div>
+                        )}
+                        {event.license && (
+                          <div><span className="font-medium">License:</span> {event.license}</div>
+                        )}
+                        <div className="text-muted-foreground/80 pt-0.5">
+                          {event.fingerspelled ? 'Fingerspelled letter clip' : 'Whole-word ASL clip'}
+                        </div>
+                      </div>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               )}
             </p>
             <p className="text-xs text-muted-foreground">ASL Bridge — transliteration</p>
