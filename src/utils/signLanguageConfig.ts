@@ -10,7 +10,7 @@
 
 export type SignProvider = 'local' | 'asl-bridge' | 'sign-speak' | 'signvrse' | 'custom';
 
-export const SIGN_PROVIDER: SignProvider = 'local';
+export const SIGN_PROVIDER: SignProvider = 'asl-bridge';
 
 export const SIGN_PROVIDER_CONFIG: Record<SignProvider, {
   name: string;
