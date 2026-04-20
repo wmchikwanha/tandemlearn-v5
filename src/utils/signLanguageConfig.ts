@@ -10,7 +10,25 @@
 
 export type SignProvider = 'local' | 'asl-bridge' | 'sign-speak' | 'signvrse' | 'custom';
 
+/** Build-time default. Runtime preference (localStorage) overrides this via getActiveSignProvider(). */
 export const SIGN_PROVIDER: SignProvider = 'asl-bridge';
+
+export const SIGN_PROVIDER_STORAGE_KEY = 'tandemlearn.sign-provider';
+export const SIGN_PROVIDER_CHANGED_EVENT = 'tandemlearn:sign-provider-changed';
+
+const VALID_PROVIDERS: SignProvider[] = ['local', 'asl-bridge', 'sign-speak', 'signvrse', 'custom'];
+
+export const getActiveSignProvider = (): SignProvider => {
+  if (typeof window === 'undefined') return SIGN_PROVIDER;
+  const stored = window.localStorage.getItem(SIGN_PROVIDER_STORAGE_KEY) as SignProvider | null;
+  return stored && VALID_PROVIDERS.includes(stored) ? stored : SIGN_PROVIDER;
+};
+
+export const setActiveSignProvider = (provider: SignProvider) => {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(SIGN_PROVIDER_STORAGE_KEY, provider);
+  window.dispatchEvent(new CustomEvent(SIGN_PROVIDER_CHANGED_EVENT, { detail: provider }));
+};
 
 export const SIGN_PROVIDER_CONFIG: Record<SignProvider, {
   name: string;
