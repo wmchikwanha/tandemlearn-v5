@@ -10,7 +10,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useRoleProtection } from "@/hooks/useRoleProtection";
 import { ArrowLeft, Download, Wifi, WifiOff, Save, BookOpen, Eye, Calendar, Mic, MicOff, Hand, Send, BarChart3 } from "lucide-react";
 import { SignLanguagePanel } from "@/components/SignLanguagePanel";
-import { detectSignKeyword, extractRecentSentence } from "@/utils/signLanguageDetector";
+import { detectSignKeyword, extractRecentSentence, feedTranscriptToAsl } from "@/utils/signLanguageDetector";
+import { SIGN_PROVIDER } from "@/utils/signLanguageConfig";
 import { TextToSpeech } from "@/components/TextToSpeech";
 import Footer from "@/components/Footer";
 import { AboutDialog } from "@/components/AboutDialog";
@@ -79,6 +80,9 @@ const Student = () => {
         setCurrentSign(detectedSign);
       }
       setCurrentSentence(extractRecentSentence(transcript));
+      if (SIGN_PROVIDER === 'asl-bridge') {
+        feedTranscriptToAsl(transcript);
+      }
     }
   }, [transcript, showSignLanguage]);
 
