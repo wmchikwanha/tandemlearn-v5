@@ -6,6 +6,7 @@ import { Wifi, Zap, Battery, Signal, Hand } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SIGN_PROVIDER_CONFIG, setActiveSignProvider, type SignProvider } from '@/utils/signLanguageConfig';
 import { useActiveSignProvider } from '@/hooks/useActiveSignProvider';
+import { supabase } from '@/integrations/supabase/client';
 
 const PROVIDER_OPTIONS: Array<{ value: SignProvider; label: string; hint: string; disabled?: boolean }> = [
   { value: 'local', label: 'Local Signs (keywords)', hint: 'Static SVG signs for ~20 classroom keywords. Lowest data.' },
@@ -21,7 +22,12 @@ export const SouthAfricanSettings = () => {
   } = useAccessibility();
 
   const signProvider = useActiveSignProvider();
-  const handleProviderChange = (v: SignProvider) => setActiveSignProvider(v);
+  const handleProviderChange = async (v: SignProvider) => {
+    setActiveSignProvider(v);
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    await supabase.from('profiles').update({ sign_provider: v }).eq('id', user.id);
+  };
 
   return (
     <Card>
