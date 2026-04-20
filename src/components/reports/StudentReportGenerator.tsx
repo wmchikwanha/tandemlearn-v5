@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Sparkles, Loader2, Save, CheckCircle, Share2, Download, MessageCircle, FileText,
+  Languages,
 } from "lucide-react";
 import { StudentReportView, type StudentReport } from "./StudentReportView";
 import { ReportsHistoryList } from "./ReportsHistoryList";
@@ -21,6 +22,19 @@ interface Props {
   studentName: string;
 }
 
+const LANGUAGE_OPTIONS: { code: string; label: string }[] = [
+  { code: "en", label: "English (original)" },
+  { code: "sna", label: "Shona (chiShona)" },
+  { code: "nde", label: "Ndebele (isiNdebele)" },
+  { code: "zul", label: "isiZulu" },
+  { code: "xh", label: "isiXhosa" },
+  { code: "st", label: "Sesotho" },
+  { code: "tn", label: "Setswana" },
+  { code: "af", label: "Afrikaans" },
+  { code: "swh", label: "Swahili" },
+  { code: "bem", label: "Bemba" },
+];
+
 export const StudentReportGenerator = ({ open, onOpenChange, studentId, studentName }: Props) => {
   const { toast } = useToast();
   const [periodDays, setPeriodDays] = useState("30");
@@ -31,6 +45,8 @@ export const StudentReportGenerator = ({ open, onOpenChange, studentId, studentN
   const [teacherRecommendations, setTeacherRecommendations] = useState("");
   const [refreshHistory, setRefreshHistory] = useState(0);
   const [tab, setTab] = useState("generate");
+  const [viewLanguage, setViewLanguage] = useState("en");
+  const [translating, setTranslating] = useState(false);
 
   useEffect(() => {
     if (!open) {
@@ -38,6 +54,7 @@ export const StudentReportGenerator = ({ open, onOpenChange, studentId, studentN
       setTeacherNarrative("");
       setTeacherRecommendations("");
       setTab("generate");
+      setViewLanguage("en");
     }
   }, [open]);
 
@@ -145,6 +162,50 @@ export const StudentReportGenerator = ({ open, onOpenChange, studentId, studentN
     });
   };
 
+  const handleTranslate = async (lang: string) => {
+    setViewLanguage(lang);
+    if (!report || lang === "en") return;
+    if (report.report_json?.translations?.[lang]) return; // already cached
+
+    setTranslating(true);
+    try {
+      // Persist any unsaved teacher edits so the translation includes them
+      if (
+        teacherNarrative !== (report.teacher_narrative || "") ||
+        teacherRecommendations !== (report.teacher_recommendations || "")
+      ) {
+        await updateReport({
+          teacher_narrative: teacherNarrative,
+          teacher_recommendations: teacherRecommendations,
+        });
+      }
+
+      const { data, error } = await supabase.functions.invoke("walifaki-translate-report", {
+        body: { reportId: report.id, targetLanguage: lang },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      // Refetch the report to pick up the new translations
+      const { data: refreshed } = await supabase
+        .from("student_reports")
+        .select("*")
+        .eq("id", report.id)
+        .maybeSingle();
+      if (refreshed) setReport(refreshed as any);
+
+      toast({
+        title: data?.cached ? "Translation loaded" : "Translation ready",
+        description: `Report now available in ${LANGUAGE_OPTIONS.find(l => l.code === lang)?.label}.`,
+      });
+    } catch (err: any) {
+      toast({ title: "Translation failed", description: err.message, variant: "destructive" });
+      setViewLanguage("en");
+    } finally {
+      setTranslating(false);
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
@@ -191,11 +252,38 @@ export const StudentReportGenerator = ({ open, onOpenChange, studentId, studentN
 
             {report && (
               <>
-                <StudentReportView report={{
-                  ...report,
-                  teacher_narrative: teacherNarrative,
-                  teacher_recommendations: teacherRecommendations,
-                }} />
+                <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-muted/40">
+                  <div className="flex items-center gap-2 text-sm">
+                    <Languages className="h-4 w-4 text-primary" />
+                    <span className="font-medium">View in</span>
+                    <span className="text-xs text-muted-foreground">(Rurimi)</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {translating && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+                    <Select value={viewLanguage} onValueChange={handleTranslate} disabled={translating}>
+                      <SelectTrigger className="w-[200px] h-8 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {LANGUAGE_OPTIONS.map((l) => (
+                          <SelectItem key={l.code} value={l.code} className="text-xs">
+                            {l.label}
+                            {report.report_json?.translations?.[l.code] && l.code !== "en" && " ✓"}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <StudentReportView
+                  report={{
+                    ...report,
+                    teacher_narrative: teacherNarrative,
+                    teacher_recommendations: teacherRecommendations,
+                  }}
+                  translationLanguage={viewLanguage}
+                />
 
                 <div className="space-y-3 border-t pt-4">
                   <div>
