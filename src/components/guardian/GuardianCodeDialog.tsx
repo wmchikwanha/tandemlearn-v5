@@ -5,6 +5,21 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Copy, MessageCircle, RefreshCw, Shield, Trash2 } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+
+const GUARDIAN_LANGUAGES: { code: string; label: string }[] = [
+  { code: "en", label: "English" },
+  { code: "sna", label: "Shona (chiShona)" },
+  { code: "nde", label: "Ndebele (isiNdebele)" },
+  { code: "zul", label: "isiZulu" },
+  { code: "xh", label: "isiXhosa" },
+  { code: "st", label: "Sesotho" },
+  { code: "tn", label: "Setswana" },
+  { code: "af", label: "Afrikaans" },
+  { code: "swh", label: "Swahili" },
+  { code: "bem", label: "Bemba" },
+];
 
 interface GuardianCodeDialogProps {
   open: boolean;
@@ -18,6 +33,7 @@ export const GuardianCodeDialog = ({ open, onOpenChange, studentId, studentName 
   const [loading, setLoading] = useState(false);
   const [codes, setCodes] = useState<any[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [newCodeLanguage, setNewCodeLanguage] = useState("en");
 
   const loadCodes = async () => {
     const { data } = await supabase
@@ -50,6 +66,7 @@ export const GuardianCodeDialog = ({ open, onOpenChange, studentId, studentName 
           teacher_id: user.id,
           access_code: code,
           student_name: studentName,
+          preferred_language: newCodeLanguage,
         });
 
       if (error) throw error;
@@ -93,6 +110,21 @@ export const GuardianCodeDialog = ({ open, onOpenChange, studentId, studentName 
       toast({ title: "Error", description: "Failed to deactivate code.", variant: "destructive" });
     } else {
       toast({ title: "Deactivated", description: "Access code has been deactivated." });
+      await loadCodes();
+    }
+  };
+
+  const updateCodeLanguage = async (codeId: string, language: string) => {
+    const { error } = await supabase
+      .from('guardian_access_codes')
+      .update({ preferred_language: language })
+      .eq('id', codeId);
+
+    if (error) {
+      toast({ title: "Error", description: "Failed to update language.", variant: "destructive" });
+    } else {
+      const langLabel = GUARDIAN_LANGUAGES.find((l) => l.code === language)?.label || language;
+      toast({ title: "Language updated", description: `Reports will open in ${langLabel}.` });
       await loadCodes();
     }
   };
