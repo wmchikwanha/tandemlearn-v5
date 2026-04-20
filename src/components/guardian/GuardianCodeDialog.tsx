@@ -5,6 +5,21 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Copy, MessageCircle, RefreshCw, Shield, Trash2 } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+
+const GUARDIAN_LANGUAGES: { code: string; label: string }[] = [
+  { code: "en", label: "English" },
+  { code: "sna", label: "Shona (chiShona)" },
+  { code: "nde", label: "Ndebele (isiNdebele)" },
+  { code: "zul", label: "isiZulu" },
+  { code: "xh", label: "isiXhosa" },
+  { code: "st", label: "Sesotho" },
+  { code: "tn", label: "Setswana" },
+  { code: "af", label: "Afrikaans" },
+  { code: "swh", label: "Swahili" },
+  { code: "bem", label: "Bemba" },
+];
 
 interface GuardianCodeDialogProps {
   open: boolean;
@@ -18,6 +33,7 @@ export const GuardianCodeDialog = ({ open, onOpenChange, studentId, studentName 
   const [loading, setLoading] = useState(false);
   const [codes, setCodes] = useState<any[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [newCodeLanguage, setNewCodeLanguage] = useState("en");
 
   const loadCodes = async () => {
     const { data } = await supabase
@@ -50,6 +66,7 @@ export const GuardianCodeDialog = ({ open, onOpenChange, studentId, studentName 
           teacher_id: user.id,
           access_code: code,
           student_name: studentName,
+          preferred_language: newCodeLanguage,
         });
 
       if (error) throw error;
@@ -97,6 +114,21 @@ export const GuardianCodeDialog = ({ open, onOpenChange, studentId, studentName 
     }
   };
 
+  const updateCodeLanguage = async (codeId: string, language: string) => {
+    const { error } = await supabase
+      .from('guardian_access_codes')
+      .update({ preferred_language: language })
+      .eq('id', codeId);
+
+    if (error) {
+      toast({ title: "Error", description: "Failed to update language.", variant: "destructive" });
+    } else {
+      const langLabel = GUARDIAN_LANGUAGES.find((l) => l.code === language)?.label || language;
+      toast({ title: "Language updated", description: `Reports will open in ${langLabel}.` });
+      await loadCodes();
+    }
+  };
+
   // Load codes when dialog opens
   if (open && !loaded) {
     loadCodes();
@@ -134,6 +166,24 @@ export const GuardianCodeDialog = ({ open, onOpenChange, studentId, studentName 
                         <> • Last used {new Date(code.last_accessed_at).toLocaleDateString('en-ZA')}</>
                       )}
                     </p>
+                    <div className="mt-2 flex items-center gap-2">
+                      <Label className="text-xs text-muted-foreground">Reports in:</Label>
+                      <Select
+                        value={code.preferred_language || "en"}
+                        onValueChange={(v) => updateCodeLanguage(code.id, v)}
+                      >
+                        <SelectTrigger className="w-[160px] h-7 text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {GUARDIAN_LANGUAGES.map((l) => (
+                            <SelectItem key={l.code} value={l.code} className="text-xs">
+                              {l.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
                   <div className="flex gap-1">
                     <Button variant="ghost" size="icon" onClick={() => copyCode(code.access_code)} title="Copy code">
@@ -156,6 +206,22 @@ export const GuardianCodeDialog = ({ open, onOpenChange, studentId, studentName 
               ))}
             </div>
           )}
+
+          <div className="space-y-2 p-3 rounded-lg border bg-muted/30">
+            <Label className="text-xs">Guardian's preferred language for new code</Label>
+            <Select value={newCodeLanguage} onValueChange={setNewCodeLanguage}>
+              <SelectTrigger className="w-full h-9 text-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {GUARDIAN_LANGUAGES.map((l) => (
+                  <SelectItem key={l.code} value={l.code}>
+                    {l.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
           <Button onClick={generateCode} disabled={loading} className="w-full">
             <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
