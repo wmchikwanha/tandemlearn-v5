@@ -41,6 +41,8 @@ interface Manifest {
 const LETTER_DURATION_MS = 380;
 const DEFAULT_WORD_DURATION_MS = 1000;
 
+const DATA_SAVER_KEY = 'tandem-data-saver';
+
 let manifest: Manifest | null = null;
 let manifestLoading: Promise<Manifest | null> | null = null;
 
@@ -75,9 +77,28 @@ export const loadAslManifest = async (): Promise<Manifest | null> => {
 
 const normalise = (raw: string) => raw.toLowerCase().replace(/[^a-z']/g, '');
 
+const isDataSaverEnabled = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  return localStorage.getItem(DATA_SAVER_KEY) === 'true';
+};
+
 const buildEventsForWord = (rawWord: string): AslPlaybackEvent[] => {
   const word = normalise(rawWord);
   if (!word) return [];
+
+  // Data-Saver mode: skip word clips, always fingerspell from pre-cached letters
+  if (isDataSaverEnabled()) {
+    const letters = word.replace(/'/g, '').split('');
+    return letters.map((letter, i) => ({
+      kind: 'letter' as const,
+      word,
+      token: letter,
+      src: `${getLetterBaseUrl()}/${letter}.webm`,
+      fingerspelled: true,
+      index: i,
+      totalInWord: letters.length,
+    }));
+  }
 
   const entry = manifest?.words?.[word];
   if (entry) {
