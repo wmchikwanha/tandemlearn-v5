@@ -554,6 +554,13 @@ export function StudentProfileDialog({
             </div>
           </TabsContent>
         </Tabs>
+
+        <StudentReportGenerator
+          open={reportOpen}
+          onOpenChange={setReportOpen}
+          studentId={studentId}
+          studentName={studentName}
+        />
       </DialogContent>
     </Dialog>
   );
