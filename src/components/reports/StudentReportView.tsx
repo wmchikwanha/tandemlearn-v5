@@ -41,16 +41,59 @@ export interface StudentReport {
   status: string;
   teacher_narrative: string | null;
   teacher_recommendations: string | null;
-  report_json: { stats: ReportStats; narrative: ReportNarrative; generated_at: string };
+  report_json: {
+    stats: ReportStats;
+    narrative: ReportNarrative;
+    generated_at: string;
+    translations?: Record<string, Partial<ReportNarrative> & {
+      teacher_narrative?: string;
+      teacher_recommendations?: string;
+    }>;
+  };
   created_at: string;
 }
 
 interface Props {
   report: StudentReport;
+  /** Optional: render the report with a translated narrative overlay (Rurimi). */
+  translationLanguage?: string;
 }
 
-export const StudentReportView = ({ report }: Props) => {
-  const { stats, narrative } = report.report_json;
+export const StudentReportView = ({ report, translationLanguage }: Props) => {
+  const { stats } = report.report_json;
+  const baseNarrative = report.report_json.narrative;
+  const translation =
+    translationLanguage && translationLanguage !== "en"
+      ? report.report_json.translations?.[translationLanguage]
+      : undefined;
+
+  // Merge translated fields over the base English narrative
+  const narrative: ReportNarrative = {
+    ...baseNarrative,
+    ...(translation
+      ? {
+          academic: translation.academic ?? baseNarrative.academic,
+          attendance: translation.attendance ?? baseNarrative.attendance,
+          language_vocabulary:
+            translation.language_vocabulary ?? baseNarrative.language_vocabulary,
+          comprehension: translation.comprehension ?? baseNarrative.comprehension,
+          social_emotional:
+            translation.social_emotional ?? baseNarrative.social_emotional,
+          achievements: translation.achievements ?? baseNarrative.achievements,
+          overall_summary:
+            translation.overall_summary ?? baseNarrative.overall_summary,
+          strengths: translation.strengths ?? baseNarrative.strengths,
+          growth_areas: translation.growth_areas ?? baseNarrative.growth_areas,
+          parent_recommendations:
+            translation.parent_recommendations ?? baseNarrative.parent_recommendations,
+        }
+      : {}),
+  };
+
+  const teacherNarrative =
+    translation?.teacher_narrative ?? report.teacher_narrative;
+  const teacherRecommendations =
+    translation?.teacher_recommendations ?? report.teacher_recommendations;
 
   const fmtDate = (d: string) =>
     new Date(d).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" });
@@ -213,7 +256,7 @@ export const StudentReportView = ({ report }: Props) => {
       </Card>
 
       {/* Teacher narrative */}
-      {(report.teacher_narrative || report.teacher_recommendations) && (
+      {(teacherNarrative || teacherRecommendations) && (
         <Card className="bg-muted/30">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
@@ -222,13 +265,13 @@ export const StudentReportView = ({ report }: Props) => {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            {report.teacher_narrative && (
-              <p className="text-sm whitespace-pre-wrap">{report.teacher_narrative}</p>
+            {teacherNarrative && (
+              <p className="text-sm whitespace-pre-wrap">{teacherNarrative}</p>
             )}
-            {report.teacher_recommendations && (
+            {teacherRecommendations && (
               <div>
                 <p className="text-xs font-medium text-muted-foreground mb-1">Recommendations</p>
-                <p className="text-sm whitespace-pre-wrap">{report.teacher_recommendations}</p>
+                <p className="text-sm whitespace-pre-wrap">{teacherRecommendations}</p>
               </div>
             )}
           </CardContent>
