@@ -140,6 +140,7 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({
         studentName: codeData.student_name,
+        preferredLanguage: codeData.preferred_language || 'en',
         lessons,
         attendance: attendance || [],
         materials,

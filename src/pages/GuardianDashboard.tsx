@@ -69,6 +69,7 @@ interface ProgressRecord {
 
 interface GuardianData {
   studentName: string;
+  preferredLanguage?: string;
   lessons: Lesson[];
   attendance: AttendanceRecord[];
   materials: Material[];
@@ -107,6 +108,9 @@ const GuardianDashboard = () => {
       }
 
       setData(result);
+      if (result.preferredLanguage) {
+        setReportLanguage(result.preferredLanguage);
+      }
     } catch (err: any) {
       setError("Unable to look up this code. Please check and try again.");
     } finally {
