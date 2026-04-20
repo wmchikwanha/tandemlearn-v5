@@ -460,6 +460,9 @@ export function StudentProfileDialog({
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
+                  <Button onClick={() => setReportOpen(true)} variant="outline" size="sm" className="w-full mb-2">
+                    <FileText className="h-4 w-4 mr-2" />Generate Performance Report (Walifaki)
+                  </Button>
                   <p className="text-xs text-muted-foreground">
                     AI analyses this student's progress, documents, vocabulary, and feedback to generate adapted work.
                   </p>
