@@ -170,10 +170,11 @@ const Broadcast = () => {
         {
           event: '*',
           schema: 'public',
-          table: 'session_participants',
-          filter: `session_name=eq.${lesson.session_name}`
+          table: 'session_participants'
         },
-        () => {
+        (payload: any) => {
+          const payloadSessionName = payload.new?.session_name ?? payload.old?.session_name;
+          if (payloadSessionName !== lesson.session_name) return;
           loadParticipants();
         }
       )
@@ -216,10 +217,12 @@ const Broadcast = () => {
         {
           event: 'UPDATE',
           schema: 'public',
-          table: 'session_participants',
-          filter: `session_name=eq.${lesson.session_name}`
+          table: 'session_participants'
         },
         (payload: any) => {
+          const payloadSessionName = payload.new?.session_name ?? payload.old?.session_name;
+          if (payloadSessionName !== lesson.session_name) return;
+
           const participantId = payload.new?.id;
           const previousState = participantId
             ? participantStateRef.current.get(participantId)
