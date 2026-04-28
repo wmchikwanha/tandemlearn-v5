@@ -83,6 +83,7 @@ const Broadcast = () => {
   const recognitionRef = useRef<any>(null);
   const transcriptRef = useRef<string>("");
   const transcriptSyncRef = useRef<Promise<void>>(Promise.resolve());
+  const participantStateRef = useRef<Map<string, { isUnmuted: boolean; displayName: string }>>(new Map());
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSpeechTimeRef = useRef<number>(Date.now());
   const syncPendingRef = useRef<boolean>(false);
@@ -191,15 +192,19 @@ const Broadcast = () => {
     const checkUnmutedStudents = async () => {
       const { data } = await supabase
         .from('session_participants')
-        .select('display_name, is_unmuted')
+        .select('id, display_name, is_unmuted')
         .eq('session_name', lesson.session_name)
-        .eq('is_unmuted', true)
-        .limit(1);
+        .order('display_name');
+
+      participantStateRef.current = new Map(
+        (data || []).map((participant) => [participant.id, {
+          isUnmuted: participant.is_unmuted ?? false,
+          displayName: participant.display_name,
+        }])
+      );
       
-      if (data && data.length > 0) {
-        console.log('Found already unmuted student:', data[0].display_name);
-        setSpeakingStudentName(data[0].display_name);
-      }
+      const activeSpeaker = data?.find((participant) => participant.is_unmuted);
+      setSpeakingStudentName(activeSpeaker?.display_name ?? null);
     };
     
     checkUnmutedStudents();
@@ -215,6 +220,11 @@ const Broadcast = () => {
           filter: `session_name=eq.${lesson.session_name}`
         },
         (payload: any) => {
+          const participantId = payload.new?.id;
+          const previousState = participantId
+            ? participantStateRef.current.get(participantId)
+            : undefined;
+
           console.log('Teacher received participant change:', {
             event: payload.eventType,
             new_unmuted: payload.new?.is_unmuted,
@@ -224,8 +234,15 @@ const Broadcast = () => {
             fullPayload: payload
           });
           
-          const wasUnmuted = payload.old?.is_unmuted ?? false;
+          const wasUnmuted = payload.old?.is_unmuted ?? previousState?.isUnmuted ?? false;
           const isNowUnmuted = payload.new?.is_unmuted ?? false;
+
+          if (participantId) {
+            participantStateRef.current.set(participantId, {
+              isUnmuted: isNowUnmuted,
+              displayName: payload.new?.display_name ?? previousState?.displayName ?? 'Student',
+            });
+          }
           
           // Student was UNMUTED - pause teacher and give them the floor
           if (isNowUnmuted && !wasUnmuted) {
