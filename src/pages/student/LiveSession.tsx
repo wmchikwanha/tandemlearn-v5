@@ -85,6 +85,7 @@ const LiveSession = () => {
   const lastSpeechTimeRef = useRef<number>(Date.now());
   const pendingTranscriptRef = useRef<string>("");
   const currentSpeechBufferRef = useRef<string>(""); // Accumulates speech for current speaking session
+  const pendingLocalWritesRef = useRef<number>(0);
   const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
   
   const SILENCE_TIMEOUT_MS = 15000; // 15 seconds like teacher
@@ -321,12 +322,17 @@ const LiveSession = () => {
         (payload: any) => {
           if (payload.new) {
             const newTranscript = payload.new.transcription_text || "";
-            setTranscript(newTranscript);
             setVideoActive(payload.new.video_active || false);
-            transcriptRef.current = newTranscript;
             setIsLive(payload.new.is_active || false);
             setIsConnected(true);
-            saveTranscriptToCache(newTranscript);
+            // If we have a pending local write in flight, skip clobbering local state.
+            // Our queued write will fetch the latest server text, merge, and broadcast
+            // the canonical version shortly.
+            if (pendingLocalWritesRef.current === 0) {
+              setTranscript(newTranscript);
+              transcriptRef.current = newTranscript;
+              saveTranscriptToCache(newTranscript);
+            }
           }
         }
       )
@@ -566,25 +572,43 @@ const LiveSession = () => {
 
       if (finalTranscript) {
         console.log('Student final transcript:', finalTranscript);
-        const trimmed = finalTranscript.trim().toLowerCase();
-        const lastTrimmed = lastFinalTranscriptRef.current.trim().toLowerCase();
-        
-        // Only skip exact duplicates
-        if (trimmed === lastTrimmed) {
-          console.log('Exact duplicate transcript, skipping');
+        // Web Speech API (especially on mobile/Chrome) often re-emits prior finals
+        // concatenated with the new utterance after a brief pause. Strip the prior
+        // final prefix so we only append the new delta to the transcript.
+        const prior = lastFinalTranscriptRef.current.trim();
+        const incoming = finalTranscript.trim();
+        let delta = incoming;
+
+        if (prior) {
+          const priorNorm = prior.toLowerCase().replace(/\s+/g, ' ');
+          const incomingNorm = incoming.toLowerCase().replace(/\s+/g, ' ');
+          if (incomingNorm === priorNorm) {
+            console.log('Exact duplicate of prior final, skipping');
+            pendingTranscriptRef.current = "";
+            return;
+          }
+          if (incomingNorm.startsWith(priorNorm)) {
+            // Strip the prior prefix (using normalized length on the original to keep casing/punctuation)
+            delta = incoming.slice(prior.length).replace(/^[\s.,!?;:]+/, '').trim();
+          }
+        }
+
+        if (!delta) {
+          console.log('Empty delta after stripping prior final, skipping');
           pendingTranscriptRef.current = "";
           return;
         }
-        
-        lastFinalTranscriptRef.current = finalTranscript;
+
+        // Track the cumulative final from the engine so the next emission can be diffed
+        lastFinalTranscriptRef.current = incoming;
         pendingTranscriptRef.current = "";
 
-        let punctuatedTranscript = finalTranscript.trim();
+        let punctuatedTranscript = delta;
         if (punctuatedTranscript && !/[.!?]$/.test(punctuatedTranscript)) {
           punctuatedTranscript += '.';
         }
 
-        console.log('Updating transcript with student speech:', punctuatedTranscript);
+        console.log('Updating transcript with student speech delta:', punctuatedTranscript);
         updateTranscriptWithStudent(punctuatedTranscript);
       }
     };
@@ -663,6 +687,7 @@ const LiveSession = () => {
     isRecordingRef.current = false;
     clearSilenceTimer();
     pendingTranscriptRef.current = "";
+    lastFinalTranscriptRef.current = "";
     
     if (recognitionRef.current) {
       try {
@@ -685,35 +710,39 @@ const LiveSession = () => {
     const speakerLabel = `[${studentNameRef.current}]: `;
     const newEntry = `${speakerLabel}${newText} | ${timestamp}`;
 
-    const updatedText = appendSpeakerEntry(transcriptRef.current, speakerLabel, newText, newEntry);
-
-    transcriptRef.current = updatedText;
-    setTranscript(updatedText);
-    saveTranscriptToCache(updatedText);
+    // Mark a local write as in flight so the realtime echo handler doesn't clobber
+    // local state with a stale server snapshot before this write lands.
+    pendingLocalWritesRef.current += 1;
 
     transcriptSyncRef.current = transcriptSyncRef.current.then(async () => {
-      const { data: session } = await supabase
-        .from('live_transcription')
-        .select('id, transcription_text')
-        .eq('session_name', sessionName)
-        .single();
+      try {
+        const { data: session } = await supabase
+          .from('live_transcription')
+          .select('id, transcription_text')
+          .eq('session_name', sessionName)
+          .single();
 
-      if (!session) return;
+        if (!session) return;
 
-      const existingTranscript = session.transcription_text || "";
-      const mergedTranscript = appendSpeakerEntry(existingTranscript, speakerLabel, newText, newEntry);
+        const existingTranscript = session.transcription_text || "";
+        const mergedTranscript = appendSpeakerEntry(existingTranscript, speakerLabel, newText, newEntry);
 
-      transcriptRef.current = mergedTranscript;
-      setTranscript(mergedTranscript);
-      saveTranscriptToCache(mergedTranscript);
+        // Single source of truth: only update local state after the merge against
+        // fresh server data. Avoids the dual-write race that drops sentences.
+        transcriptRef.current = mergedTranscript;
+        setTranscript(mergedTranscript);
+        saveTranscriptToCache(mergedTranscript);
 
-      await supabase
-        .from('live_transcription')
-        .update({
-          transcription_text: mergedTranscript,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', session.id);
+        await supabase
+          .from('live_transcription')
+          .update({
+            transcription_text: mergedTranscript,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', session.id);
+      } finally {
+        pendingLocalWritesRef.current = Math.max(0, pendingLocalWritesRef.current - 1);
+      }
     }).catch((error) => {
       console.error('Failed to sync student transcript contribution:', error);
     });
