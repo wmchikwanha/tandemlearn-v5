@@ -305,6 +305,31 @@ const LiveSession = () => {
       return existingTranscript;
     }
 
+    // If the last line is from the SAME speaker, merge the new fragment into it
+    // so short Web Speech API chunks flow as a single sentence rather than
+    // being scattered across many one/two-word lines.
+    if (lastSpeakerText !== null) {
+      // Avoid merging if the new fragment is already contained in the last line
+      if (lastSpeakerText.endsWith(normalizedNewText) || lastSpeakerText.includes(` ${normalizedNewText}`)) {
+        return existingTranscript;
+      }
+
+      // Extract existing content + timestamp from the last line
+      const pipeIdx = lastLine.lastIndexOf(' | ');
+      const existingContent = pipeIdx >= 0 ? lastLine.slice(0, pipeIdx) : lastLine;
+      // Pull the new timestamp + raw text out of newEntry (format: "[Speaker]: text | ts")
+      const newPipeIdx = newEntry.lastIndexOf(' | ');
+      const newTimestamp = newPipeIdx >= 0 ? newEntry.slice(newPipeIdx) : '';
+
+      // Strip trailing terminal punctuation from existing content so we can flow sentences
+      const cleanedExisting = existingContent.replace(/[\s.]+$/, '');
+      // Trim leading speaker label from newText is unnecessary — newText is the raw delta
+      const merged = `${cleanedExisting} ${newText.trim()}${newTimestamp}`;
+
+      const priorLines = lines.slice(0, -1).join('\n');
+      return priorLines ? `${priorLines}\n${merged}` : merged;
+    }
+
     return `${existingTranscript}\n${newEntry}`;
   };
 
