@@ -73,6 +73,10 @@ const LiveSession = () => {
   const studentNameRef = useRef<string>('Student');
   const transcriptRef = useRef<string>("");
   const transcriptSyncRef = useRef<Promise<void>>(Promise.resolve());
+  const participantStateRef = useRef<{ isUnmuted: boolean; handRaised: boolean }>({
+    isUnmuted: false,
+    handRaised: false,
+  });
   const isRecordingRef = useRef(false);
   const isUnmutedRef = useRef(false);
   const shouldRestartRef = useRef(false);
@@ -205,6 +209,10 @@ const LiveSession = () => {
       setIsUnmuted(existing.is_unmuted || false);
       isUnmutedRef.current = existing.is_unmuted || false;
       setHandRaised(existing.hand_raised || false);
+      participantStateRef.current = {
+        isUnmuted: existing.is_unmuted || false,
+        handRaised: existing.hand_raised || false,
+      };
       
       // If already unmuted, start recording
       if (existing.is_unmuted) {
@@ -340,10 +348,14 @@ const LiveSession = () => {
             });
             
             // Update refs FIRST before any actions
-            const previousUnmuted = isUnmutedRef.current;
+            const previousUnmuted = payload.old?.is_unmuted ?? participantStateRef.current.isUnmuted;
             isUnmutedRef.current = newUnmuted;
             setIsUnmuted(newUnmuted);
             setHandRaised(payload.new.hand_raised || false);
+            participantStateRef.current = {
+              isUnmuted: newUnmuted,
+              handRaised: payload.new.hand_raised || false,
+            };
             
             // Stop recording if muted
             if (!newUnmuted && isRecordingRef.current) {
