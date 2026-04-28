@@ -232,6 +232,7 @@ const LiveSession = () => {
         .select()
         .single();
       participantData = data;
+      participantStateRef.current = { isUnmuted: false, handRaised: false };
     }
 
     if (participantData) {
@@ -395,6 +396,10 @@ const LiveSession = () => {
 
     const newHandRaised = !handRaised;
     setHandRaised(newHandRaised);
+    participantStateRef.current = {
+      ...participantStateRef.current,
+      handRaised: newHandRaised,
+    };
 
     // Stop recording when lowering hand
     if (!newHandRaised && isRecording) {
@@ -456,6 +461,7 @@ const LiveSession = () => {
           setIsUnmuted(false);
           isUnmutedRef.current = false;
           setHandRaised(false);
+          participantStateRef.current = { isUnmuted: false, handRaised: false };
         }
       }
       
