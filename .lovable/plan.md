@@ -1,73 +1,59 @@
-## Problem
+## Plan
 
-The student's previous sentence keeps disappearing whenever they pause and start a new sentence. This happens despite the existing `appendSpeakerEntry` and `transcriptSyncRef` work.
+Replace the student speech write path with the same sentence-level flow the teacher uses, instead of the custom same-speaker merge logic that is currently collapsing multiple student sentences into one long line.
 
-## Root cause
+### What I’ll change
 
-There are three compounding bugs in `src/pages/student/LiveSession.tsx`:
+1. Align student speech chunking with the teacher flow
+- Update `src/pages/student/LiveSession.tsx` so each finalized student utterance is handled the same way the teacher’s `onresult` handler works:
+  - take only the finalized speech chunk
+  - dedupe obvious repeats from Web Speech
+  - add punctuation if missing
+  - append it as its own transcript line with timestamp
+- Keep the student-specific floor-control behavior (only record when unmuted, auto-stop on silence), but stop using custom sentence-merging behavior.
 
-### 1. Web Speech API re-emits prior finals concatenated with new speech (primary bug)
+2. Remove the logic that creates run-on student sentences
+- Remove or bypass `appendSpeakerEntry()` behavior that merges consecutive lines from the same speaker.
+- Specifically stop stripping terminal punctuation from the previous student line and appending the next chunk onto it.
+- Ensure a lengthy pause results in a new transcript line, matching the teacher experience.
 
-Mobile/Chrome's continuous SpeechRecognition often re-emits the previous final result *prepended* to the new one when speech resumes after a brief pause. Example:
-- Pause 1 finalises: `"Hello world"` → written as line A
-- Pause 2 finalises: `"Hello world. How are you"` → not an exact duplicate, so it's written as line B
+3. Simplify the student sync path
+- Refactor `updateTranscriptWithStudent()` to mirror the teacher’s `updateTranscript()` pattern:
+  - fetch latest server transcript
+  - append a single new student line
+  - write back the full updated transcript
+- Preserve the existing protection against stale realtime echoes so student updates do not get overwritten while a local write is in flight.
 
-The user *perceives* this as "my first sentence got overwritten" because the new line repeats the old text plus the new sentence — but really the same words show up again in the latest line. We must strip the prior-final prefix before appending.
+4. Reduce future drift between teacher and student logic
+- Normalize the student transcript write path to follow the teacher structure as closely as possible.
+- If the code allows cleanly, I’ll extract the shared “append finalized transcript line” behavior into a small common helper so the two flows cannot drift again.
 
-### 2. `appendSpeakerEntry` writes the same line twice (UI flash + DB clobber)
+5. Validate the exact failure case you described
+- Verify that four spoken student sentences become four properly separated transcript entries instead of one continuous paragraph.
+- Verify that pauses preserve sentence boundaries.
+- Verify that duplicate Web Speech finals are still filtered out.
 
-The flow is:
-1. Optimistically append against `transcriptRef.current` → `setTranscript(updated)`
-2. Inside the queue: refetch DB, append against server text → `setTranscript(merged)`
+### Why this is happening now
 
-If a teacher write lands between the optimistic update and the queued fetch, the queued fetch reads a server value that already contains the student's optimistic line broadcast back to itself via realtime — but the local `transcriptRef.current` was overwritten by the realtime echo. The student then re-appends the same sentence, dedupes against the *wrong* last line, and effectively replaces.
+The student flow is not actually mirroring the teacher flow.
 
-### 3. Realtime echo overwrites in-flight local state
+In `src/pages/student/LiveSession.tsx`, the current `appendSpeakerEntry()` helper merges any new student text into the previous student line whenever the last transcript line belongs to the same speaker. It also removes the previous line’s ending punctuation before appending the next chunk. That is exactly why multiple separate student sentences are being flattened into one long run-on sentence.
 
-The student's `live_transcription` UPDATE handler does an unconditional `setTranscript(payload.new.transcription_text)` even while `transcriptSyncRef` has a pending write in the queue. This drops un-flushed local content.
+The teacher flow in `src/pages/teacher/Broadcast.tsx` does not do that. It appends each finalized utterance as a new timestamped line. So the teacher gets natural sentence separation while the student does not.
 
-## Fix
+### Files involved
+- `src/pages/student/LiveSession.tsx`
+- possibly a small shared utility if extracting the common append logic is the cleanest way to prevent this from breaking again
 
-Edit `src/pages/student/LiveSession.tsx` only.
+### Technical details
+- Keep `SpeechRecognition.continuous = true` and `interimResults = true` for the student.
+- Keep the current student unmute/mute gating and silence timeout behavior.
+- Remove same-speaker transcript line merging from the student write path.
+- Preserve duplicate-final protection, but only for deduping recognition repeats, not for joining separate sentences.
+- Keep timestamps and speaker labels in the existing transcript format:
+  - `[Student Name]: sentence. | 10:42 AM`
 
-### A. Strip prior final from incoming SpeechRecognition results
-
-In the `recognition.onresult` block (around line 567-589), before sending to `updateTranscriptWithStudent`:
-
-- Keep `lastFinalTranscriptRef.current` as the cumulative previous final.
-- If `finalTranscript` starts with `lastFinalTranscriptRef.current` (case/space-insensitive), trim that prefix off and only send the **delta**.
-- If, after trimming, the delta is empty, skip.
-- If the new final is a brand-new utterance (doesn't start with the prior), keep as-is.
-- Reset `lastFinalTranscriptRef` to empty whenever the student stops/restarts the mic, so next session starts clean.
-
-### B. Single-pass write through the sync queue
-
-Refactor `updateTranscriptWithStudent`:
-- Remove the *optimistic* `setTranscript` / `transcriptRef` mutation that happens before the queued DB call.
-- Do the entire compute-merge-write strictly inside `transcriptSyncRef.current.then(...)` using the freshly-fetched server text as the source of truth.
-- After the DB update succeeds, set `transcriptRef.current` and `setTranscript` once with the merged result.
-- This eliminates the dual-write race and the UI never shows a value the DB doesn't have.
-
-### C. Realtime echo merge guard
-
-In `setupRealtimeSubscription` (around lines 310-335):
-- Track a `pendingLocalWritesRef` counter that increments at the start of each queued student write and decrements on completion.
-- If `pendingLocalWritesRef.current > 0` when a realtime UPDATE arrives, **skip** `setTranscript` for that payload (our pending write will produce the canonical merged text shortly).
-- Otherwise apply the realtime payload as today.
-
-### D. Minor: reset `lastFinalTranscriptRef` in `stopStudentRecording`
-
-Already partly done; ensure both `pendingTranscriptRef` and `lastFinalTranscriptRef` are cleared so a new mic session doesn't carry stale prefix state.
-
-## Verification steps
-
-1. As a student, raise hand, get unmuted, speak three sentences with ~2-second pauses between each.
-2. Confirm all three sentences appear as separate `[Student Name]:` lines, none repeated, none missing.
-3. Have the teacher speak between the student's second and third sentences. Confirm the teacher line appears between them and no student content is lost.
-4. Refresh the student tab mid-session and confirm the full transcript loads from the server with no duplicates.
-
-## Files touched
-
-- `src/pages/student/LiveSession.tsx` (only file edited)
-
-No database, edge function, or teacher-side changes required.
+### Expected result
+- Student speech will be segmented like teacher speech.
+- Separate student sentences will stay separate after pauses.
+- No more long continuous student run-on entries caused by local merge logic.
