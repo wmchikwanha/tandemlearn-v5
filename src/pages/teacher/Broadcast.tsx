@@ -82,6 +82,7 @@ const Broadcast = () => {
   
   const recognitionRef = useRef<any>(null);
   const transcriptRef = useRef<string>("");
+  const transcriptSyncRef = useRef<Promise<void>>(Promise.resolve());
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSpeechTimeRef = useRef<number>(Date.now());
   const syncPendingRef = useRef<boolean>(false);
@@ -788,18 +789,46 @@ const Broadcast = () => {
     saveTranscriptToCache(updatedText);
     
     if (isOnline) {
-      const { error } = await supabase
-        .from('live_transcription')
-        .update({
-          transcription_text: updatedText,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', sessionId);
+      transcriptSyncRef.current = transcriptSyncRef.current.then(async () => {
+        const { data: session, error: sessionError } = await supabase
+          .from('live_transcription')
+          .select('id, transcription_text')
+          .eq('id', sessionId)
+          .single();
 
-      if (error) {
+        if (sessionError || !session) {
+          throw sessionError || new Error('Missing live transcription session');
+        }
+
+        const serverTranscript = session.transcription_text || '';
+        const mergedTranscript = serverTranscript
+          ? `${serverTranscript}\n${messageWithTimestamp}`
+          : messageWithTimestamp;
+
+        transcriptRef.current = mergedTranscript;
+        setTranscript(mergedTranscript);
+        saveTranscriptToCache(mergedTranscript);
+
+        const { error } = await supabase
+          .from('live_transcription')
+          .update({
+            transcription_text: mergedTranscript,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', session.id);
+
+        if (error) {
+          throw error;
+        }
+      });
+
+      try {
+        await transcriptSyncRef.current;
+      } catch (error) {
         console.error("Error updating transcript:", error);
         syncPendingRef.current = true;
       }
+
     } else {
       syncPendingRef.current = true;
     }
@@ -868,16 +897,43 @@ const Broadcast = () => {
     await updateSessionStatus(true);
     
     if (isOnline) {
-      const { error } = await supabase
-        .from('live_transcription')
-        .update({
-          transcription_text: updatedText,
-          is_active: true,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('session_name', lesson.session_name);
+      transcriptSyncRef.current = transcriptSyncRef.current.then(async () => {
+        const { data: session, error: sessionError } = await supabase
+          .from('live_transcription')
+          .select('id, transcription_text')
+          .eq('session_name', lesson.session_name)
+          .single();
 
-      if (error) {
+        if (sessionError || !session) {
+          throw sessionError || new Error('Missing live transcription session');
+        }
+
+        const serverTranscript = session.transcription_text || '';
+        const mergedTranscript = serverTranscript
+          ? `${serverTranscript}\n${messageWithTimestamp}`
+          : messageWithTimestamp;
+
+        transcriptRef.current = mergedTranscript;
+        setTranscript(mergedTranscript);
+        saveTranscriptToCache(mergedTranscript);
+
+        const { error } = await supabase
+          .from('live_transcription')
+          .update({
+            transcription_text: mergedTranscript,
+            is_active: true,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', session.id);
+
+        if (error) {
+          throw error;
+        }
+      });
+
+      try {
+        await transcriptSyncRef.current;
+      } catch (error) {
         console.error("Error updating transcript:", error);
         syncPendingRef.current = true;
       }
