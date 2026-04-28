@@ -279,6 +279,34 @@ const LiveSession = () => {
     }
   };
 
+  const normalizeSpeakerText = (text: string) =>
+    text
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .replace(/[.!?]+$/, '');
+
+  const getSpeakerTextFromLine = (line: string, speakerLabel: string) => {
+    if (!line.startsWith(speakerLabel)) return null;
+    const [content] = line.split(' | ');
+    return normalizeSpeakerText(content.replace(speakerLabel, ''));
+  };
+
+  const appendSpeakerEntry = (existingTranscript: string, speakerLabel: string, newText: string, newEntry: string) => {
+    if (!existingTranscript) return newEntry;
+
+    const lines = existingTranscript.split('\n').filter(Boolean);
+    const lastLine = lines[lines.length - 1] || '';
+    const normalizedNewText = normalizeSpeakerText(newText);
+    const lastSpeakerText = getSpeakerTextFromLine(lastLine, speakerLabel);
+
+    if (lastSpeakerText === normalizedNewText) {
+      return existingTranscript;
+    }
+
+    return `${existingTranscript}\n${newEntry}`;
+  };
+
   const setupRealtimeSubscription = () => {
     const channel = supabase
       .channel(`live-session-${sessionName}`)
@@ -320,9 +348,11 @@ const LiveSession = () => {
           event: 'UPDATE',
           schema: 'public',
           table: 'session_participants',
-          filter: `session_name=eq.${sessionName}`
         },
         (payload: any) => {
+          const payloadSessionName = payload.new?.session_name ?? payload.old?.session_name;
+          if (payloadSessionName !== sessionName) return;
+
           console.log('Student received participant change:', {
             event: payload.eventType,
             new_unmuted: payload.new?.is_unmuted,
@@ -654,38 +684,8 @@ const LiveSession = () => {
     
     const speakerLabel = `[${studentNameRef.current}]: `;
     const newEntry = `${speakerLabel}${newText} | ${timestamp}`;
-    
-    let updatedText: string;
-    
-    // Check if this is a continuation of the student's last message
-    const lines = transcriptRef.current ? transcriptRef.current.split('\n') : [];
-    const lastLine = lines[lines.length - 1] || '';
-    
-    // If last line is from same student and new text is an extension, REPLACE it
-    if (lastLine.startsWith(speakerLabel)) {
-      // Extract just the text content from last line (without timestamp)
-      const lastContentMatch = lastLine.split(' | ')[0];
-      const lastContent = lastContentMatch ? lastContentMatch.replace(speakerLabel, '').toLowerCase().replace(/[.!?]$/, '') : '';
-      const newContent = newText.toLowerCase().replace(/[.!?]$/, '');
-      
-      // Check if new text starts with or contains the last content (extension detection)
-      if (lastContent && (newContent.startsWith(lastContent) || newContent.includes(lastContent))) {
-        // This is an extension - REPLACE the last line instead of appending
-        console.log('Extension detected - replacing last line instead of appending');
-        lines[lines.length - 1] = newEntry;
-        updatedText = lines.join('\n');
-      } else {
-        // New sentence from same student - append as usual
-        updatedText = transcriptRef.current
-          ? `${transcriptRef.current}\n${newEntry}`
-          : newEntry;
-      }
-    } else {
-      // Last line was from teacher/someone else - append new line
-      updatedText = transcriptRef.current
-        ? `${transcriptRef.current}\n${newEntry}`
-        : newEntry;
-    }
+
+    const updatedText = appendSpeakerEntry(transcriptRef.current, speakerLabel, newText, newEntry);
 
     transcriptRef.current = updatedText;
     setTranscript(updatedText);
@@ -701,21 +701,7 @@ const LiveSession = () => {
       if (!session) return;
 
       const existingTranscript = session.transcription_text || "";
-      const existingLines = existingTranscript ? existingTranscript.split('\n') : [];
-      const lastPersistedLine = existingLines[existingLines.length - 1] || '';
-
-      let mergedTranscript = existingTranscript;
-      if (!existingTranscript) {
-        mergedTranscript = newEntry;
-      } else if (lastPersistedLine.startsWith(speakerLabel)) {
-        const mergedLines = [...existingLines];
-        mergedLines[mergedLines.length - 1] = newEntry;
-        mergedTranscript = mergedLines.join('\n');
-      } else if (existingTranscript.includes(newEntry)) {
-        mergedTranscript = existingTranscript;
-      } else {
-        mergedTranscript = `${existingTranscript}\n${newEntry}`;
-      }
+      const mergedTranscript = appendSpeakerEntry(existingTranscript, speakerLabel, newText, newEntry);
 
       transcriptRef.current = mergedTranscript;
       setTranscript(mergedTranscript);
