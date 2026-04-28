@@ -72,6 +72,7 @@ const LiveSession = () => {
   const recognitionRef = useRef<any>(null);
   const studentNameRef = useRef<string>('Student');
   const transcriptRef = useRef<string>("");
+  const transcriptSyncRef = useRef<Promise<void>>(Promise.resolve());
   const isRecordingRef = useRef(false);
   const isUnmutedRef = useRef(false);
   const shouldRestartRef = useRef(false);
@@ -670,22 +671,48 @@ const LiveSession = () => {
     setTranscript(updatedText);
     saveTranscriptToCache(updatedText);
 
-    // Get session ID and update
-    const { data: session } = await supabase
-      .from('live_transcription')
-      .select('id')
-      .eq('session_name', sessionName)
-      .single();
+    transcriptSyncRef.current = transcriptSyncRef.current.then(async () => {
+      const { data: session } = await supabase
+        .from('live_transcription')
+        .select('id, transcription_text')
+        .eq('session_name', sessionName)
+        .single();
 
-    if (session) {
+      if (!session) return;
+
+      const existingTranscript = session.transcription_text || "";
+      const existingLines = existingTranscript ? existingTranscript.split('\n') : [];
+      const lastPersistedLine = existingLines[existingLines.length - 1] || '';
+
+      let mergedTranscript = existingTranscript;
+      if (!existingTranscript) {
+        mergedTranscript = newEntry;
+      } else if (lastPersistedLine.startsWith(speakerLabel)) {
+        const mergedLines = [...existingLines];
+        mergedLines[mergedLines.length - 1] = newEntry;
+        mergedTranscript = mergedLines.join('\n');
+      } else if (existingTranscript.includes(newEntry)) {
+        mergedTranscript = existingTranscript;
+      } else {
+        mergedTranscript = `${existingTranscript}\n${newEntry}`;
+      }
+
+      transcriptRef.current = mergedTranscript;
+      setTranscript(mergedTranscript);
+      saveTranscriptToCache(mergedTranscript);
+
       await supabase
         .from('live_transcription')
         .update({
-          transcription_text: updatedText,
+          transcription_text: mergedTranscript,
           updated_at: new Date().toISOString(),
         })
         .eq('id', session.id);
-    }
+    }).catch((error) => {
+      console.error('Failed to sync student transcript contribution:', error);
+    });
+
+    await transcriptSyncRef.current;
   };
 
   const saveTranscript = () => {
