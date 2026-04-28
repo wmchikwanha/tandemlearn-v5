@@ -501,6 +501,35 @@ const LiveSession = () => {
     }
   };
 
+  const flushStudentSpeechBuffer = () => {
+    const bufferedTranscript = currentSpeechBufferRef.current.trim();
+
+    if (!bufferedTranscript) return;
+
+    let punctuatedTranscript = bufferedTranscript;
+    if (!/[.!?]$/.test(punctuatedTranscript)) {
+      punctuatedTranscript += '.';
+    }
+
+    lastFinalTranscriptRef.current = punctuatedTranscript;
+    currentSpeechBufferRef.current = "";
+    pendingTranscriptRef.current = "";
+
+    console.log('Flushing buffered student utterance:', punctuatedTranscript);
+    void updateTranscriptWithStudent(punctuatedTranscript);
+  };
+
+  const scheduleStudentSpeechFinalization = () => {
+    if (finalizationTimerRef.current) {
+      clearTimeout(finalizationTimerRef.current);
+    }
+
+    finalizationTimerRef.current = setTimeout(() => {
+      finalizationTimerRef.current = null;
+      flushStudentSpeechBuffer();
+    }, STUDENT_FINALIZATION_DELAY_MS);
+  };
+
   const startStudentRecording = async () => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
@@ -522,6 +551,7 @@ const LiveSession = () => {
     shouldRestartRef.current = true;
     lastFinalTranscriptRef.current = "";
     pendingTranscriptRef.current = "";
+    currentSpeechBufferRef.current = "";
     lastSpeechTimeRef.current = Date.now();
 
     recognition.onstart = () => {
@@ -543,44 +573,36 @@ const LiveSession = () => {
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const transcriptPiece = event.results[i][0].transcript;
         if (event.results[i].isFinal) {
-          finalTranscript += transcriptPiece;
+          finalTranscript = transcriptPiece;
         } else {
           interimTranscript += transcriptPiece;
         }
       }
 
-      // Accumulate interim results for smoother display
       if (interimTranscript) {
         pendingTranscriptRef.current = interimTranscript;
+        scheduleStudentSpeechFinalization();
+      } else if (pendingTranscriptRef.current) {
+        pendingTranscriptRef.current = "";
       }
 
       if (finalTranscript) {
         console.log('Student final transcript:', finalTranscript);
-        // Mirror the teacher's dedupe: skip near-duplicates of the previous final,
-        // otherwise treat each finalized utterance as its own transcript line.
         const trimmed = finalTranscript.trim().toLowerCase();
         const lastTrimmed = lastFinalTranscriptRef.current.trim().toLowerCase();
+        const bufferTrimmed = currentSpeechBufferRef.current.trim().toLowerCase();
 
         if (
           trimmed &&
           (trimmed === lastTrimmed ||
-            lastTrimmed.includes(trimmed) ||
-            (trimmed.includes(lastTrimmed) && lastTrimmed && trimmed.length < lastTrimmed.length + 5))
+            trimmed === bufferTrimmed)
         ) {
-          pendingTranscriptRef.current = "";
           return;
         }
 
-        lastFinalTranscriptRef.current = finalTranscript;
+        currentSpeechBufferRef.current = finalTranscript.trim();
         pendingTranscriptRef.current = "";
-
-        let punctuatedTranscript = finalTranscript.trim();
-        if (punctuatedTranscript && !/[.!?]$/.test(punctuatedTranscript)) {
-          punctuatedTranscript += '.';
-        }
-
-        console.log('Appending student utterance as new transcript line:', punctuatedTranscript);
-        updateTranscriptWithStudent(punctuatedTranscript);
+        scheduleStudentSpeechFinalization();
       }
     };
 
