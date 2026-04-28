@@ -62,12 +62,14 @@ export const SessionParticipantsPanel = ({ sessionName = 'live_class' }: Session
         {
           event: '*',
           schema: 'public',
-          table: 'session_participants',
-          filter: `session_name=eq.${sessionName}`
+          table: 'session_participants'
         },
         (payload: any) => {
+          const payloadSessionName = payload.new?.session_name ?? payload.old?.session_name;
+          if (payloadSessionName !== sessionName) return;
+
           const previousParticipant = participantsRef.current.find(
-            (participant) => participant.id === payload.new?.id
+            (participant) => participant.id === (payload.new?.id ?? payload.old?.id)
           );
           const raisedNow = payload.new?.hand_raised ?? false;
           const raisedBefore = payload.old?.hand_raised ?? previousParticipant?.hand_raised ?? false;
