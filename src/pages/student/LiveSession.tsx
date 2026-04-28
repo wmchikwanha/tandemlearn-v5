@@ -280,58 +280,11 @@ const LiveSession = () => {
     }
   };
 
-  const normalizeSpeakerText = (text: string) =>
-    text
-      .trim()
-      .toLowerCase()
-      .replace(/\s+/g, ' ')
-      .replace(/[.!?]+$/, '');
-
-  const getSpeakerTextFromLine = (line: string, speakerLabel: string) => {
-    if (!line.startsWith(speakerLabel)) return null;
-    const [content] = line.split(' | ');
-    return normalizeSpeakerText(content.replace(speakerLabel, ''));
-  };
-
-  const appendSpeakerEntry = (existingTranscript: string, speakerLabel: string, newText: string, newEntry: string) => {
-    if (!existingTranscript) return newEntry;
-
-    const lines = existingTranscript.split('\n').filter(Boolean);
-    const lastLine = lines[lines.length - 1] || '';
-    const normalizedNewText = normalizeSpeakerText(newText);
-    const lastSpeakerText = getSpeakerTextFromLine(lastLine, speakerLabel);
-
-    if (lastSpeakerText === normalizedNewText) {
-      return existingTranscript;
-    }
-
-    // If the last line is from the SAME speaker, merge the new fragment into it
-    // so short Web Speech API chunks flow as a single sentence rather than
-    // being scattered across many one/two-word lines.
-    if (lastSpeakerText !== null) {
-      // Avoid merging if the new fragment is already contained in the last line
-      if (lastSpeakerText.endsWith(normalizedNewText) || lastSpeakerText.includes(` ${normalizedNewText}`)) {
-        return existingTranscript;
-      }
-
-      // Extract existing content + timestamp from the last line
-      const pipeIdx = lastLine.lastIndexOf(' | ');
-      const existingContent = pipeIdx >= 0 ? lastLine.slice(0, pipeIdx) : lastLine;
-      // Pull the new timestamp + raw text out of newEntry (format: "[Speaker]: text | ts")
-      const newPipeIdx = newEntry.lastIndexOf(' | ');
-      const newTimestamp = newPipeIdx >= 0 ? newEntry.slice(newPipeIdx) : '';
-
-      // Strip trailing terminal punctuation from existing content so we can flow sentences
-      const cleanedExisting = existingContent.replace(/[\s.]+$/, '');
-      // Trim leading speaker label from newText is unnecessary — newText is the raw delta
-      const merged = `${cleanedExisting} ${newText.trim()}${newTimestamp}`;
-
-      const priorLines = lines.slice(0, -1).join('\n');
-      return priorLines ? `${priorLines}\n${merged}` : merged;
-    }
-
-    return `${existingTranscript}\n${newEntry}`;
-  };
+  // NOTE: We intentionally mirror the teacher's transcript flow here —
+  // each finalized utterance becomes its own timestamped line. We do NOT
+  // merge consecutive same-speaker lines, because that caused multiple
+  // student sentences (with pauses between them) to be flattened into a
+  // single run-on entry.
 
   const setupRealtimeSubscription = () => {
     const channel = supabase
@@ -597,43 +550,30 @@ const LiveSession = () => {
 
       if (finalTranscript) {
         console.log('Student final transcript:', finalTranscript);
-        // Web Speech API (especially on mobile/Chrome) often re-emits prior finals
-        // concatenated with the new utterance after a brief pause. Strip the prior
-        // final prefix so we only append the new delta to the transcript.
-        const prior = lastFinalTranscriptRef.current.trim();
-        const incoming = finalTranscript.trim();
-        let delta = incoming;
+        // Mirror the teacher's dedupe: skip near-duplicates of the previous final,
+        // otherwise treat each finalized utterance as its own transcript line.
+        const trimmed = finalTranscript.trim().toLowerCase();
+        const lastTrimmed = lastFinalTranscriptRef.current.trim().toLowerCase();
 
-        if (prior) {
-          const priorNorm = prior.toLowerCase().replace(/\s+/g, ' ');
-          const incomingNorm = incoming.toLowerCase().replace(/\s+/g, ' ');
-          if (incomingNorm === priorNorm) {
-            console.log('Exact duplicate of prior final, skipping');
-            pendingTranscriptRef.current = "";
-            return;
-          }
-          if (incomingNorm.startsWith(priorNorm)) {
-            // Strip the prior prefix (using normalized length on the original to keep casing/punctuation)
-            delta = incoming.slice(prior.length).replace(/^[\s.,!?;:]+/, '').trim();
-          }
-        }
-
-        if (!delta) {
-          console.log('Empty delta after stripping prior final, skipping');
+        if (
+          trimmed &&
+          (trimmed === lastTrimmed ||
+            lastTrimmed.includes(trimmed) ||
+            (trimmed.includes(lastTrimmed) && lastTrimmed && trimmed.length < lastTrimmed.length + 5))
+        ) {
           pendingTranscriptRef.current = "";
           return;
         }
 
-        // Track the cumulative final from the engine so the next emission can be diffed
-        lastFinalTranscriptRef.current = incoming;
+        lastFinalTranscriptRef.current = finalTranscript;
         pendingTranscriptRef.current = "";
 
-        let punctuatedTranscript = delta;
+        let punctuatedTranscript = finalTranscript.trim();
         if (punctuatedTranscript && !/[.!?]$/.test(punctuatedTranscript)) {
           punctuatedTranscript += '.';
         }
 
-        console.log('Updating transcript with student speech delta:', punctuatedTranscript);
+        console.log('Appending student utterance as new transcript line:', punctuatedTranscript);
         updateTranscriptWithStudent(punctuatedTranscript);
       }
     };
@@ -750,7 +690,12 @@ const LiveSession = () => {
         if (!session) return;
 
         const existingTranscript = session.transcription_text || "";
-        const mergedTranscript = appendSpeakerEntry(existingTranscript, speakerLabel, newText, newEntry);
+        // Mirror the teacher flow: every finalized utterance is its own
+        // timestamped line. Do NOT merge consecutive same-speaker lines —
+        // that previously flattened separate sentences into one run-on entry.
+        const mergedTranscript = existingTranscript
+          ? `${existingTranscript}\n${newEntry}`
+          : newEntry;
 
         // Single source of truth: only update local state after the merge against
         // fresh server data. Avoids the dual-write race that drops sentences.
