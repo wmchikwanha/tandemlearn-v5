@@ -362,6 +362,8 @@ const LiveSession = () => {
             if (!newUnmuted && isRecordingRef.current) {
               console.log('Student muted - stopping recording');
               stopStudentRecording();
+              setHandRaised(false);
+              participantStateRef.current = { isUnmuted: false, handRaised: false };
               toast({
                 title: "You've been muted",
                 description: "Floor returned to teacher",
