@@ -82,13 +82,15 @@ const LiveSession = () => {
   const shouldRestartRef = useRef(false);
   const lastFinalTranscriptRef = useRef<string>("");
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const finalizationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSpeechTimeRef = useRef<number>(Date.now());
   const pendingTranscriptRef = useRef<string>("");
-  const currentSpeechBufferRef = useRef<string>(""); // Accumulates speech for current speaking session
+  const currentSpeechBufferRef = useRef<string>("");
   const pendingLocalWritesRef = useRef<number>(0);
   const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
   
   const SILENCE_TIMEOUT_MS = 15000; // 15 seconds like teacher
+  const STUDENT_FINALIZATION_DELAY_MS = 1200;
 
   useEffect(() => {
     if (sessionName) {
@@ -97,6 +99,10 @@ const LiveSession = () => {
     
     // Record departure on unmount
     return () => {
+      if (finalizationTimerRef.current) {
+        clearTimeout(finalizationTimerRef.current);
+      }
+
       if (lesson?.id) {
         supabase.auth.getUser().then(({ data: { user } }) => {
           if (user) {
@@ -495,6 +501,35 @@ const LiveSession = () => {
     }
   };
 
+  const flushStudentSpeechBuffer = () => {
+    const bufferedTranscript = currentSpeechBufferRef.current.trim();
+
+    if (!bufferedTranscript) return;
+
+    let punctuatedTranscript = bufferedTranscript;
+    if (!/[.!?]$/.test(punctuatedTranscript)) {
+      punctuatedTranscript += '.';
+    }
+
+    lastFinalTranscriptRef.current = punctuatedTranscript;
+    currentSpeechBufferRef.current = "";
+    pendingTranscriptRef.current = "";
+
+    console.log('Flushing buffered student utterance:', punctuatedTranscript);
+    void updateTranscriptWithStudent(punctuatedTranscript);
+  };
+
+  const scheduleStudentSpeechFinalization = () => {
+    if (finalizationTimerRef.current) {
+      clearTimeout(finalizationTimerRef.current);
+    }
+
+    finalizationTimerRef.current = setTimeout(() => {
+      finalizationTimerRef.current = null;
+      flushStudentSpeechBuffer();
+    }, STUDENT_FINALIZATION_DELAY_MS);
+  };
+
   const startStudentRecording = async () => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
@@ -516,6 +551,7 @@ const LiveSession = () => {
     shouldRestartRef.current = true;
     lastFinalTranscriptRef.current = "";
     pendingTranscriptRef.current = "";
+    currentSpeechBufferRef.current = "";
     lastSpeechTimeRef.current = Date.now();
 
     recognition.onstart = () => {
@@ -537,44 +573,36 @@ const LiveSession = () => {
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const transcriptPiece = event.results[i][0].transcript;
         if (event.results[i].isFinal) {
-          finalTranscript += transcriptPiece;
+          finalTranscript = transcriptPiece;
         } else {
           interimTranscript += transcriptPiece;
         }
       }
 
-      // Accumulate interim results for smoother display
       if (interimTranscript) {
         pendingTranscriptRef.current = interimTranscript;
+        scheduleStudentSpeechFinalization();
+      } else if (pendingTranscriptRef.current) {
+        pendingTranscriptRef.current = "";
       }
 
       if (finalTranscript) {
         console.log('Student final transcript:', finalTranscript);
-        // Mirror the teacher's dedupe: skip near-duplicates of the previous final,
-        // otherwise treat each finalized utterance as its own transcript line.
         const trimmed = finalTranscript.trim().toLowerCase();
         const lastTrimmed = lastFinalTranscriptRef.current.trim().toLowerCase();
+        const bufferTrimmed = currentSpeechBufferRef.current.trim().toLowerCase();
 
         if (
           trimmed &&
           (trimmed === lastTrimmed ||
-            lastTrimmed.includes(trimmed) ||
-            (trimmed.includes(lastTrimmed) && lastTrimmed && trimmed.length < lastTrimmed.length + 5))
+            trimmed === bufferTrimmed)
         ) {
-          pendingTranscriptRef.current = "";
           return;
         }
 
-        lastFinalTranscriptRef.current = finalTranscript;
+        currentSpeechBufferRef.current = finalTranscript.trim();
         pendingTranscriptRef.current = "";
-
-        let punctuatedTranscript = finalTranscript.trim();
-        if (punctuatedTranscript && !/[.!?]$/.test(punctuatedTranscript)) {
-          punctuatedTranscript += '.';
-        }
-
-        console.log('Appending student utterance as new transcript line:', punctuatedTranscript);
-        updateTranscriptWithStudent(punctuatedTranscript);
+        scheduleStudentSpeechFinalization();
       }
     };
 
@@ -651,8 +679,16 @@ const LiveSession = () => {
     setIsRecording(false);
     isRecordingRef.current = false;
     clearSilenceTimer();
+
+    if (finalizationTimerRef.current) {
+      clearTimeout(finalizationTimerRef.current);
+      finalizationTimerRef.current = null;
+    }
+
+    flushStudentSpeechBuffer();
     pendingTranscriptRef.current = "";
     lastFinalTranscriptRef.current = "";
+    currentSpeechBufferRef.current = "";
     
     if (recognitionRef.current) {
       try {
