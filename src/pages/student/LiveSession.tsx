@@ -550,43 +550,30 @@ const LiveSession = () => {
 
       if (finalTranscript) {
         console.log('Student final transcript:', finalTranscript);
-        // Web Speech API (especially on mobile/Chrome) often re-emits prior finals
-        // concatenated with the new utterance after a brief pause. Strip the prior
-        // final prefix so we only append the new delta to the transcript.
-        const prior = lastFinalTranscriptRef.current.trim();
-        const incoming = finalTranscript.trim();
-        let delta = incoming;
+        // Mirror the teacher's dedupe: skip near-duplicates of the previous final,
+        // otherwise treat each finalized utterance as its own transcript line.
+        const trimmed = finalTranscript.trim().toLowerCase();
+        const lastTrimmed = lastFinalTranscriptRef.current.trim().toLowerCase();
 
-        if (prior) {
-          const priorNorm = prior.toLowerCase().replace(/\s+/g, ' ');
-          const incomingNorm = incoming.toLowerCase().replace(/\s+/g, ' ');
-          if (incomingNorm === priorNorm) {
-            console.log('Exact duplicate of prior final, skipping');
-            pendingTranscriptRef.current = "";
-            return;
-          }
-          if (incomingNorm.startsWith(priorNorm)) {
-            // Strip the prior prefix (using normalized length on the original to keep casing/punctuation)
-            delta = incoming.slice(prior.length).replace(/^[\s.,!?;:]+/, '').trim();
-          }
-        }
-
-        if (!delta) {
-          console.log('Empty delta after stripping prior final, skipping');
+        if (
+          trimmed &&
+          (trimmed === lastTrimmed ||
+            lastTrimmed.includes(trimmed) ||
+            (trimmed.includes(lastTrimmed) && lastTrimmed && trimmed.length < lastTrimmed.length + 5))
+        ) {
           pendingTranscriptRef.current = "";
           return;
         }
 
-        // Track the cumulative final from the engine so the next emission can be diffed
-        lastFinalTranscriptRef.current = incoming;
+        lastFinalTranscriptRef.current = finalTranscript;
         pendingTranscriptRef.current = "";
 
-        let punctuatedTranscript = delta;
+        let punctuatedTranscript = finalTranscript.trim();
         if (punctuatedTranscript && !/[.!?]$/.test(punctuatedTranscript)) {
           punctuatedTranscript += '.';
         }
 
-        console.log('Updating transcript with student speech delta:', punctuatedTranscript);
+        console.log('Appending student utterance as new transcript line:', punctuatedTranscript);
         updateTranscriptWithStudent(punctuatedTranscript);
       }
     };
@@ -703,7 +690,12 @@ const LiveSession = () => {
         if (!session) return;
 
         const existingTranscript = session.transcription_text || "";
-        const mergedTranscript = appendSpeakerEntry(existingTranscript, speakerLabel, newText, newEntry);
+        // Mirror the teacher flow: every finalized utterance is its own
+        // timestamped line. Do NOT merge consecutive same-speaker lines —
+        // that previously flattened separate sentences into one run-on entry.
+        const mergedTranscript = existingTranscript
+          ? `${existingTranscript}\n${newEntry}`
+          : newEntry;
 
         // Single source of truth: only update local state after the merge against
         // fresh server data. Avoids the dual-write race that drops sentences.
