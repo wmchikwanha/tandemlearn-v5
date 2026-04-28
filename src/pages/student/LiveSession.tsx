@@ -82,13 +82,15 @@ const LiveSession = () => {
   const shouldRestartRef = useRef(false);
   const lastFinalTranscriptRef = useRef<string>("");
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const finalizationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSpeechTimeRef = useRef<number>(Date.now());
   const pendingTranscriptRef = useRef<string>("");
-  const currentSpeechBufferRef = useRef<string>(""); // Accumulates speech for current speaking session
+  const currentSpeechBufferRef = useRef<string>("");
   const pendingLocalWritesRef = useRef<number>(0);
   const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
   
   const SILENCE_TIMEOUT_MS = 15000; // 15 seconds like teacher
+  const STUDENT_FINALIZATION_DELAY_MS = 1200;
 
   useEffect(() => {
     if (sessionName) {
@@ -97,6 +99,10 @@ const LiveSession = () => {
     
     // Record departure on unmount
     return () => {
+      if (finalizationTimerRef.current) {
+        clearTimeout(finalizationTimerRef.current);
+      }
+
       if (lesson?.id) {
         supabase.auth.getUser().then(({ data: { user } }) => {
           if (user) {
