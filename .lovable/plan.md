@@ -1,78 +1,73 @@
+## Problem
 
+The student's previous sentence keeps disappearing whenever they pause and start a new sentence. This happens despite the existing `appendSpeakerEntry` and `transcriptSyncRef` work.
 
-# Plan: ASL Avatar (3D Signing Avatar) — Bridge Solution
+## Root cause
 
-You spoke to **SignVrse** (Kenyan SL in development, Zimbabwean SL not yet funded). To avoid leaving deaf students with only static keyword SVGs while ZSL waits for a funder, we'll bolt on an **ASL 3D avatar** as a "bridge" provider. The system is already provider-agnostic (`SIGN_PROVIDER` in `signLanguageConfig.ts`), so this slots in cleanly and can be replaced with SignVrse the moment Zimbabwean SL ships — no rewrite needed.
+There are three compounding bugs in `src/pages/student/LiveSession.tsx`:
 
-## Realistic ASL Avatar Options (Free / Low-Cost)
+### 1. Web Speech API re-emits prior finals concatenated with new speech (primary bug)
 
-| Option | What it is | Cost | Quality | Offline |
-|---|---|---|---|---|
-| **A. JWLib / 3D glTF avatar + manual ASL clips** | Open glTF avatar animated by pre-recorded ASL motion clips per word | Free | Good | Yes |
-| **B. SiMAX / Signing Avatar APIs** | Commercial 3D ASL avatars | $$$ | Excellent | No |
-| **C. ASL fingerspelling avatar (rule-based)** | A 3D hand model that fingerspells any English word letter-by-letter using the 26 ASL handshapes | Free, self-hosted | Functional, universal | Yes |
-| **D. Pre-recorded ASL video clips (MIT ASL-LEX / public domain)** | Map English keywords → short MP4/WebM clips of a real ASL signer | Free clips exist for ~3,000 words | Most natural | Yes (cached) |
+Mobile/Chrome's continuous SpeechRecognition often re-emits the previous final result *prepended* to the new one when speech resumes after a brief pause. Example:
+- Pause 1 finalises: `"Hello world"` → written as line A
+- Pause 2 finalises: `"Hello world. How are you"` → not an exact duplicate, so it's written as line B
 
-**Recommendation**: Ship **C + D combined** as the new `'asl-bridge'` provider:
-- **D (video clips)** for any word in our dictionary (vocabulary, common phrases, classroom verbs)
-- **C (fingerspelling)** as automatic fallback for any word NOT in the dictionary (proper nouns, new vocab, anything the teacher says off-script)
+The user *perceives* this as "my first sentence got overwritten" because the new line repeats the old text plus the new sentence — but really the same words show up again in the latest line. We must strip the prior-final prefix before appending.
 
-This guarantees **every spoken word produces a visible sign or fingerspelled handshape** — exactly what enables a non-signing teacher to be understood by a deaf student. No API keys, no monthly costs, fully offline-capable, works on mobile.
+### 2. `appendSpeakerEntry` writes the same line twice (UI flash + DB clobber)
 
-## Architecture (slots into existing provider-agnostic system)
+The flow is:
+1. Optimistically append against `transcriptRef.current` → `setTranscript(updated)`
+2. Inside the queue: refetch DB, append against server text → `setTranscript(merged)`
 
-Add a new provider value `'asl-bridge'` to `SignProvider` in `signLanguageConfig.ts`. When selected:
+If a teacher write lands between the optimistic update and the queued fetch, the queued fetch reads a server value that already contains the student's optimistic line broadcast back to itself via realtime — but the local `transcriptRef.current` was overwritten by the realtime echo. The student then re-appends the same sentence, dedupes against the *wrong* last line, and effectively replaces.
 
-```text
-Spoken word → transcript → detector
-        ↓
-   Word in ASL clip dictionary?
-   ├── Yes → play /asl/clips/{word}.webm (real signer, ~150KB each)
-   └── No  → fingerspell letter-by-letter via /asl/letters/{a..z}.webm (26 clips, ~50KB each)
-        ↓
-   Render in SignLanguagePanel, queued so phrases play in order
-```
+### 3. Realtime echo overwrites in-flight local state
 
-## Technical Changes
+The student's `live_transcription` UPDATE handler does an unconditional `setTranscript(payload.new.transcription_text)` even while `transcriptSyncRef` has a pending write in the queue. This drops un-flushed local content.
 
-**New files**
-- `public/asl/manifest.json` — dictionary mapping English words → clip filenames + metadata (duration, signer credit). Seed with ~150 classroom-essential words (subjects, numbers, verbs, common phrases). Sourced from public-domain ASL libraries (Bill Vicars / Lifeprint CC-BY, Handspeak free tier, ASL-LEX).
-- `public/asl/clips/{word}.webm` — placeholder set (we'll commit ~30 high-priority words; rest lazy-fetched from a CDN URL configurable via env)
-- `public/asl/letters/{a..z}.webm` — 26 fingerspelling clips (~1.3MB total, cached by service worker)
-- `src/utils/aslPlayer.ts` — queue manager: takes a stream of words, looks up dictionary, falls back to fingerspelling, plays clips back-to-back smoothly with crossfade
-- `src/components/SignLanguageAslAvatar.tsx` — `<video>` renderer with caption overlay showing the current word being signed and a `[fingerspelled]` badge when in fallback mode
+## Fix
 
-**Edited**
-- `src/utils/signLanguageConfig.ts` — add `'asl-bridge'` provider, expand keyword list to a richer ASL dictionary, expose `ASL_CLIP_BASE_URL` env override for CDN
-- `src/components/SignLanguageAvatar.tsx` — when provider is `'asl-bridge'`, delegate to `SignLanguageAslAvatar`
-- `src/utils/signLanguageDetector.ts` — add `tokenizeForAsl(transcript)` that returns the ordered word stream (not just one keyword) so the player can sign every spoken word, not just one match per cooldown
-- `src/components/SignLanguagePanel.tsx` — header badge shows "ASL Bridge" with a tooltip explaining "American Sign Language avatar — placeholder while Zimbabwean SL is being built with SignVrse"
-- `src/components/SouthAfricanSettings.tsx` (or wherever sign provider is selectable) — add a provider picker so teachers/students can toggle: Local Signs / ASL Bridge / SignVrse (greyed out, "Coming soon")
-- `docs/SIGN_LANGUAGE_ROADMAP.md` — add a "Phase 1.5: ASL Bridge" section documenting the rationale, the SignVrse partnership status, and the upgrade path
-- `public/sw-push.js` — pre-cache the 26 fingerspelling clips so fallback always works offline
+Edit `src/pages/student/LiveSession.tsx` only.
 
-## Service Worker / Bandwidth
+### A. Strip prior final from incoming SpeechRecognition results
 
-- 26 letter clips (~1.3MB total) pre-cached on install → fingerspelling always works offline even with zero clip dictionary
-- Word clips lazy-loaded and cached on first use (Cache API), so each student naturally builds an offline library of the words their teacher uses most
-- Data-Saver mode (already exists) will skip auto-prefetch and fingerspell-only
+In the `recognition.onresult` block (around line 567-589), before sending to `updateTranscriptWithStudent`:
 
-## SignVrse Migration Path
+- Keep `lastFinalTranscriptRef.current` as the cumulative previous final.
+- If `finalTranscript` starts with `lastFinalTranscriptRef.current` (case/space-insensitive), trim that prefix off and only send the **delta**.
+- If, after trimming, the delta is empty, skip.
+- If the new final is a brand-new utterance (doesn't start with the prior), keep as-is.
+- Reset `lastFinalTranscriptRef` to empty whenever the student stops/restarts the mic, so next session starts clean.
 
-When SignVrse ships Zimbabwean SL:
-1. Flip `SIGN_PROVIDER` to `'signvrse'`
-2. Add the SignVrse SDK to `SignLanguageAvatar.tsx` (the `provider !== 'local'` branch already exists as a placeholder)
-3. Keep `'asl-bridge'` as a user-selectable fallback for offline / low-bandwidth
-4. **Zero database or RLS changes needed** — pure frontend swap
+### B. Single-pass write through the sync queue
 
-## Out of Scope (this iteration)
+Refactor `updateTranscriptWithStudent`:
+- Remove the *optimistic* `setTranscript` / `transcriptRef` mutation that happens before the queued DB call.
+- Do the entire compute-merge-write strictly inside `transcriptSyncRef.current.then(...)` using the freshly-fetched server text as the source of truth.
+- After the DB update succeeds, set `transcriptRef.current` and `setTranscript` once with the merged result.
+- This eliminates the dual-write race and the UI never shows a value the DB doesn't have.
 
-- Recording original Zimbabwean SL clips (waiting on funder per your conversation)
-- Full NLP-based ASL grammar reordering (English word order ≠ ASL grammar; we sign in spoken order with the fingerspelled fallback — clearly labelled as "transliteration" in the info dialog so users understand it's not native ASL syntax)
-- Facial expression / emotion modelling
-- Real-time SignVrse SDK integration (requires their API access which isn't released)
+### C. Realtime echo merge guard
 
-## Honest Caveats (will surface in the info dialog)
+In `setupRealtimeSubscription` (around lines 310-335):
+- Track a `pendingLocalWritesRef` counter that increments at the start of each queued student write and decrements on completion.
+- If `pendingLocalWritesRef.current > 0` when a realtime UPDATE arrives, **skip** `setTranscript` for that payload (our pending write will produce the canonical merged text shortly).
+- Otherwise apply the realtime payload as today.
 
-The info dialog will state plainly: *"This is ASL transliteration — signs play in English word order, not native ASL grammar. It's a bridge to enable communication while Zimbabwean Sign Language support is being developed with SignVrse. Real ASL/ZSL speakers should still be the primary teachers where possible."* This protects the integrity of the platform and respects the deaf community.
+### D. Minor: reset `lastFinalTranscriptRef` in `stopStudentRecording`
 
+Already partly done; ensure both `pendingTranscriptRef` and `lastFinalTranscriptRef` are cleared so a new mic session doesn't carry stale prefix state.
+
+## Verification steps
+
+1. As a student, raise hand, get unmuted, speak three sentences with ~2-second pauses between each.
+2. Confirm all three sentences appear as separate `[Student Name]:` lines, none repeated, none missing.
+3. Have the teacher speak between the student's second and third sentences. Confirm the teacher line appears between them and no student content is lost.
+4. Refresh the student tab mid-session and confirm the full transcript loads from the server with no duplicates.
+
+## Files touched
+
+- `src/pages/student/LiveSession.tsx` (only file edited)
+
+No database, edge function, or teacher-side changes required.
