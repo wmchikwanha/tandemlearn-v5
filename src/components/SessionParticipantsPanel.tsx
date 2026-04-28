@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -25,11 +25,13 @@ interface SessionParticipantsPanelProps {
 export const SessionParticipantsPanel = ({ sessionName = 'live_class' }: SessionParticipantsPanelProps) => {
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [raisedHandCount, setRaisedHandCount] = useState(0);
+  const participantsRef = useRef<Participant[]>([]);
   const { toast } = useToast();
 
   useEffect(() => {
     loadParticipants();
-    setupRealtimeSubscription();
+    const cleanup = setupRealtimeSubscription();
+    return cleanup;
   }, [sessionName]);
 
   const loadParticipants = async () => {
@@ -47,6 +49,7 @@ export const SessionParticipantsPanel = ({ sessionName = 'live_class' }: Session
     }
 
     const participantData = data || [];
+    participantsRef.current = participantData;
     setParticipants(participantData);
     setRaisedHandCount(participantData.filter(p => p.hand_raised).length);
   };
@@ -63,14 +66,21 @@ export const SessionParticipantsPanel = ({ sessionName = 'live_class' }: Session
           filter: `session_name=eq.${sessionName}`
         },
         (payload: any) => {
+          const previousParticipant = participantsRef.current.find(
+            (participant) => participant.id === payload.new?.id
+          );
+          const raisedNow = payload.new?.hand_raised ?? false;
+          const raisedBefore = payload.old?.hand_raised ?? previousParticipant?.hand_raised ?? false;
+
           // Show toast notification when hand is raised
-          if (payload.eventType === 'UPDATE' && payload.new.hand_raised && !payload.old.hand_raised) {
+          if ((payload.eventType === 'UPDATE' || payload.eventType === 'INSERT') && raisedNow && !raisedBefore) {
             toast({
               title: "Hand Raised! ✋",
-              description: `${payload.new.display_name} wants to speak`,
+              description: `${payload.new?.display_name || 'A student'} wants to speak`,
             });
           }
-          loadParticipants();
+
+          void loadParticipants();
         }
       )
       .subscribe();

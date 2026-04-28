@@ -72,6 +72,11 @@ const LiveSession = () => {
   const recognitionRef = useRef<any>(null);
   const studentNameRef = useRef<string>('Student');
   const transcriptRef = useRef<string>("");
+  const transcriptSyncRef = useRef<Promise<void>>(Promise.resolve());
+  const participantStateRef = useRef<{ isUnmuted: boolean; handRaised: boolean }>({
+    isUnmuted: false,
+    handRaised: false,
+  });
   const isRecordingRef = useRef(false);
   const isUnmutedRef = useRef(false);
   const shouldRestartRef = useRef(false);
@@ -204,6 +209,10 @@ const LiveSession = () => {
       setIsUnmuted(existing.is_unmuted || false);
       isUnmutedRef.current = existing.is_unmuted || false;
       setHandRaised(existing.hand_raised || false);
+      participantStateRef.current = {
+        isUnmuted: existing.is_unmuted || false,
+        handRaised: existing.hand_raised || false,
+      };
       
       // If already unmuted, start recording
       if (existing.is_unmuted) {
@@ -223,6 +232,7 @@ const LiveSession = () => {
         .select()
         .single();
       participantData = data;
+      participantStateRef.current = { isUnmuted: false, handRaised: false };
     }
 
     if (participantData) {
@@ -339,15 +349,21 @@ const LiveSession = () => {
             });
             
             // Update refs FIRST before any actions
-            const previousUnmuted = isUnmutedRef.current;
+            const previousUnmuted = payload.old?.is_unmuted ?? participantStateRef.current.isUnmuted;
             isUnmutedRef.current = newUnmuted;
             setIsUnmuted(newUnmuted);
             setHandRaised(payload.new.hand_raised || false);
+            participantStateRef.current = {
+              isUnmuted: newUnmuted,
+              handRaised: payload.new.hand_raised || false,
+            };
             
             // Stop recording if muted
             if (!newUnmuted && isRecordingRef.current) {
               console.log('Student muted - stopping recording');
               stopStudentRecording();
+              setHandRaised(false);
+              participantStateRef.current = { isUnmuted: false, handRaised: false };
               toast({
                 title: "You've been muted",
                 description: "Floor returned to teacher",
@@ -382,6 +398,10 @@ const LiveSession = () => {
 
     const newHandRaised = !handRaised;
     setHandRaised(newHandRaised);
+    participantStateRef.current = {
+      ...participantStateRef.current,
+      handRaised: newHandRaised,
+    };
 
     // Stop recording when lowering hand
     if (!newHandRaised && isRecording) {
@@ -443,6 +463,7 @@ const LiveSession = () => {
           setIsUnmuted(false);
           isUnmutedRef.current = false;
           setHandRaised(false);
+          participantStateRef.current = { isUnmuted: false, handRaised: false };
         }
       }
       
@@ -670,22 +691,48 @@ const LiveSession = () => {
     setTranscript(updatedText);
     saveTranscriptToCache(updatedText);
 
-    // Get session ID and update
-    const { data: session } = await supabase
-      .from('live_transcription')
-      .select('id')
-      .eq('session_name', sessionName)
-      .single();
+    transcriptSyncRef.current = transcriptSyncRef.current.then(async () => {
+      const { data: session } = await supabase
+        .from('live_transcription')
+        .select('id, transcription_text')
+        .eq('session_name', sessionName)
+        .single();
 
-    if (session) {
+      if (!session) return;
+
+      const existingTranscript = session.transcription_text || "";
+      const existingLines = existingTranscript ? existingTranscript.split('\n') : [];
+      const lastPersistedLine = existingLines[existingLines.length - 1] || '';
+
+      let mergedTranscript = existingTranscript;
+      if (!existingTranscript) {
+        mergedTranscript = newEntry;
+      } else if (lastPersistedLine.startsWith(speakerLabel)) {
+        const mergedLines = [...existingLines];
+        mergedLines[mergedLines.length - 1] = newEntry;
+        mergedTranscript = mergedLines.join('\n');
+      } else if (existingTranscript.includes(newEntry)) {
+        mergedTranscript = existingTranscript;
+      } else {
+        mergedTranscript = `${existingTranscript}\n${newEntry}`;
+      }
+
+      transcriptRef.current = mergedTranscript;
+      setTranscript(mergedTranscript);
+      saveTranscriptToCache(mergedTranscript);
+
       await supabase
         .from('live_transcription')
         .update({
-          transcription_text: updatedText,
+          transcription_text: mergedTranscript,
           updated_at: new Date().toISOString(),
         })
         .eq('id', session.id);
-    }
+    }).catch((error) => {
+      console.error('Failed to sync student transcript contribution:', error);
+    });
+
+    await transcriptSyncRef.current;
   };
 
   const saveTranscript = () => {
