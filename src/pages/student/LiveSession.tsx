@@ -679,8 +679,16 @@ const LiveSession = () => {
     setIsRecording(false);
     isRecordingRef.current = false;
     clearSilenceTimer();
+
+    if (finalizationTimerRef.current) {
+      clearTimeout(finalizationTimerRef.current);
+      finalizationTimerRef.current = null;
+    }
+
+    flushStudentSpeechBuffer();
     pendingTranscriptRef.current = "";
     lastFinalTranscriptRef.current = "";
+    currentSpeechBufferRef.current = "";
     
     if (recognitionRef.current) {
       try {
