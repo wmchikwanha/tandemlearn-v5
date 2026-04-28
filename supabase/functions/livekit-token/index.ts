@@ -248,13 +248,20 @@ serve(async (req) => {
     const canPublish = role === 'publisher';
     const canSubscribe = true;
 
-    console.log(`Creating token for ${user.id} in room ${roomName}, role: ${role}`);
+    // Use a distinct identity per role so a single user can hold both a
+    // publisher and subscriber connection in the same room without LiveKit
+    // kicking the previous one (duplicate identity).
+    const participantIdentity = role === 'subscriber'
+      ? `${user.id}__viewer`
+      : user.id;
+
+    console.log(`Creating token for ${participantIdentity} (user ${user.id}) in room ${roomName}, role: ${role}`);
 
     const accessToken = await createLiveKitToken(
       LIVEKIT_API_KEY,
       LIVEKIT_API_SECRET,
       roomName,
-      user.id,
+      participantIdentity,
       displayName,
       canPublish,
       canSubscribe
