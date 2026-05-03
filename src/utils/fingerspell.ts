@@ -14,7 +14,9 @@ export const isSignableLetter = (char: string): boolean =>
 export const signImageForLetter = (char: string): string => {
   const c = char.toLowerCase();
   if (!isSignableLetter(c)) return `${LETTER_BASE}/placeholder.svg`;
-  return `${LETTER_BASE}/${c}.${LETTER_EXT}`;
+  // Files were uploaded with uppercase names (A.png…Z.png) and the CDN is
+  // case-sensitive, so we request the uppercase variant.
+  return `${LETTER_BASE}/${c.toUpperCase()}.${LETTER_EXT}`;
 };
 
 export const splitWordIntoSignableLetters = (word: string): string[] =>
