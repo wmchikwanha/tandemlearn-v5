@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, TrendingUp, BookOpen, Hand, Mic, Calendar, MessageSquare, Sparkles } from "lucide-react";
+import { ArrowLeft, TrendingUp, BookOpen, Hand, Mic, Calendar, MessageSquare, Sparkles, Fingerprint } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import Footer from "@/components/Footer";
 import { ProgressTrendChart } from "@/components/lessons/ProgressCharts";
@@ -305,6 +305,24 @@ export default function Dashboard() {
 
         {/* Achievements */}
         <AchievementsList earned={achievements} streak={streak} />
+
+        {/* Learn fingerspelling */}
+        <Card
+          className="cursor-pointer hover:shadow-md transition-shadow border-primary/30"
+          onClick={() => navigate("/student/fingerspell")}
+        >
+          <CardHeader className="flex flex-row items-center gap-4">
+            <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
+              <Fingerprint className="h-6 w-6 text-primary" />
+            </div>
+            <div className="flex-1">
+              <CardTitle className="text-base">Learn to Fingerspell</CardTitle>
+              <CardDescription>
+                Type any letter or word to see the sign-language image.
+              </CardDescription>
+            </div>
+          </CardHeader>
+        </Card>
 
         {/* Student Feedback Form - always visible so students can reflect on any lesson */}
         <StudentFeedbackForm lessons={assignedLessons.map(l => ({ id: l.id, title: l.title }))} />

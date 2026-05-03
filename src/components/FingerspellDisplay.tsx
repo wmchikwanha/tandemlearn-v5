@@ -13,6 +13,10 @@ interface FingerspellDisplayProps {
   onChange?: (value: string) => void;
   placeholder?: string;
   label?: string;
+  /** Index (within the signable-letter sequence) to highlight. */
+  highlightIndex?: number;
+  /** Hide the input and only render the sign grid. */
+  readOnly?: boolean;
 }
 
 /**
@@ -24,6 +28,8 @@ export const FingerspellDisplay = ({
   onChange,
   placeholder = "Type a letter or word…",
   label = "Fingerspell",
+  highlightIndex,
+  readOnly = false,
 }: FingerspellDisplayProps) => {
   const [internal, setInternal] = useState("");
   const text = value ?? internal;
@@ -37,6 +43,7 @@ export const FingerspellDisplay = ({
 
   return (
     <Card className="p-4 space-y-4">
+      {!readOnly && (
       <div className="space-y-2">
         <Label htmlFor="fingerspell-input" className="text-sm font-medium">
           {label}
@@ -52,6 +59,7 @@ export const FingerspellDisplay = ({
           spellCheck={false}
         />
       </div>
+      )}
 
       {letters.length === 0 ? (
         <p className="text-sm text-muted-foreground text-center py-6">
@@ -65,9 +73,17 @@ export const FingerspellDisplay = ({
           {letters.map((letter, i) => (
             <figure
               key={`${letter}-${i}`}
-              className="flex flex-col items-center gap-1"
+              className={`flex flex-col items-center gap-1 transition-transform ${
+                highlightIndex === i ? "scale-110" : ""
+              }`}
             >
-              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-md border-2 border-primary/20 bg-background flex items-center justify-center p-2 shadow-sm">
+              <div
+                className={`w-20 h-20 sm:w-24 sm:h-24 rounded-md border-2 bg-background flex items-center justify-center p-2 shadow-sm ${
+                  highlightIndex === i
+                    ? "border-accent ring-4 ring-accent/40"
+                    : "border-primary/20"
+                }`}
+              >
                 <img
                   src={signImageForLetter(letter)}
                   alt={`Sign for letter ${letter.toUpperCase()}`}
@@ -78,7 +94,11 @@ export const FingerspellDisplay = ({
                   }}
                 />
               </div>
-              <figcaption className="text-sm font-bold text-primary uppercase">
+              <figcaption
+                className={`text-sm font-bold uppercase ${
+                  highlightIndex === i ? "text-accent" : "text-primary"
+                }`}
+              >
                 {letter}
               </figcaption>
             </figure>
