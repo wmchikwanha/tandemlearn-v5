@@ -1,12 +1,12 @@
 /**
  * Fingerspell resolver — maps a single character to a sign-language image.
  *
- * Drop your alphabet into `public/signs/letters/{a..z}.svg` (or .png).
+ * Drop your alphabet into `public/signs/letters/{a..z}.png` (or .svg).
  * Missing letters fall back to a placeholder so the UI never breaks.
  */
 
 const LETTER_BASE = "/signs/letters";
-const LETTER_EXT = "svg"; // change to "png" if you ship raster images
+const LETTER_EXT = "png"; // change to "svg" if you ship raster images
 
 export const isSignableLetter = (char: string): boolean =>
   /^[a-zA-Z]$/.test(char);

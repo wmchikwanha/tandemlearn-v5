@@ -17,7 +17,7 @@ interface FingerspellDisplayProps {
 
 /**
  * Type a letter or word — see the matching sign-language image(s).
- * Pure lookup: `public/signs/letters/{a..z}.svg`.
+ * Pure lookup: `public/signs/letters/{a..z}.png`.
  */
 export const FingerspellDisplay = ({
   value,
@@ -74,7 +74,7 @@ export const FingerspellDisplay = ({
                   className="w-full h-full object-contain"
                   loading="lazy"
                   onError={(e) => {
-                    e.currentTarget.src = "/signs/placeholder.svg";
+                    e.currentTarget.src = "/signs/placeholder.png";
                   }}
                 />
               </div>
