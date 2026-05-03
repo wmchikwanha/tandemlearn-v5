@@ -84,7 +84,7 @@ export const StudentReportGenerator = ({ open, onOpenChange, studentId, studentN
     try {
       const { data, error } = await supabase
         .from("student_reports")
-        .update(updates)
+        .update(updates as never)
         .eq("id", report.id)
         .select()
         .single();
