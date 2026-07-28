@@ -685,6 +685,14 @@ const Auth = () => {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {!validatingInvite && (
+            <div className="mb-4 rounded-md border border-primary/30 bg-primary/5 p-3 text-xs text-muted-foreground">
+              <span className="font-semibold text-foreground">Privacy note: </span>
+              You can use temporary email addresses, e.g. test@mail.com, for instant testing with no
+              verification steps required. Just note that different account types require separate
+              email addresses.
+            </div>
+          )}
           {validatingInvite ? (
             <div className="text-center py-8">
               <p className="text-muted-foreground">Validating invitation...</p>
