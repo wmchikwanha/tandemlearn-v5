@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Accessibility, BookOpen, Globe2, UserCircle, Users, WifiOff } from "lucide-react";
+import { UserCircle, Users } from "lucide-react";
 import Footer from "@/components/Footer";
 import { AboutDialog } from "@/components/AboutDialog";
 import { supabase } from "@/integrations/supabase/client";
@@ -66,15 +66,9 @@ const Index = () => {
           <p className="text-xl md:text-2xl font-semibold text-primary animate-in fade-in slide-in-from-top-6 duration-1000 delay-200">
             The Classroom That Adapts to You
           </p>
-          <p className="text-base text-muted-foreground max-w-2xl mx-auto leading-relaxed animate-in fade-in duration-1000 delay-300">
-            TandemLearn is an assistive classroom prototype that helps teachers and learners stay connected
-            through live speech-to-text, shared lesson communication and sign-language support. Teachers
-            broadcast from the lesson, while students receive the transcript and supporting visual cues in
-            real time.
-          </p>
-          <p className="text-sm text-muted-foreground/80 max-w-xl mx-auto leading-relaxed animate-in fade-in duration-1000 delay-400">
-            Designed for deaf and hard-of-hearing learners, neurodivergent learners and multilingual
-            classrooms where clearer access to the teacher’s words can improve participation.
+          <p className="text-base text-muted-foreground max-w-2xl mx-auto animate-in fade-in duration-1000 delay-300">
+            Real-time speech-to-text for inclusive education. Teachers broadcast,
+            students receive instantly.
           </p>
         </div>
 
@@ -133,59 +127,22 @@ const Index = () => {
           </Card>
         </div>
 
-        {/* Capability overview */}
-        <div className="grid md:grid-cols-2 gap-4 pt-8 animate-in fade-in duration-1000 delay-700">
-          <Card className="p-6 space-y-3 border-2">
-            <div className="h-11 w-11 rounded-xl bg-primary/10 flex items-center justify-center">
-              <BookOpen className="h-6 w-6 text-primary" />
+        {/* Features Footer */}
+        <div className="pt-8 text-center space-y-4 animate-in fade-in duration-1000 delay-700">
+          <div className="flex flex-wrap justify-center gap-6 text-sm text-muted-foreground">
+            <div className="flex items-center gap-2">
+              <div className="h-2 w-2 bg-primary rounded-full" />
+              <span>Real-time Sync</span>
             </div>
-            <h2 className="text-xl font-bold text-foreground">Live lesson access</h2>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              A teacher can broadcast a lesson while students follow the speech-to-text transcript on their
-              own device. The aim is to reduce the access gap between spoken classroom discussion and the
-              learner’s preferred way of receiving information.
-            </p>
-          </Card>
-          <Card className="p-6 space-y-3 border-2">
-            <div className="h-11 w-11 rounded-xl bg-secondary/10 flex items-center justify-center">
-              <Accessibility className="h-6 w-6 text-secondary" />
+            <div className="flex items-center gap-2">
+              <div className="h-2 w-2 bg-secondary rounded-full" />
+              <span>Multi-language Ready</span>
             </div>
-            <h2 className="text-xl font-bold text-foreground">Visual and sign support</h2>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Sign-language panels, visual prompts and fingerspelling support provide additional routes into
-              the lesson. These features are intended to complement, not replace, a qualified interpreter,
-              teacher judgement or an individual learner support plan.
-            </p>
-          </Card>
-          <Card className="p-6 space-y-3 border-2">
-            <div className="h-11 w-11 rounded-xl bg-accent/10 flex items-center justify-center">
-              <Globe2 className="h-6 w-6 text-accent" />
+            <div className="flex items-center gap-2">
+              <div className="h-2 w-2 bg-accent rounded-full" />
+              <span>Offline-capable</span>
             </div>
-            <h2 className="text-xl font-bold text-foreground">Inclusive communication</h2>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Multi-language-ready classroom tools help teachers share clearer instructions and give learners
-              more than one way to engage. The experience can be adapted to the language, access needs and
-              classroom routines of each school.
-            </p>
-          </Card>
-          <Card className="p-6 space-y-3 border-2">
-            <div className="h-11 w-11 rounded-xl bg-primary/10 flex items-center justify-center">
-              <WifiOff className="h-6 w-6 text-primary" />
-            </div>
-            <h2 className="text-xl font-bold text-foreground">Designed for real classrooms</h2>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Real-time synchronisation, offline-capable flows and simple teacher and student modes are
-              designed for practical use where connectivity and device access may vary. It remains a working
-              prototype and should be tested with learners and educators in the intended setting.
-            </p>
-          </Card>
-        </div>
-        <div className="pt-8 text-center">
-          <p className="text-xs leading-relaxed text-muted-foreground max-w-2xl mx-auto">
-            TandemLearn is an assistive education tool, not a substitute for a teacher, interpreter, speech
-            and language professional, or agreed school accommodations. Recognition quality can vary with
-            accent, noise, language and connectivity, so classroom users should review important information.
-          </p>
+          </div>
         </div>
       </div>
       <Footer />
